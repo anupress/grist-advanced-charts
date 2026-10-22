@@ -80,6 +80,32 @@
   .ap-block[data-span] { grid-column: span 12; }
 }
 
+/* ---- Split: one copy per value ---- */
+/* The set takes a full row of the page grid; its copies flow in a grid of their own, each in the
+   width the author chose, reflowing at the same breakpoints as blocks on the page do. */
+.ap-split__title { font-size: 15px; font-weight: 600; margin: 0 2px 10px; }
+.ap-split__grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--ap-gap); }
+.ap-split__cell { grid-column: span 3; min-width: 0; }
+.ap-split__cell[data-span="4"] { grid-column: span 4; }
+.ap-split__cell[data-span="6"] { grid-column: span 6; }
+.ap-split__cell[data-span="8"] { grid-column: span 8; }
+.ap-split__cell[data-span="12"] { grid-column: span 12; }
+.ap-split__cell > .ap-card { height: 100%; }
+@media (max-width: 1100px) {
+  .ap-split__cell[data-span="3"], .ap-split__cell[data-span="4"] { grid-column: span 6; }
+  .ap-split__cell[data-span="8"] { grid-column: span 12; }
+}
+@media (max-width: 820px) {
+  .ap-split__cell[data-span="6"] { grid-column: span 12; }
+}
+@media (max-width: 620px) {
+  .ap-split__cell { grid-column: span 12; }
+}
+/* On paper a copy narrower than a third of the sheet is unreadable, so XS copies print three to a
+   row and S copies two, whatever the screen showed. */
+.ap-sheet .ap-split__cell[data-span="3"] { grid-column: span 4; }
+.ap-sheet .ap-split__cell[data-span="4"] { grid-column: span 6; }
+
 /* Row equalization, the automatic way: a CSS grid already stretches every cell in a row to the
    tallest block (align-items:stretch is the default), so blocks sharing a row line up on their own
    — no manual "Equalize" button or section/flex container system needed, and it stays correct as

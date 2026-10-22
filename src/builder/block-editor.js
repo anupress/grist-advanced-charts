@@ -1,7 +1,7 @@
 // Drawer editors for the three block kinds. Charts get column pickers, type recommendations
 // and a live preview that updates as you tweak. "Any column" can be used as a category or value.
 
-import { el, clone, debounce, toast, rowLabel } from '../util.js';
+import { el, clone, debounce, toast, rowLabel, clamp } from '../util.js';
 import { blockCatalogEntry } from './block-catalog.js';
 import { icon, chartIcon } from '../assets/icons.js';
 import { openDrawer, closeDrawer, field, textInput, selectInput, tablePicker, checkboxRow, segmented, subhead, divider, primaryBtn, ghostBtn, iconPickerField, linkTargetField, colorInput, linesInput, pairsInput } from './ui.js';
@@ -16,6 +16,7 @@ import { mountAttachmentImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
 import { affectedBlocks, slicerOptions } from '../data/slicer.js';
+import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
 import { normalizeGrid, resizeCells, flattenBlocks, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
 import { currentSeriesColors } from '../theme/apply.js';
@@ -47,6 +48,43 @@ function widthField(wb, ctx, def) {
   seg.classList.add('is-disabled');
   seg.querySelectorAll('.ap-chip').forEach((c) => { c.disabled = true; c.tabIndex = -1; c.setAttribute('aria-disabled', 'true'); });
   return field('Block width', seg, 'Inside a section the cell sets the width. To take more cells, use Column span under Layout & style below.');
+}
+
+// ---------------- One copy per value ----------------
+// Shared by the Chart, Stat and Progress editors (data/split.js). Built fresh with the table-dependent
+// fields, because the column list is the table's: a split by a column the new table lacks is dropped
+// rather than left pointing at nothing.
+function splitFields(wb, provider, onChange) {
+  const cols = provider.columns(wb.config.table) || [];
+  if (wb.config.split && !cols.some((c) => c.id === wb.config.split.column)) {
+    delete wb.config.split;
+    if (wb.config.targetMode === 'ref') wb.config.targetMode = 'manual';
+  }
+  const cur = wb.config.split || {};
+  const box = el('div', {}, [
+    divider(), subhead('One copy per value'),
+    field('Split by', selectInput(
+      [{ value: '', label: '— no split —' }, ...cols.map((c) => ({ value: c.id, label: c.label + (c.refTable ? `  (one per ${c.refTable} row)` : '') }))],
+      cur.column || '',
+      (v) => {
+        if (!v) { delete wb.config.split; if (wb.config.targetMode === 'ref') wb.config.targetMode = 'manual'; }
+        else wb.config.split = { column: v, span: cur.span || SPLIT_DEFAULT.span, limit: cur.limit || SPLIT_DEFAULT.limit, empty: cur.empty || (wb.type === 'chart' ? 'hide' : 'show') };
+        onChange();
+      }),
+      'A copy of this block for every value in the column — one per ledger, region or team — each showing only its own rows. A Reference column makes one copy per row of the table it points at.'),
+  ]);
+  if (cur.column) {
+    box.append(
+      field('Width of each copy', segmented(SPANS, cur.span || SPLIT_DEFAULT.span, (v) => { wb.config.split.span = v; onChange(); })),
+      twoUp(
+        field('Show at most', textInput(String(cur.limit ?? SPLIT_DEFAULT.limit), (v) => { wb.config.split.limit = clamp(Number(v) || SPLIT_DEFAULT.limit, 1, SPLIT_MAX); onChange(); }, { type: 'number' })),
+        field('Copies with no rows', segmented([{ value: 'hide', label: 'Hide' }, { value: 'show', label: 'Show' }], cur.empty || (wb.type === 'chart' ? 'hide' : 'show'), (v) => { wb.config.split.empty = v; onChange(); })),
+      ),
+      el('div', { class: 'ap-muted', style: { fontSize: '11.5px', lineHeight: '1.5', marginTop: '4px' },
+        text: 'The page\'s slicers apply first, so a Year slicer narrows every copy. The block takes the full width and the copies flow inside it, A to Z.' }),
+    );
+  }
+  return box;
 }
 
 const SUB_INFO = {
@@ -156,7 +194,9 @@ function openChartEditor(block, ctx) {
     // "Categories" and "Values" there would describe a chart the user is not building.
     const staged = isMeasureFunnel(wb.config);
     const funnelSelected = wb.config.chartType === 'funnel';
-    dynHost.replaceChildren(
+    // Filtered: replaceChildren() turns a null child into the text "null", which the funnel note's
+    // ternary handed it on every chart that is not a funnel (seen under "Values" since 3.8; 3.11.0).
+    dynHost.replaceChildren(...[
       subhead(staged ? 'Categories  ·  leave empty to use the values below as stages'
         : 'Categories  ·  the groups along the axis'),
       columnPicker(columns, wb.config.dims || [], (ids) => { wb.config.dims = ids; update(); }, { pickOrder: true }),
@@ -171,7 +211,8 @@ function openChartEditor(block, ctx) {
       typeGrid(columns),
       optionsBlock(),
       colorsBlock(),
-    );
+      splitFields(wb, provider, update),
+    ].filter(Boolean));
   }
   function update() { rebuild(); refreshPreview(); }
 
@@ -372,6 +413,7 @@ function openStatEditor(block, ctx) {
             refreshPreview();
           }),
         'The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. Automatic uses the table\'s date column.'),
+      splitFields(wb, provider, () => { buildDyn(); refreshPreview(); }),
     );
   }
 
@@ -631,19 +673,45 @@ function openProgressEditor(block, ctx) {
 
   const dynHost = el('div');
   function buildDyn() {
+    const goal = () => field('Target (goal)', textInput(String(wb.config.target ?? 100), (v) => { wb.config.target = Number(v) || 0; refreshPreview(); }, { type: 'number' }));
     if (wb.config.mode === 'data') {
       const cols = provider.columns(wb.config.table);
       if (cols.length && !cols.find((c) => c.id === wb.config.valueColumn)) wb.config.valueColumn = cols[0].id;
+      // The target too can come from the data (3.11.0): a column of the same rows, or — when the
+      // bar is split by a Reference — a column of the row each copy stands for, so "planned against
+      // actual" per ledger is one block, with the budget read from the ledger itself.
+      const refCol = cols.find((c) => c.id === wb.config.split?.column && c.refTable);
+      const refCols = refCol ? (provider.columns(refCol.refTable) || []) : [];
+      if (wb.config.targetMode === 'ref' && !refCol) wb.config.targetMode = 'data';
+      const tmode = wb.config.targetMode === 'ref' ? 'ref' : wb.config.targetMode === 'data' ? 'data' : 'manual';
+      // A target is a number, so the first number column is the default, not the first column: on
+      // the demo that was Month, whose max read as 2,025.
+      const firstNumber = (list, not) => (list.find((c) => isMeasure(c) && c.id !== not) || list.find((c) => isMeasure(c)) || list[0])?.id;
+      if (tmode === 'data' && cols.length && !cols.find((c) => c.id === wb.config.targetColumn)) wb.config.targetColumn = firstNumber(cols, wb.config.valueColumn);
+      if (tmode === 'ref' && refCols.length && !refCols.find((c) => c.id === wb.config.targetColumn)) wb.config.targetColumn = firstNumber(refCols);
       dynHost.replaceChildren(
         field('Data table', tablePicker(provider, wb.config.table,
           async (v) => { wb.config.table = v; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
         editDataRow(() => wb.config.table, ctx, () => openProgressEditor(block, ctx)),
         field('Value column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.valueColumn, (v) => { wb.config.valueColumn = v; refreshPreview(); })),
         field('Summarize by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
+        field('Target comes from', segmented([
+          { value: 'manual', label: 'Type a number' }, { value: 'data', label: 'A column' },
+          ...(refCol ? [{ value: 'ref', label: `The ${refCol.refTable} row` }] : []),
+        ], tmode, (v) => { wb.config.targetMode = v; buildDyn(); refreshPreview(); }),
+        refCol ? null : 'Split the bar by a Reference column below and the target can also come from the row each copy stands for.'),
+        tmode === 'manual' ? goal()
+          : tmode === 'data' ? twoUp(
+            field('Target column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); })),
+            field('Summarize by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.targetAgg || 'max', (v) => { wb.config.targetAgg = v; refreshPreview(); })))
+          : field('Target column', selectInput(refCols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); }),
+            `Each copy reads this column of its own ${refCol.refTable} row — a ledger's Budget against what its invoices add up to.`),
+        splitFields(wb, provider, () => { buildDyn(); refreshPreview(); }),
       );
     } else {
       dynHost.replaceChildren(
         field('Current value', textInput(String(wb.config.value ?? 0), (v) => { wb.config.value = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
+        goal(),
       );
     }
   }
@@ -652,7 +720,6 @@ function openProgressEditor(block, ctx) {
     field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Fundraising goal' })),
     field('Value comes from', segmented([{ value: 'manual', label: 'Type a number' }, { value: 'data', label: 'From my data' }], wb.config.mode || 'manual', (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
     dynHost,
-    field('Target (goal)', textInput(String(wb.config.target ?? 100), (v) => { wb.config.target = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
     // Two fields, not one: a currency symbol has to lead the number and a unit has to follow it.
     field('Prefix (optional)', textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. $, £ — goes before the number' })),
     field('Suffix (optional)', textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: 'e.g. signups, hrs — goes after' })),

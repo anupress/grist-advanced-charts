@@ -45,7 +45,10 @@ Research Labs, Nonprofits, Legal, Higher Education, Marketing, Finance & Account
 Small Business, Sports Facility, and the demo dashboard itself. Switching templates offers to clean
 up the tables the widget created earlier — never yours.
 
-**And around the blocks:** a guided chart wizard for people who don't know statistics, printable
+**And around the blocks:** a guided chart wizard for people who don't know statistics, a split
+that draws one copy of a chart, stat card or progress bar per value of a column (a budget bar per
+project ledger, each narrowed by the page's slicers; a progress bar's target can come from the
+ledger's own row), printable
 layouts (collect blocks from any page, arrange on A4/US Letter, print or save as PDF), an in-page
 data editor (fix a value or add a row without leaving the dashboard, one undoable step), 16 colour
 palettes and 7 font pairings, dark mode, full keyboard operation, and dates that respect each

@@ -3,6 +3,27 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.11.0 — one copy per value
+
+Asked for on the Grist community forum by a business that budgets per project ledger: fifteen to
+thirty ledgers, each wanting its own small chart of planned against actual, sliceable by year.
+
+- **Split a block by a column.** A Chart, a Stat card or a Progress bar can draw one copy per value
+  of a column — one per ledger, region or team — each reading only its own rows, in the width you
+  pick (XS to Full), A to Z, up to a limit. The block takes the full row and the copies flow inside
+  it, reflowing on narrow screens as blocks do. A Reference column makes one copy per row of the
+  table it points at, so a ledger with nothing spent still appears; empty copies are hidden for a
+  chart and shown for a stat card or progress bar unless you choose otherwise.
+- **The page's slicers apply first**, so a Year slicer narrows every copy at once; the list of
+  copies itself does not change as a reader clicks chips. Copies print with the block, and each
+  chart copy is a chart like any other.
+- **A progress bar's target from the data.** Besides a typed number, the target can be a column of
+  the bar's rows (a Budget looked up onto every invoice; summarised, max by default) or, when the
+  bar is split by a Reference, a column of the row each copy stands for: the ledger's own Budget
+  against what its invoices add up to. "Planned against actual" for thirty ledgers is one block.
+- In the editors: "One copy per value" under the data fields of the three blocks, and "Target comes
+  from" on the progress bar.
+
 ## [3.10.14] — 2026-10-15
 
 ### Fixed

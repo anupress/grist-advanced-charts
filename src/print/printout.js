@@ -28,6 +28,7 @@ import { mountCounters } from '../render/counter.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
+import { splitOf } from '../data/split.js';
 // Sortable is used directly rather than through builder/dnd.js: the sheet's items are
 // .ap-sheet__item, not .ap-block, and reordering here rewrites the selection rather than a tab.
 
@@ -139,6 +140,9 @@ export function blockForSheet(config, id) {
   const b = clone(found.block);
   const o = optsFor(id);
   if (o.span) b.span = o.span;
+  // A split block is the whole row on the page whatever its own width says, and so on the sheet,
+  // unless this printout chose a width for it (3.11.0).
+  else if (splitOf(b)) b.span = 12;
   if (b.type === 'livetable') {
     if (Array.isArray(o.columns) && o.columns.length) b.config.columns = [...o.columns];
     if (o.maxRows) b.config.maxRows = o.maxRows;

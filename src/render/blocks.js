@@ -28,6 +28,7 @@ import { renderPricing } from './pricing.js';
 import { renderCalendar } from './calendar.js';
 import { normalizeGrid } from '../data/grid.js';
 import { applyBlockStyle } from './block-style.js';
+import { splitOf, splitCopies, rootProvider } from '../data/split.js';
 
 function blockData(block, ctx) {
   const table = block.config?.table || ctx.config?.dataTable;
@@ -80,8 +81,37 @@ function missingTableNotice(block, ctx) {
 }
 
 export function renderBlock(block, ctx) {
-  let inner = missingTableNotice(block, ctx);
-  if (inner) return finishBlock(block, ctx, inner);
+  const notice = missingTableNotice(block, ctx);
+  if (notice) return finishBlock(block, ctx, notice);
+  // A split block is the block many times over: the whole row, with the copies flowing inside it
+  // in the width the author chose. See data/split.js.
+  if (splitOf(block)) return finishBlock({ ...block, span: 12 }, ctx, renderSplit(block, ctx));
+  return finishBlock(block, ctx, renderInner(block, ctx));
+}
+
+/**
+ * One copy of a block per value of a column. The block's own title heads the set; each copy is
+ * titled by its value and rendered by the same function as the block alone would be, with a
+ * provider narrowed to that value — so a chart copy is mounted, resized and printed like any chart.
+ */
+function renderSplit(block, ctx) {
+  const s = splitOf(block);
+  const c = block.config || {};
+  const copies = splitCopies(block, ctx);
+  const title = block.type === 'stat' ? c.label : c.title;
+  return el('div', { class: 'ap-split', dataset: { blockId: block.id } }, [
+    title ? el('div', { class: 'ap-split__title', text: title }) : null,
+    copies.length
+      ? el('div', { class: 'ap-split__grid' }, copies.map((cp) =>
+        el('div', { class: 'ap-split__cell', dataset: { span: String(s.span) } }, [renderInner(cp.block, cp.ctx)])))
+      : el('div', { class: 'ap-card ap-split__empty' }, [
+        el('div', { class: 'ap-empty' }, [fromHTML(EMPTY_ART), el('div', { text: 'Nothing to split into yet.' })]),
+      ]),
+  ]);
+}
+
+function renderInner(block, ctx) {
+  let inner;
   if (block.type === 'stat') inner = renderStat(block, ctx);
   else if (block.type === 'text') inner = renderText(block, ctx);
   else if (block.type === 'breakdown') inner = (block.config?.display === 'chart')
@@ -109,8 +139,7 @@ export function renderBlock(block, ctx) {
   else if (block.type === 'calendar') inner = renderCalendar(block, ctx);
   else if (block.type === 'grid') inner = renderGridBlock(block, ctx);
   else inner = renderChartCard(block, ctx);
-
-  return finishBlock(block, ctx, inner);
+  return inner;
 }
 
 // A Grid block: a panel of cells, each holding one whole block rendered through renderBlock, so a
@@ -360,13 +389,24 @@ function renderProgressBlock(block, ctx) {
     const { rows } = blockData(block, ctx);
     value = aggregate(rows.map((r) => r[c.valueColumn]), c.agg || 'sum');
   }
-  const target = Number(c.target) || 0;
+  // The target too can come from the data (3.11.0): a column of the same rows (a Budget looked up
+  // onto every invoice, summarised — max, since every row of a ledger carries the same figure), or,
+  // for a bar split by a Reference, the column of the row each copy stands for (the ledger's own
+  // Budget). That is what makes "planned against actual" one block for thirty ledgers.
+  let target = Number(c.target) || 0;
+  if (c.mode === 'data' && c.targetMode === 'ref' && c.targetColumn && c.splitRef) {
+    const row = (rootProvider(ctx.provider)?.records?.(c.splitRef.table) || []).find((r) => r.id === c.splitRef.id);
+    target = Number(row?.[c.targetColumn]) || 0;
+  } else if (c.mode === 'data' && c.targetMode === 'data' && c.targetColumn) {
+    const { rows } = blockData(block, ctx);
+    target = aggregate(rows.map((r) => r[c.targetColumn]), c.targetAgg || 'max') || 0;
+  }
   const pct = target > 0 ? clamp(Math.round((value / target) * 100), 0, 100) : 0;
   // Units go after the number ("9,000 leads"); currency goes before it. Without a prefix the only
   // way to show money was suffix:'$', which rendered "1.2M $" — it did, on eight bars across five
   // templates. The suffix keeps its automatic leading space; the prefix deliberately gets none,
   // because "$ 1.2M" is wrong in every currency that leads.
-  const amount = (n) => fmtProgress(n, c.target, { prefix: c.prefix || '', suffix: c.suffix || '' });
+  const amount = (n) => fmtProgress(n, target, { prefix: c.prefix || '', suffix: c.suffix || '' });
   return el('div', { class: 'ap-card ap-progressblock', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-progressblock__head' }, [
       el('span', { class: 'ap-progressblock__title', text: c.title || 'Progress' }),

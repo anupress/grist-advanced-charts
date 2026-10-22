@@ -59,7 +59,8 @@ eq('an average pass rate keeps its decimals', u.fmtProgress(87.35, 100, { suffix
 eq('three quarters of 1 is not 1', u.fmtProgress(0.75, 1), '0.75');
 eq('a target with decimals sets them', u.fmtProgress(2.25, 4.5), '2.3');
 eq('a unit after the number', u.fmtProgress(9000, 9000, { suffix: 'leads' }), '9,000 leads');
-ok('the progress bar uses it', /fmtProgress\(n, c\.target/.test(src('src/render/blocks.js')));
+// 3.11.0: the target is worked out first (it can come from the data), and the figures read like it.
+ok('the progress bar uses it', /fmtProgress\(n, target,/.test(src('src/render/blocks.js')));
 
 // 3.10.5: a stat card's figure, which has no decimals field in its editor
 eq('a summed revenue, not compact', u.fmtFigure(118574.6, { compact: false, currency: '€' }), '€118,575');
