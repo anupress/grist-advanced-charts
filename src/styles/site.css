@@ -224,6 +224,21 @@
 .ap-map .leaflet-tile-pane { background-image: linear-gradient(var(--ap-border) 1px, transparent 1px), linear-gradient(90deg, var(--ap-border) 1px, transparent 1px); background-size: 32px 32px; }
 .ap-map-pin { background: transparent !important; border: none !important; }
 .ap-map-pin svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+/* A point that shows a column's value in place of its pin (3.12.0). The wrapper has no size, so its
+   top-left corner is the point: the tag hangs 7px above it and the pointer's tip lands on it. The
+   white edge, shadow and fixed shape are the pin's, so a map where some rows keep their pin still
+   reads as one set of markers. The pointer is two triangles: white for the edge, the fill on top. */
+.ap-map-labelwrap { background: transparent; border: none; }
+.ap-map-labelwrap:focus { outline: none; }
+.ap-map-label { position: absolute; left: 0; bottom: 7px; transform: translateX(-50%); display: block;
+  padding: 3px 8px; border: 2px solid #fff; border-radius: 6px; background: var(--ap-pin); color: var(--ap-pin-ink);
+  font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.ap-map-label__text { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.ap-map-label::before, .ap-map-label::after { content: ''; position: absolute; left: 50%; top: 100%; border-style: solid; border-color: transparent; }
+.ap-map-label::before { margin-left: -9px; border-width: 9px 9px 0; border-top-color: #fff; }
+.ap-map-label::after { margin-left: -6px; border-width: 6px 6px 0; border-top-color: var(--ap-pin); }
+.ap-map-labelwrap:focus-visible .ap-map-label { outline: 2px solid var(--ap-primary); outline-offset: 2px; }
 .ap-map-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ap-map-leg { display: inline-flex; align-items: center; gap: 5px; }
 .ap-map-legdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
@@ -695,6 +710,11 @@
   /* Zoom buttons and the layer switcher are things to click. Paper has nothing to click with,
      and a printed "+ / −" reads as a defect rather than a control. */
   .leaflet-control-zoom, .leaflet-control-layers { display: none !important; }
+  /* A map's colours are fills, and a browser leaves fills off paper unless asked. A value's tag
+     then printed as a white box with only its pointer in colour, a cluster as a pale grey number
+     in a ring, and the legend lost its dots, so no point could be matched to its group. Pins are
+     drawn in SVG and print as they are; these three are asked for explicitly (3.12.0). */
+  .ap-map-label, .ap-cluster, .ap-map-legdot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* The attribution stays: it is the licence condition the tiles are served under, not chrome. */
   .leaflet-control-attribution {
     background: transparent !important; color: #5a6270 !important; font-size: 8px !important;
@@ -1126,3 +1146,7 @@
 .ap-cluster { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: var(--ap-primary); color: #fff; font-weight: 700; font-size: 13px;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--ap-primary) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .25); }
+/* On a map of values (3.12.0) a cluster steps back to a white disc with a dark count, so it never
+   reads as one more coloured group among the tags. Same sizes, ring and shadow as above, in grey. */
+.ap-cluster--plain { background: #fff; color: #111422;
+  box-shadow: inset 0 0 0 1px rgba(17, 20, 34, .22), 0 0 0 5px rgba(17, 20, 34, .12), 0 2px 6px rgba(0, 0, 0, .25); }

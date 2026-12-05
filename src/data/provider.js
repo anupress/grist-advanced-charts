@@ -361,6 +361,8 @@ function repairBlockColumns(b, cols) {
     }
     if (!has(b.config.labelColumn)) b.config.labelColumn = dimCol(cols)?.id ?? null;
     if (!has(b.config.colorBy)) b.config.colorBy = null;
+    // Only when set: a map without the key keeps its config as it was saved.
+    if (b.config.markerColumn && !has(b.config.markerColumn)) b.config.markerColumn = null;
     if ((b.config.popupColumns || []).length) b.config.popupColumns = b.config.popupColumns.filter(has);
   }
 }

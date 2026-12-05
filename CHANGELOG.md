@@ -3,6 +3,36 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.12.0 — a column's value on the map
+
+Asked for through our contact form by a reader who wanted a column's content on the map instead of
+a coloured dot.
+
+- **Show on each point.** The Map block has a new setting under "Color points by". Pick a column,
+  and each point shows that row's value on a small tag in place of its pin: a name, a number, a
+  date or an emoji. The tag takes the point's colour from "Color points by", with black or white
+  text, whichever that colour can carry. Two purple series colours carry neither at 4.5:1, so on
+  those the tag is one shade lighter. Its pointer sits on the coordinate, where the pin's tip was.
+- **No point goes missing.** A row with an empty value keeps its pin. A value longer than the tag
+  is cut with "…", and the whole value shows on hover. A Reference shows the row it points at, as
+  everywhere else in the widget. Attachments columns are not offered: their cells hold file ids, so
+  every point would read "1 file".
+- **The popup says it in words.** On a map of values, a point's popup gains up to two lines: the
+  value in full, and the group from "Color points by". A phone has no hover to show a cut value,
+  and a colour alone does not tell every reader which group a point is in. A line is left out when
+  the title or a tooltip field already shows that column.
+- **Clusters step back.** On a map of values, nearby points gather into a plain white disc with
+  the count, so a cluster never looks like one more coloured group. They gather from twice as far
+  (90px, not 45px), because a tag is wider than a pin and neighbouring tags covered each other.
+  Zoom in and the values appear.
+- **Maps print in colour.** A browser leaves background colours off paper unless the page asks.
+  So a tag printed as a white box, a cluster as a pale grey number in a ring, and the legend above
+  the map lost its dots. Tags, clusters and legend dots now ask to keep their colour. Maps with
+  pins gain this too: their legend dots and cluster discs printed the same way.
+- **Everything else is as before.** A tag takes keyboard focus like a pin and shows a focus ring.
+  A map without the setting draws on screen exactly as it did in 3.11.0: the same pins, popups,
+  legend and clusters.
+
 ## 3.11.0 — one copy per value
 
 Asked for on the Grist community forum by a business that budgets per project ledger: fifteen to

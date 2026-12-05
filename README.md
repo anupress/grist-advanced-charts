@@ -34,7 +34,7 @@ The full editor runs in a plain browser tab against bundled sample data — noth
 
 | Group | Blocks |
 |---|---|
-| Data & Metrics | Stat card (KPI + trend + sparkline) · Chart (11 types via Apache ECharts) · Breakdown · Map (Leaflet, clustering) · Progress bar · Data table (search/sort/paging/highlight ranges) · Invoice (a row rendered as a printable document) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips or a menu that narrow every block on the page; can open already picked) |
+| Data & Metrics | Stat card (KPI + trend + sparkline) · Chart (11 types via Apache ECharts) · Breakdown · Map (Leaflet, clustering, optionally a column's value on each point) · Progress bar · Data table (search/sort/paging/highlight ranges) · Invoice (a row rendered as a printable document) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips or a menu that narrow every block on the page; can open already picked) |
 | Content | Text · Image (upload or Grist attachment) · Counter · Testimonials · Accordion · Timeline · Pricing table |
 | Basic | Button · Icon (509-icon library) · Spacer · Divider · Countdown timer · QR code (generated locally) · Barcode (Code 128, EAN-13, EAN-8, UPC-A) · Grid (a section of cells, each holding a block) |
 | Advanced | HTML/CSS/JS embed (sandboxed; reaches your data only if you switch on its Grist access) · Widget (another Grist custom widget, nested inside the page) |

@@ -42,7 +42,7 @@ const dummy = await import(pathToFileURL(join(ROOT, 'src/data/dummy-data.js')).h
 const COL_LETTER = (s) => s.split('').reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0);
 
 function refsOf(cfg) {
-  return [cfg.column, cfg.deltaBy, cfg.lat, cfg.lon, cfg.labelColumn, cfg.dateColumn, cfg.titleColumn,
+  return [cfg.column, cfg.deltaBy, cfg.lat, cfg.lon, cfg.labelColumn, cfg.markerColumn, cfg.dateColumn, cfg.titleColumn,
     cfg.startColumn, cfg.endColumn, cfg.valueColumn, cfg.groupBy, cfg.imageColumn]
     .concat(cfg.dims || [], cfg.measures || [], cfg.columns || [])
     .filter((v) => typeof v === 'string' && v);

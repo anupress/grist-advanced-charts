@@ -514,11 +514,19 @@ export function fitMapColumns(config, cols, { tableChanged = false } = {}) {
     config.lonColumn = det.lon || (has(config.lonColumn) ? config.lonColumn : '');
     if (config.labelColumn && !has(config.labelColumn)) config.labelColumn = null;
     if (config.colorBy && !has(config.colorBy)) config.colorBy = null;
+    if (config.markerColumn && !has(config.markerColumn)) config.markerColumn = null;
     if (Array.isArray(config.popupColumns)) config.popupColumns = config.popupColumns.filter(has);
   }
   if (!config.latColumn) config.latColumn = det.lat || (cols[0]?.id || '');
   if (!config.lonColumn) config.lonColumn = det.lon || (cols[1]?.id || '');
   return config;
+}
+
+// What a map point can show in place of its pin: any column but an Attachments one. A cell there
+// holds file ids, which the map could only write as "1 file" on every point. Exported for the tests.
+export function markerOptions(cols) {
+  return [{ value: '', label: '— a pin —' }]
+    .concat((cols || []).filter((c) => !/^Attachments/i.test(String(c.type || ''))).map((c) => ({ value: c.id, label: c.label })));
 }
 
 function openMapEditor(block, ctx) {
@@ -546,6 +554,8 @@ function openMapEditor(block, ctx) {
       field('Longitude column', selectInput(opts, wb.config.lonColumn, (v) => { wb.config.lonColumn = v; refreshPreview(); })),
       field('Popup title (optional)', selectInput(optional('— none —'), wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),
       field('Color points by (optional)', selectInput(optional('— single color —'), wb.config.colorBy || '', (v) => { wb.config.colorBy = v || null; refreshPreview(); })),
+      field('Show on each point (optional)', selectInput(markerOptions(cols), wb.config.markerColumn || '', (v) => { wb.config.markerColumn = v || null; refreshPreview(); }),
+        'Each point shows this column\'s value in place of its pin, in the same color. A row with no value keeps its pin. Points close together show as a count until you zoom in.'),
       subhead('Tooltip fields (optional)'),
       field('Tooltip field 1', selectInput(optional('— none —'), tip[0], (v) => setTip(0, v))),
       field('Tooltip field 2', selectInput(optional('— none —'), tip[1], (v) => setTip(1, v))),
