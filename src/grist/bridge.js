@@ -4,6 +4,7 @@
 // all calls below talk only to the embedding Grist document.
 
 import { zoneOfType, toDayString } from './dates.js';
+import { t } from '../i18n.js';
 import {
   DEFAULT_DASHBOARD, DEFAULT_NAME, REGISTRY_KEY, POINTER_OPTION, isValidId, uniqueId,
   configKeyFor, chunkPrefixFor, isChunkOf, optionKeyFor, dashboardOfKey, parseRegistry, serializeRegistry,
@@ -111,7 +112,8 @@ export async function ready(requiredAccess = 'full') {
 }
 export const escalateToFull = () => ready('full');
 // What to tell someone when full access is missing: the fix is one dropdown in Grist's own panel.
-export const ACCESS_HELP = 'Grist has not allowed this widget full document access. In the widget panel on the right, set Access level to "Full document access", then try again.';
+// The wording lives in the dictionaries (i18n/*.js, key access.help).
+export const ACCESS_HELP = t('access.help');
 
 // ---- Schema ----
 // The table list is memoised for the same reason the meta tables are. Grist answers
