@@ -99,6 +99,10 @@ const tpl = new Map([...(await templateMessages())].map((k) => [k, 'single']));
 
 const langs = readdirSync(I18N).filter((f) => /^[a-z]{2,3}\.json$/.test(f)).map((f) => f.slice(0, -5));
 let problems = 0;
+// A dictionary nobody can load, or a language listed without its files, is a mistake either way.
+const { LANGUAGES } = await import(pathToFileURL(resolve(SRC, 'i18n.js')).href);
+for (const l of langs) if (!LANGUAGES.includes(l)) { console.log(`${l}.json exists but '${l}' is not in LANGUAGES (src/i18n.js)`); problems++; }
+for (const l of LANGUAGES) if (l !== 'en' && !langs.includes(l)) { console.log(`'${l}' is in LANGUAGES but src/i18n/${l}.json is missing`); problems++; }
 console.log(`${ui.size} interface messages (${plurals.size} with plurals), ${tpl.size} template messages\n`);
 for (const lang of langs) {
   problems += check(lang, `${lang}.json`, ui, (k) => k);

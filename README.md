@@ -121,7 +121,7 @@ Useful while developing:
 The production build (`node build.mjs`: esbuild bundle + minify + obfuscation into `dist/`) runs in
 CI on every push — you never need it locally.
 
-Repo map: `src/` widget code (entry: `main.js`) · `src/data/templates/` the 10 templates and their
+Repo map: `src/` widget code (entry: `boot.js`, which loads the reader's language, then `main.js`) · `src/data/templates/` the 10 templates and their
 sample data · `src/render/` block renderers · `src/builder/` the editor · `vendor/` vendored libs ·
 `scripts/serve.ps1` dev server · `examples/` a CSV to import for testing with real tables.
 
@@ -145,9 +145,13 @@ text of the templates and demo site (table and column names are never translated
 falls back to English. `npm run i18n` reports what each language is missing, unused or has with the
 wrong `{placeholders}`; `npm run i18n -- --write` adds every missing message with an empty value.
 
+Only the reader's language is downloaded, after the widget starts and before anything is drawn: an
+English reader fetches nothing, and the dictionaries are never part of `app.js` (the build copies
+them to `dist/assets/i18n/`).
+
 **Adding a language is a welcome pull request.** Create empty `<lang>.json` and
-`<lang>.templates.json` files (`{}`), import both in [`src/i18n.js`](src/i18n.js) and add them to
-`DICTIONARIES` and `TEMPLATE_DICTIONARIES`, run `npm run i18n -- --write` to list every message,
+`<lang>.templates.json` files (`{}`), add the code to `LANGUAGES` in [`src/i18n.js`](src/i18n.js),
+run `npm run i18n -- --write` to list every message,
 fill in the values, check the result with `?demo=1&language=<lang>`, then open a PR. Corrections
 to an existing translation are just as welcome.
 

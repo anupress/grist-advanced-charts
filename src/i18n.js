@@ -20,19 +20,22 @@
 // reports what each language is missing.
 //
 // Which language: Grist's ?language= (the reader's Grist interface language), then the language of
-// Grist's ?culture= (the document locale), then the browser. Anything without a dictionary is English.
+// Grist's ?culture= (the document locale), then the browser. Anything not in LANGUAGES is English.
 //
-// JSON modules (import attributes) need Chrome/Edge 123+, Firefox 138+ or Safari 17.2+ when src/
-// runs unbundled; the production build inlines them, so dist/ has no such requirement.
+// Only the reader's language is downloaded. src/boot.js calls loadLanguage() before it imports the
+// rest of the widget, because several modules translate while they load (the block catalogue, the
+// templates, the demo site); an English reader fetches nothing. The dictionaries are plain JSON
+// files next to this one (dist/assets/i18n/ once built) and never part of the bundle.
 
-import fr from './i18n/fr.json' with { type: 'json' };
-import frTemplates from './i18n/fr.templates.json' with { type: 'json' };
-import de from './i18n/de.json' with { type: 'json' };
-import deTemplates from './i18n/de.templates.json' with { type: 'json' };
-
+/** Every language with dictionaries in src/i18n/. Add a new one here (scripts/i18n-check.mjs checks). */
+export const LANGUAGES = ['en', 'fr', 'de'];
 export const DEFAULT_LANG = 'en';
-export const DICTIONARIES = { en: {}, fr, de };
-export const TEMPLATE_DICTIONARIES = { en: {}, fr: frTemplates, de: deTemplates };
+export const DICTIONARIES = { en: {} };
+export const TEMPLATE_DICTIONARIES = { en: {} };
+
+// Where the JSON files are, relative to the page: the build defines it (assets/i18n/); src/ run
+// unbuilt is served from the repository root, so its index.html sees them under src/i18n/.
+const BASE = (typeof __AP_I18N_BASE__ !== 'undefined') ? __AP_I18N_BASE__ : 'src/i18n/';
 
 let LANG = null;
 
@@ -40,7 +43,7 @@ let LANG = null;
 function supported(code) {
   if (!code) return null;
   const base = String(code).trim().toLowerCase().replace(/_/g, '-').split('-')[0];
-  return Object.prototype.hasOwnProperty.call(DICTIONARIES, base) ? base : null;
+  return LANGUAGES.includes(base) ? base : null;
 }
 
 export function uiLanguage() {
@@ -62,6 +65,36 @@ export function uiLanguage() {
 
 /** For the tests, and for a page that learns its language after loading. null re-detects. */
 export function setLanguage(lang) { LANG = lang == null ? null : (supported(lang) || DEFAULT_LANG); }
+
+/** Install a language's dictionaries (loadLanguage does this; the tests and scripts call it directly). */
+export function registerLanguage(lang, ui = {}, templates = {}) {
+  DICTIONARIES[lang] = ui || {};
+  TEMPLATE_DICTIONARIES[lang] = templates || {};
+}
+
+/**
+ * Download the dictionaries of `lang` (the detected language by default) before anything is
+ * translated. English needs none. If a file cannot be read the widget stays in English rather than
+ * mixing languages, and says so in the console.
+ */
+export async function loadLanguage(lang = uiLanguage()) {
+  if (lang === DEFAULT_LANG || DICTIONARIES[lang]) return lang;
+  const v = (typeof __AP_VERSION__ !== 'undefined') ? '?v=' + encodeURIComponent(__AP_VERSION__) : '';
+  const get = async (file) => {
+    const res = await fetch(BASE + file + v);
+    if (!res.ok) throw new Error(file + ': HTTP ' + res.status);
+    return res.json();
+  };
+  try {
+    const [ui, templates] = await Promise.all([get(lang + '.json'), get(lang + '.templates.json')]);
+    registerLanguage(lang, ui, templates);
+    return lang;
+  } catch (e) {
+    console.warn('[i18n] could not load the "' + lang + '" dictionaries, showing English:', e?.message || e);
+    LANG = DEFAULT_LANG;
+    return DEFAULT_LANG;
+  }
+}
 
 const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 

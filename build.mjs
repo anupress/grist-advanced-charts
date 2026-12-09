@@ -31,14 +31,14 @@ fs.mkdirSync(OUT, { recursive: true });
 //    far more reliably than split ESM (no import/export bindings to preserve). The dist still
 //    ships multiple files (vendored libs + styles + this bundle).
 const result = await build({
-  entryPoints: { app: 'src/main.js' },
+  entryPoints: { app: 'src/boot.js' },
   bundle: true,
   format: 'iife',
   splitting: false,
   minify: true,
   legalComments: 'none',
   target: ['es2019'],
-  define: { __AP_VERSION__: JSON.stringify(VERSION) },
+  define: { __AP_VERSION__: JSON.stringify(VERSION), __AP_I18N_BASE__: JSON.stringify('assets/i18n/') },
   outdir: path.join(OUT, 'assets'),
   metafile: true,
   write: false,
@@ -95,6 +95,12 @@ copyIfExists('.nojekyll', path.join(OUT, '.nojekyll'));
 copyIfExists('vendor', path.join(OUT, 'vendor'));
 copyIfExists('src/styles', path.join(OUT, 'assets/styles'));
 copyIfExists('src/assets/brand', path.join(OUT, 'assets/media/brand'));
+// Translations: one JSON file per language, fetched by the reader's browser only for its own
+// language (src/i18n.js), so they stay out of the bundle. Rewritten compact.
+fs.mkdirSync(path.join(OUT, 'assets/i18n'), { recursive: true });
+for (const f of fs.readdirSync('src/i18n').filter((n) => n.endsWith('.json'))) {
+  fs.writeFileSync(path.join(OUT, 'assets/i18n', f), JSON.stringify(JSON.parse(fs.readFileSync(path.join('src/i18n', f), 'utf8'))));
+}
 copyIfExists('examples', path.join(OUT, 'examples'));
 copyIfExists('manifest.json', path.join(OUT, 'manifest.json'));
 

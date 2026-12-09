@@ -6,6 +6,9 @@ import { spawnSync } from 'node:child_process';
 
 const ROOT = _resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const i = await import(pathToFileURL(_resolve(ROOT, 'src/i18n.js')).href);
+import { readFileSync as _read } from 'node:fs';
+const dict = (f) => JSON.parse(_read(_resolve(ROOT, 'src/i18n', f), 'utf8'));
+for (const l of i.LANGUAGES.filter((x) => x !== 'en')) i.registerLanguage(l, dict(l + '.json'), dict(l + '.templates.json'));
 
 let pass = 0, fail = 0;
 const eq = (n, got, want) => { if (JSON.stringify(got) === JSON.stringify(want)) pass++; else { fail++; console.log(`  FAIL ${n}\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`); } };
@@ -99,6 +102,31 @@ eq('widget column contract kept', loc.config.tabs[0].blocks[2].config.requested.
 eq('original untouched', tpl.config.tabs[0].title, 'Overview');
 i.setLanguage('en');
 eq('en returns as is', i.localizeTemplate(tpl), tpl);
+
+// ---- loadLanguage: English fetches nothing; a language downloads its two files once; a failure
+// leaves the widget in English rather than half-translated
+{
+  const seen = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { seen.push(url); return { ok: true, json: async () => ({ Hello: url.includes('templates') ? 'T' : 'Bonjour' }) }; };
+  i.setLanguage('en');
+  eq('en loads nothing', [await i.loadLanguage(), seen.length], ['en', 0]);
+  const savedFr = [i.DICTIONARIES.fr, i.TEMPLATE_DICTIONARIES.fr];
+  delete i.DICTIONARIES.fr; delete i.TEMPLATE_DICTIONARIES.fr;
+  i.setLanguage('fr');
+  eq('fr loads its two files', [await i.loadLanguage(), seen.map((u) => u.replace(/\?.*/, ''))], ['fr', ['src/i18n/fr.json', 'src/i18n/fr.templates.json']]);
+  eq('and uses them', i.tr('Hello'), 'Bonjour');
+  eq('a second call fetches nothing', [await i.loadLanguage('fr'), seen.length], ['fr', 2]);
+  delete i.DICTIONARIES.de; const savedDe = i.TEMPLATE_DICTIONARIES.de;
+  globalThis.fetch = async () => ({ ok: false, status: 404 });
+  const warn = console.warn; console.warn = () => {};
+  i.setLanguage('de');
+  eq('a missing file falls back to English', [await i.loadLanguage(), i.uiLanguage(), i.tr('Add chart')], ['en', 'en', 'Add chart']);
+  console.warn = warn;
+  globalThis.fetch = realFetch;
+  i.registerLanguage('fr', ...savedFr);
+  i.registerLanguage('de', dict('de.json'), savedDe);
+}
 
 // ---- every dictionary matches the code (scripts/i18n-check.mjs: unused entries, placeholders)
 const r = spawnSync(process.execPath, [_resolve(ROOT, 'scripts/i18n-check.mjs')], { encoding: 'utf8' });
