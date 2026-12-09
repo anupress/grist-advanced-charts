@@ -236,8 +236,10 @@ function openChartEditor(block, ctx) {
     const type = wb.config.chartType;
     const box = el('div');
     if (CARTESIAN.has(type)) {
+      box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; refreshPreview(); }));
       box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
       if (type === 'line' || type === 'area') box.append(checkboxRow(tr('Smooth curve'), wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
+
     }
     if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
       const columns = provider.columns(wb.config.table);

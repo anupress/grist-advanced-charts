@@ -123,20 +123,28 @@ export function buildOption(block, ctx) {
   const catRotate = flatWidth > 55 ? (maxLabelLen > 14 || nCats > 12 ? 45 : 30) : 0;
   const showAllCats = catRotate > 0 && nCats <= 18;
 
+  // Values on the marks, when the author asks: above a column or a line point, after a horizontal
+  // bar, and inside each segment when series are stacked, where outside they would pile up.
+  const valueLabel = cfg.showValues
+    ? { show: true, fontSize: 11, formatter: (p) => (p.value == null ? '' : fmt(p.value)),
+      ...(stacked && !isLineish ? { position: 'inside' } : { position: isBar ? 'right' : 'top', color: axisText() }) }
+    : undefined;
   const series = g.series.map((s) => {
     if (isLineish) {
       return { name: s.name, type: 'line', data: s.data, smooth, symbol: 'circle', symbolSize: 6,
         showSymbol: g.categories.length <= 14, lineStyle: { width: 3 },
         areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
-        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' } };
+        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, label: valueLabel };
     }
     return { name: s.name, type: 'bar', data: s.data, stack: stacked ? 'total' : undefined,
-      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' } };
+      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, label: valueLabel };
   });
 
   return {
     color: colors, animationDuration: 600, animationEasing: 'cubicOut',
-    grid: baseGrid(showLegend), legend: legendCfg(showLegend), tooltip: tooltipCfg('axis'),
+    // A value after the longest horizontal bar needs room the plain grid does not leave.
+    grid: { ...baseGrid(showLegend), ...(valueLabel && isBar && !stacked ? { right: 48 } : {}) },
+    legend: legendCfg(showLegend), tooltip: tooltipCfg('axis'),
     xAxis: isBar ? valAxis() : catAxis(cats, { rotate: catRotate, showAll: showAllCats }),
     // A category y axis starts at the bottom, so a horizontal bar read its groups upwards: "Largest
     // first" put the largest last to a reader, A to Z read Z first, a Choice list ran backwards.
