@@ -5,7 +5,7 @@
 
 import { el, escapeHtml, interpolate, formatCellValue, fmtNumber } from '../util.js';
 import { currentSeriesColors, onColor, readableInk } from '../theme/apply.js';
-import { aggregate } from '../stats/aggregate.js';
+import { aggregate, AGGREGATIONS } from '../stats/aggregate.js';
 
 // `__apLeaflet` is captured in index.html the instant after leaflet.js and its cluster plugin have
 // run, so it is the reference we trust. `window.L` is the fallback, and it is a fallback rather
@@ -368,10 +368,13 @@ async function drawAreas(container, entry, Lf) {
   const fill = (v) => (gradient ? mixHex(low, high, hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 1) : shade(classOf(v, breaks)));
   const valCol = col(valC);
   const fmt = (v) => (valCol && !/^count/.test(c.agg || 'sum') ? formatCellValue(v, valCol) : fmtNumber(v));
-  const valLabel = valC ? (valCol?.label || valC) : 'Rows';
+  // Says how the number was made: "Salary (average)" rather than a bare "Salary" over a mean.
+  const aggName = (AGGREGATIONS.find((a) => a.id === (c.agg || 'sum'))?.label || '').toLowerCase();
+  const valLabel = valC ? `${valCol?.label || valC} (${aggName})` : 'Count';
 
   const seen = new Set();
   let filled = 0, features = 0;
+  const withData = [];
   if (entry.areas) entry.map.removeLayer(entry.areas);
   const layer = Lf.geoJSON(geo, {
     style: (f) => {
@@ -385,7 +388,7 @@ async function drawAreas(container, entry, Lf) {
       const k = areaKey(f.properties?.[prop]);
       seen.add(k);
       const v = values.get(k);
-      if (Number.isFinite(v)) filled++;
+      if (Number.isFinite(v)) { filled++; withData.push(lyr); }
       const r = groups.get(k)?.[0];
       const lc = col(labelC);
       const name = r && labelC && r[labelC] != null && r[labelC] !== '' ? (lc ? formatCellValue(r[labelC], lc) : String(r[labelC])) : String(f.properties?.[prop] ?? '');
@@ -393,9 +396,14 @@ async function drawAreas(container, entry, Lf) {
     },
   });
   entry.areas = layer.addTo(entry.map);
-  try { const b = layer.getBounds(); if (b.isValid()) entry.map.fitBounds(b, { padding: [10, 10] }); } catch {}
+  // Zoom on the areas that have data: five countries of a world file, not the whole world.
+  try {
+    const b = (withData.length ? Lf.featureGroup(withData) : layer).getBounds();
+    if (b.isValid()) entry.map.fitBounds(b, { padding: [10, 10] });
+  } catch {}
 
-  const unmatched = [...groups.keys()].filter((k) => !seen.has(k)).length;
+  // Named, not just counted: "Not on the map: Singapore" tells the author what to fix.
+  const unmatched = [...groups.keys()].filter((k) => !seen.has(k)).map((k) => String(groups.get(k)[0][keyC]).trim());
   const dot = (color, text, edge = '') => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${color}${edge}"></span>${escapeHtml(text)}</span>`;
   const f = (v) => escapeHtml(fmtNumber(v, { compact: true }));
   const legend = !vals.length ? ''
@@ -403,8 +411,11 @@ async function drawAreas(container, entry, Lf) {
       ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
       : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
     + (filled < features ? dot(NO_DATA, 'No data', `;border:1px dashed ${NO_DATA_EDGE}`) : '');
-  const text = interpolate(c.subtitle || '%count of %total areas with data · %missing keys not found',
-    { count: filled, total: features, missing: unmatched });
+  const notOnMap = unmatched.length
+    ? ` · Not on the map: ${unmatched.slice(0, 3).join(', ')}${unmatched.length > 3 ? ` and ${unmatched.length - 3} more` : ''}` : '';
+  const text = c.subtitle
+    ? interpolate(c.subtitle, { count: filled, total: features, missing: unmatched.length })
+    : `${filled} of ${features} areas with data${notOnMap}`;
   say(`<span>${escapeHtml(text)}</span>` + (legend ? ` &nbsp; ${legend}` : ''));
   setTimeout(() => { try { entry.map.invalidateSize(); } catch {} }, 0);
 }
