@@ -236,6 +236,7 @@ function openChartEditor(block, ctx) {
     const box = el('div');
     if (CARTESIAN.has(type)) {
       box.append(checkboxRow('Stack series', wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
+      box.append(checkboxRow('Show values', wb.config.showValues, (v) => { wb.config.showValues = v; refreshPreview(); }));
       if (type === 'line' || type === 'area') box.append(checkboxRow('Smooth curve', wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
     }
     if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
