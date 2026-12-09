@@ -50,7 +50,39 @@ export function buildHeader(config, opts = {}) {
     !opts.editing ? editButton(opts) : null,
   ]);
 
-  return el('header', { class: 'ap-header' }, [brand, nav, actions]);
+  const header = el('header', { class: 'ap-header' }, [brand, nav, actions]);
+  fitMenu(header, brand, nav);
+  return header;
+}
+
+// The menu folds into the burger when its links no longer fit beside the site name, not only below
+// the phone breakpoint: page names are free text, and a long one (or a translation such as
+// "Diagrammtypen") pushed the menu over the title at widths where short English names still fit.
+// Measured with the menu laid out inline: it does not fit when the brand, at the narrowest its
+// words allow, would reach the menu, or when the header is wider than the page. Re-measured when
+// the header's width changes; its height changing (the fold itself) does not loop back.
+const COMPACT = 'ap-header--compact';
+function fitMenu(header, brand, nav) {
+  if (typeof ResizeObserver === 'undefined') return;
+  let lastWidth = -1;
+  const fit = () => {
+    // Measuring means laying the menu out inline for a moment; without this the folded menu's
+    // slide transition would replay on every resize.
+    nav.style.transition = 'none';
+    header.classList.remove(COMPACT);
+    const brandEnd = brand.getBoundingClientRect().left + brand.scrollWidth;
+    const tight = brandEnd > nav.getBoundingClientRect().left || header.scrollWidth > header.clientWidth + 1;
+    header.classList.toggle(COMPACT, tight);
+    if (!tight) nav.classList.remove('is-open');
+    void nav.offsetWidth;
+    nav.style.transition = '';
+  };
+  new ResizeObserver(() => {
+    const w = header.clientWidth;
+    if (!w || w === lastWidth) return;
+    lastWidth = w;
+    fit();
+  }).observe(header);
 }
 
 // onEdit (startEdit in main.js) can take a while — it waits on Grist's own permission prompt,

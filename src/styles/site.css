@@ -446,6 +446,8 @@
 .ap-pricing__btn { justify-content: center; text-align: center; }
 
 /* ---- Mobile nav ---- */
+/* Below the phone breakpoint, and whenever the menu does not fit beside the site name
+   (.ap-header--compact, set by header.js: long page names, translations). */
 @media (max-width: 760px) {
   .ap-nav { position: fixed; inset: 0 0 0 auto; width: min(78vw, 320px); flex-direction: column; align-items: stretch; gap: 4px; padding: 80px 16px 24px; background: var(--ap-surface); box-shadow: var(--ap-shadow-lg); transform: translateX(100%); transition: transform .3s var(--ap-ease); z-index: 45; }
   .ap-nav.is-open { transform: none; }
@@ -453,6 +455,11 @@
   .ap-nav__link.is-active::after { display: none; }
   .ap-burger { display: inline-flex; }
 }
+.ap-header--compact .ap-nav { position: fixed; inset: 0 0 0 auto; width: min(78vw, 320px); flex-direction: column; align-items: stretch; gap: 4px; padding: 80px 16px 24px; background: var(--ap-surface); box-shadow: var(--ap-shadow-lg); transform: translateX(100%); transition: transform .3s var(--ap-ease); z-index: 45; }
+.ap-header--compact .ap-nav.is-open { transform: none; }
+.ap-header--compact .ap-nav__link { text-align: left; padding: 12px 16px; }
+.ap-header--compact .ap-nav__link.is-active::after { display: none; }
+.ap-header--compact .ap-burger { display: inline-flex; }
 
 /* ================= Responsive scale =================
    The 12-column grid reflow lives next to .ap-grid above. This section handles everything that
