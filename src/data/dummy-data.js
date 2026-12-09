@@ -88,6 +88,8 @@ const SALES_COLUMNS = [
 const DEPARTMENTS = ['Engineering', 'Design', 'Sales', 'Marketing', 'Support', 'Operations'];
 const ROLES = ['Junior', 'Mid', 'Senior', 'Lead', 'Manager'];
 const CITIES = ['London', 'Berlin', 'Toronto', 'Austin', 'Dhaka', 'Singapore'];
+// Spelled as world GeoJSON files name them, so the demo can draw a map of areas by country.
+const CITY_COUNTRY = { London: 'United Kingdom', Berlin: 'Germany', Toronto: 'Canada', Austin: 'United States of America', Dhaka: 'Bangladesh', Singapore: 'Singapore' };
 const CITY_COORDS = {
   London: [51.51, -0.13], Berlin: [52.52, 13.40], Toronto: [43.65, -79.38],
   Austin: [30.27, -97.74], Dhaka: [23.81, 90.41], Singapore: [1.35, 103.82],
@@ -113,6 +115,7 @@ function buildPeople() {
       Department: dept,
       Role: role,
       City: city,
+      Country: CITY_COUNTRY[city],
       JoinDate: `${year}-${String(month).padStart(2, '0')}-15`,
       Age: age,
       Salary: 45000 + seniority * 18000 + Math.floor(rnd() * 16000),
@@ -130,6 +133,7 @@ const PEOPLE_COLUMNS = [
   choice('Department', 'Department', DEPARTMENTS),
   choice('Role', 'Role', ROLES),
   choice('City', 'City', CITIES),
+  { id: 'Country', label: 'Country', type: 'Text' },
   { id: 'JoinDate', label: 'Join Date', type: 'Date' },
   { id: 'Age', label: 'Age', type: 'Int' },
   { id: 'Salary', label: 'Salary', type: 'Numeric' },
