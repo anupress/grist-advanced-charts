@@ -10,7 +10,7 @@ import { evaluateTypes, isMeasure, autoPick } from '../charts/recommend.js';
 import { AGGREGATIONS, autoDeltaColumn } from '../stats/aggregate.js';
 import { renderChart, isMeasureFunnel } from '../charts/echarts-adapter.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
-import { mountMaps, detectLatLon } from '../render/map.js';
+import { mountMaps, detectLatLon, geoProperties, areaColors, areaSteps } from '../render/map.js';
 import { mountCounters } from '../render/counter.js';
 import { mountAttachmentImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
@@ -549,7 +549,54 @@ function openMapEditor(block, ctx) {
     const pc = wb.config.popupColumns || [];
     const tip = [pc[0] || '', pc[1] || '', pc[2] || '', pc[3] || ''];
     const setTip = (i, v) => { tip[i] = v; wb.config.popupColumns = tip.filter(Boolean); refreshPreview(); };
+    const modeField = field('Draw', segmented([{ value: 'points', label: 'Points' }, { value: 'areas', label: 'Areas' }],
+      wb.config.mode === 'areas' ? 'areas' : 'points', (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); }),
+      'Points place each row by latitude and longitude. Areas fill the shapes of a GeoJSON file by a column\'s value.');
+    if (wb.config.mode === 'areas') {
+      // The property list comes from the file itself, so nobody has to guess "code" vs "INSEE_DEP".
+      const propHost = el('div');
+      const fillProps = () => {
+        const url = wb.config.geojsonUrl || '';
+        const typed = () => propHost.replaceChildren(field('GeoJSON property holding the key',
+          textInput(wb.config.featureProperty || '', (v) => { wb.config.featureProperty = v.trim(); refreshPreview(); }, { placeholder: 'e.g. code' })));
+        typed();
+        if (!/^https:\/\//i.test(url)) return;
+        geoProperties(url).then((keys) => {
+          if (!keys.length || url !== wb.config.geojsonUrl) return;
+          if (!keys.includes(wb.config.featureProperty)) { wb.config.featureProperty = keys[0]; refreshPreview(); }
+          propHost.replaceChildren(field('GeoJSON property holding the key',
+            selectInput(keys.map((k) => ({ value: k, label: k })), wb.config.featureProperty, (v) => { wb.config.featureProperty = v; refreshPreview(); })));
+        }).catch(typed);
+      };
+      fillProps();
+      dynHost.replaceChildren(
+        modeField,
+        field('GeoJSON URL', textInput(wb.config.geojsonUrl || '', debounce((v) => { wb.config.geojsonUrl = v.trim(); fillProps(); refreshPreview(); }, 400),
+          { placeholder: 'https://…/departements.geojson' }), 'A public https:// link to a GeoJSON FeatureCollection. It is fetched by the viewer\'s browser.'),
+        propHost,
+        field('Column holding the same key', selectInput(opts, wb.config.keyColumn || '', (v) => { wb.config.keyColumn = v; refreshPreview(); }),
+          'Matched as text, ignoring case and leading zeros: 1 matches "01".'),
+        field('Value column (optional)', selectInput(optional('— count rows —'), wb.config.valueColumn || '', (v) => { wb.config.valueColumn = v || null; refreshPreview(); })),
+        field('Combine rows of one area with', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
+        field('Colors', segmented([{ value: 'steps', label: 'Steps' }, { value: 'gradient', label: 'Gradient' }],
+          wb.config.scale === 'gradient' ? 'gradient' : 'steps', (v) => { wb.config.scale = v; buildDyn(); refreshPreview(); }),
+          'Steps groups areas into a few shades with as many areas in each. Gradient shades each area by where its value sits between the lowest and the highest.'),
+        ...(wb.config.scale === 'gradient' ? [] : [field('Number of steps',
+          selectInput([2, 3, 4, 5, 6, 7, 8, 9].map((k) => ({ value: k, label: String(k) })), areaSteps(wb.config), (v) => { wb.config.steps = Number(v); refreshPreview(); }))]),
+        field('Range (optional)', twoUp(
+          textInput(wb.config.rangeMin ?? '', (v) => { wb.config.rangeMin = v.trim(); refreshPreview(); }, { type: 'number', placeholder: 'Min: from the data' }),
+          textInput(wb.config.rangeMax ?? '', (v) => { wb.config.rangeMax = v.trim(); refreshPreview(); }, { type: 'number', placeholder: 'Max: from the data' })),
+          'Fix the ends of the scale, e.g. 0 and 100 for a rate. Steps then cut that range into equal parts; values outside it take the end colors.'),
+        (() => { const d = areaColors(wb.config, currentSeriesColors()[0]); return twoUp(
+          field('Color for the lowest', colorInput(wb.config.colorLow || d.low, (v) => { wb.config.colorLow = v; refreshPreview(); })),
+          field('Color for the highest', colorInput(wb.config.colorHigh || d.high, (v) => { wb.config.colorHigh = v; refreshPreview(); }))); })(),
+        checkboxRow('Show the background map', wb.config.basemap !== false, (v) => { wb.config.basemap = v; refreshPreview(); }),
+        field('Tooltip title (optional)', selectInput(optional('— the key —'), wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),
+      );
+      return;
+    }
     dynHost.replaceChildren(
+      modeField,
       field('Latitude column', selectInput(opts, wb.config.latColumn, (v) => { wb.config.latColumn = v; refreshPreview(); })),
       field('Longitude column', selectInput(opts, wb.config.lonColumn, (v) => { wb.config.lonColumn = v; refreshPreview(); })),
       field('Popup title (optional)', selectInput(optional('— none —'), wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),

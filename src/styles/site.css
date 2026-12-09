@@ -223,6 +223,7 @@
 /* Light grid shown through when tiles fail to load (e.g. offline dev). */
 .ap-map.leaflet-container { background-color: var(--ap-bg-soft); }
 .ap-map .leaflet-tile-pane { background-image: linear-gradient(var(--ap-border) 1px, transparent 1px), linear-gradient(90deg, var(--ap-border) 1px, transparent 1px); background-size: 32px 32px; }
+.ap-map--bare .leaflet-tile-pane { background-image: none; }
 .ap-map-pin { background: transparent !important; border: none !important; }
 .ap-map-pin svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 /* A point that shows a column's value in place of its pin (3.12.0). The wrapper has no size, so its
@@ -243,6 +244,7 @@
 .ap-map-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ap-map-leg { display: inline-flex; align-items: center; gap: 5px; }
 .ap-map-legdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ap-map-ramp { width: 90px; height: 9px; border-radius: 5px; display: inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .leaflet-container { font-family: var(--ap-font-body) !important; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--ap-surface) !important; color: var(--ap-text) !important; }
 .leaflet-popup-content { font-size: 12px !important; line-height: 1.5 !important; }

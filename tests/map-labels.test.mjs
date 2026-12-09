@@ -271,7 +271,7 @@ console.log('the drawing adds up');
   const editor = readFileSync(_resolve(ROOT, 'src/builder/block-editor.js'), 'utf8');
   ok('the setting\'s hint says nearby points show as a count', /A row with no value keeps its pin\. Points close together show as a count until you zoom in\./.test(editor));
   const picker = readFileSync(_resolve(ROOT, 'src/builder/template-picker.js'), 'utf8');
-  ok('a template\'s value column is matched to the user\'s table like its other columns', /c\.labelColumn, c\.markerColumn\)/.test(picker) && /'labelColumn', 'markerColumn'\]/.test(picker));
+  ok('a template\'s value column is matched to the user\'s table like its other columns', /c\.labelColumn, c\.markerColumn, c\.keyColumn\)/.test(picker) && /'labelColumn', 'markerColumn', 'keyColumn'\]/.test(picker));
 }
 
 console.log(`map labels: ${pass} passed, ${fail} failed`);

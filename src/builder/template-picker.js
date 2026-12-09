@@ -194,7 +194,7 @@ function referencedColumns(config) {
   const add = (table, ...cols) => { if (!table) return; (map[table] ||= new Set()); for (const c of cols) if (c) map[table].add(c); };
   for (const tab of config.tabs || []) for (const b of flattenBlocks(tab.blocks)) {
     const c = b.config || {}; if (!c.table) continue;
-    add(c.table, c.column, c.dateColumn, c.titleColumn, c.colorBy, c.valueColumn, c.targetColumn, c.latColumn, c.lonColumn, c.labelColumn, c.markerColumn);
+    add(c.table, c.column, c.dateColumn, c.titleColumn, c.colorBy, c.valueColumn, c.targetColumn, c.latColumn, c.lonColumn, c.labelColumn, c.markerColumn, c.keyColumn);
     add(c.table, ...(c.dims || []), ...(c.measures || []), ...(c.columns || []), ...(c.popupColumns || []), ...(c.detailColumns || []));
     // An Invoice block's client and line-item columns belong to those tables, not to its own.
     // Filing them under c.table would have asked the user to find a "Description" column in their
@@ -256,7 +256,7 @@ function remapUsedTables(config, choices) {
     const colMap = choice.columns || {};
     const m = (id) => (id == null ? id : (colMap[id] || null));
     const arr = (a) => (a || []).map(m).filter(Boolean);
-    for (const k of ['column', 'dateColumn', 'titleColumn', 'colorBy', 'valueColumn', 'targetColumn', 'latColumn', 'lonColumn', 'labelColumn', 'markerColumn']) if (k in cfg) cfg[k] = m(cfg[k]);
+    for (const k of ['column', 'dateColumn', 'titleColumn', 'colorBy', 'valueColumn', 'targetColumn', 'latColumn', 'lonColumn', 'labelColumn', 'markerColumn', 'keyColumn']) if (k in cfg) cfg[k] = m(cfg[k]);
     for (const k of ['dims', 'measures', 'columns', 'popupColumns', 'detailColumns']) if (k in cfg) cfg[k] = arr(cfg[k]);
     cfg.table = choice.target;
   }

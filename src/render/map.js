@@ -1,9 +1,11 @@
 // "Map" block: plots lat/long points on a Leaflet map with SVG-pin markers, popups, optional
 // clustering and category coloring. Maps mount lazily (like charts) once their tab is visible.
 // Since 3.12.0 a point can show a column's value in place of its pin (`markerColumn`).
+// Since 3.14.0 a map can fill areas instead (`mode: 'areas'`): a choropleth over a GeoJSON file.
 
-import { el, escapeHtml, interpolate, formatCellValue } from '../util.js';
+import { el, escapeHtml, interpolate, formatCellValue, fmtNumber } from '../util.js';
 import { currentSeriesColors, onColor, readableInk } from '../theme/apply.js';
+import { aggregate } from '../stats/aggregate.js';
 
 // `__apLeaflet` is captured in index.html the instant after leaflet.js and its cluster plugin have
 // run, so it is the reference we trust. `window.L` is the fallback, and it is a fallback rather
@@ -151,8 +153,12 @@ function mountOne(container) {
     const street = Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: OSM_ATTR, maxZoom: 19 });
     const topo = Lf.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       { attribution: `${OSM_ATTR}, rendering &copy; <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)`, maxZoom: 17 });
-    const map = Lf.map(container, { layers: [street], worldCopyJump: true, attributionControl: false }).setView([20, 0], 2);
-    Lf.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+    // An area map can go without a background (3.14.0): shapes alone, e.g. a France whose overseas
+    // départements sit beside it in the sea, where tiles would show them on the wrong land.
+    const bare = c.mode === 'areas' && c.basemap === false;
+    if (bare) container.classList.add('ap-map--bare');
+    const map = Lf.map(container, { layers: bare ? [] : [street], worldCopyJump: true, attributionControl: false }).setView([20, 0], 2);
+    if (!bare) Lf.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     // The Satellite layer used to hotlink Esri's World_Imagery tiles. Their terms require an ArcGIS
     // account for use in an application — a publicly reachable endpoint is not a grant — so it has
     // been removed rather than left for our users to breach on our behalf. There is no free,
@@ -171,10 +177,16 @@ function mountOne(container) {
         maxNativeZoom: Number(c.tileMaxZoom) || 19,
       });
     }
-    Lf.control.layers(layers, null, { position: 'bottomright', collapsed: true }).addTo(map);
-    entry = { map, layer: null, labelled: null };
+    if (!bare) Lf.control.layers(layers, null, { position: 'bottomright', collapsed: true }).addTo(map);
+    entry = { map, layer: null, labelled: null, areas: null };
     registry.set(container, entry);
   }
+
+  if (c.mode === 'areas') {
+    drawAreas(container, entry, Lf).catch((e) => console.warn('[ANUPRESS] an area map failed to draw', e));
+    return;
+  }
+  if (entry.areas) { entry.map.removeLayer(entry.areas); entry.areas = null; }
 
   // The column a point shows in place of its pin. A row with nothing in it keeps the pin, so a
   // missing value never hides a point that has coordinates. A column the table no longer has
@@ -254,6 +266,142 @@ function mountOne(container) {
   setTimeout(() => { try { map.invalidateSize(); } catch {} }, 0);
 }
 
+// ---------------- Areas (choropleth) ----------------
+// Each row names an area by a key column; the GeoJSON feature whose `featureProperty` holds the
+// same key is filled by the row's value, aggregated when several rows share a key. Areas with no
+// row stay grey, so a gap in the data shows as a gap on the map.
+
+// "01", " 1" and 1 are the same département: Grist turns codes into numbers, GeoJSON keeps text.
+export function areaKey(v) {
+  return String(v ?? '').trim().toUpperCase().replace(/^0+(?=\d)/, '');
+}
+
+// Quantile thresholds, at most k steps. Ties collapse, so every class holds at least one value.
+export function classBreaks(values, k = 5) {
+  const v = values.filter(Number.isFinite).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 1; i < k; i++) {
+    const b = v[Math.floor((i * v.length) / k)];
+    if (b > v[0] && b !== out[out.length - 1]) out.push(b);
+  }
+  return out;
+}
+// k equal intervals between lo and hi.
+export function equalBreaks(lo, hi, k) {
+  return Array.from({ length: k - 1 }, (_, i) => lo + ((hi - lo) * (i + 1)) / k);
+}
+export const classOf = (x, breaks) => { let i = 0; while (i < breaks.length && x >= breaks[i]) i++; return i; };
+
+// How many steps the colours go in: 2 to 9, 5 when unset.
+export const areaSteps = (c) => Math.min(9, Math.max(2, Math.round(Number(c.steps)) || 5));
+
+// Colour t of the way from a to b (hex in, hex out). Anything not #rrggbb comes back as a.
+export function mixHex(a, b, t) {
+  const p = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); return m ? parseInt(m[1], 16) : null; };
+  const x = p(a), y = p(b);
+  if (x == null || y == null) return a;
+  const ch = (s) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+// Defaults when the author picks no colours: the palette's first colour, and a pale tint of it.
+export function areaColors(c, base) {
+  return { low: c.colorLow || mixHex(base, '#ffffff', 0.85), high: c.colorHigh || base };
+}
+
+const NO_DATA = '#d9d9d9';
+// ponytail: in-memory per URL, refetched on reload; a GeoJSON that changes under a session needs a reload.
+const _geo = new Map();
+function loadGeo(url) {
+  if (!_geo.has(url)) {
+    _geo.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .catch((e) => { _geo.delete(url); throw e; }));
+  }
+  return _geo.get(url);
+}
+export const geoProperties = (url) => loadGeo(url).then((g) => Object.keys(g?.features?.[0]?.properties || {}));
+
+async function drawAreas(container, entry, Lf) {
+  const { block, rows, columns } = container._apMap;
+  const c = block.config || {};
+  const seq = (container._apAreaSeq = (container._apAreaSeq || 0) + 1);
+  const countEl = container.closest('.ap-mapcard')?.querySelector('.ap-map-count');
+  const say = (html) => { if (countEl) countEl.innerHTML = html; };
+  if (entry.layer) { entry.map.removeLayer(entry.layer); entry.layer = null; entry.labelled = null; }
+
+  if (!/^https:\/\//i.test(c.geojsonUrl || '')) return say(escapeHtml('Add a GeoJSON URL (https://…) in this block\'s settings.'));
+  if (!c.featureProperty || !c.keyColumn) return say(escapeHtml('Pick the GeoJSON property and the column that hold the same key.'));
+  let geo;
+  try { geo = await loadGeo(c.geojsonUrl); }
+  catch (e) { return say(escapeHtml(`Could not load the GeoJSON: ${e.message}`)); }
+  if (seq !== container._apAreaSeq) return; // drawn again while this one was loading
+
+  const prop = c.featureProperty, keyC = c.keyColumn, valC = c.valueColumn, labelC = c.labelColumn;
+  const col = (id) => columns.find((x) => x.id === id) || null;
+  const groups = new Map();
+  for (const r of rows) {
+    const k = areaKey(r[keyC]);
+    if (!k) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  // No value column means "how many rows name this area".
+  const values = new Map();
+  for (const [k, rs] of groups) values.set(k, valC ? aggregate(rs.map((r) => r[valC]), c.agg || 'sum') : rs.length);
+  const { low, high } = areaColors(c, currentSeriesColors()[0]);
+  const gradient = c.scale === 'gradient';
+  const vals = [...values.values()].filter(Number.isFinite);
+  // A fixed min or max (e.g. 0 and 100 for a rate) makes the scale the author's, not the data's:
+  // steps become equal intervals, and values outside the range take the end colours.
+  const fixLo = num(c.rangeMin), fixHi = num(c.rangeMax);
+  const fixed = fixLo != null || fixHi != null;
+  const lo = fixLo ?? Math.min(...vals), hi = fixHi ?? Math.max(...vals);
+  const breaks = fixed ? (hi > lo ? equalBreaks(lo, hi, areaSteps(c)) : []) : classBreaks(vals, areaSteps(c));
+  const n = breaks.length + 1;
+  // Classes: n steps from low to high. Gradient: each value placed by where it sits between min and max.
+  const shade = (i) => mixHex(low, high, n > 1 ? i / (n - 1) : 1);
+  const fill = (v) => (gradient ? mixHex(low, high, hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 1) : shade(classOf(v, breaks)));
+  const valCol = col(valC);
+  const fmt = (v) => (valCol && !/^count/.test(c.agg || 'sum') ? formatCellValue(v, valCol) : fmtNumber(v));
+  const valLabel = valC ? (valCol?.label || valC) : 'Rows';
+
+  const seen = new Set();
+  let filled = 0, features = 0;
+  if (entry.areas) entry.map.removeLayer(entry.areas);
+  const layer = Lf.geoJSON(geo, {
+    style: (f) => {
+      const v = values.get(areaKey(f.properties?.[prop]));
+      const has = Number.isFinite(v);
+      return { fillColor: has ? fill(v) : NO_DATA, fillOpacity: has ? 0.85 : 0.5, color: '#fff', weight: 1 };
+    },
+    onEachFeature: (f, lyr) => {
+      features++;
+      const k = areaKey(f.properties?.[prop]);
+      seen.add(k);
+      const v = values.get(k);
+      if (Number.isFinite(v)) filled++;
+      const r = groups.get(k)?.[0];
+      const lc = col(labelC);
+      const name = r && labelC && r[labelC] != null && r[labelC] !== '' ? (lc ? formatCellValue(r[labelC], lc) : String(r[labelC])) : String(f.properties?.[prop] ?? '');
+      lyr.bindTooltip(`<strong>${escapeHtml(name)}</strong><br/>${escapeHtml(valLabel)}: ${Number.isFinite(v) ? escapeHtml(fmt(v)) : 'no data'}`, { sticky: true });
+    },
+  });
+  entry.areas = layer.addTo(entry.map);
+  try { const b = layer.getBounds(); if (b.isValid()) entry.map.fitBounds(b, { padding: [10, 10] }); } catch {}
+
+  const unmatched = [...groups.keys()].filter((k) => !seen.has(k)).length;
+  const dot = (color, text) => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${color}"></span>${escapeHtml(text)}</span>`;
+  const f = (v) => escapeHtml(fmtNumber(v, { compact: true }));
+  const legend = !vals.length ? ''
+    : (gradient
+      ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
+      : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
+    + (filled < features ? dot(NO_DATA, 'No data') : '');
+  const text = interpolate(c.subtitle || '%count of %total areas with data · %missing keys not found',
+    { count: filled, total: features, missing: unmatched });
+  say(`<span>${escapeHtml(text)}</span>` + (legend ? ` &nbsp; ${legend}` : ''));
+  setTimeout(() => { try { entry.map.invalidateSize(); } catch {} }, 0);
+}
+
 export function resizeMapsIn(scope) {
   (scope || document).querySelectorAll('.ap-map').forEach((container) => {
     const entry = registry.get(container);
@@ -276,7 +424,7 @@ export function resizeMapsIn(scope) {
  * their document. A missing tile costs a grey square; a hang costs them the page.
  */
 export function settleMapsForPrint(scope, timeoutMs = 3000) {
-  const containers = [...(scope || document).querySelectorAll('.ap-map')].filter((c) => registry.has(c));
+  const containers = [...(scope || document).querySelectorAll('.ap-map')].filter((c) => registry.has(c) && !c.classList?.contains('ap-map--bare'));
   if (!containers.length) return Promise.resolve(0);
 
   for (const container of containers) {

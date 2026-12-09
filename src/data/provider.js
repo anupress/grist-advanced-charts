@@ -364,6 +364,8 @@ function repairBlockColumns(b, cols) {
     // Only when set: a map without the key keeps its config as it was saved.
     if (b.config.markerColumn && !has(b.config.markerColumn)) b.config.markerColumn = null;
     if ((b.config.popupColumns || []).length) b.config.popupColumns = b.config.popupColumns.filter(has);
+    if (b.config.keyColumn && !has(b.config.keyColumn)) b.config.keyColumn = null;
+    if (b.config.valueColumn && !has(b.config.valueColumn)) b.config.valueColumn = null;
   }
 }
 
