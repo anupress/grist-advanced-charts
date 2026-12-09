@@ -6,6 +6,7 @@ import { pickImage, readFileAsDataURL } from './imageutil.js';
 import { getMediaLibrary, addMediaAsset } from './media.js';
 import { peekTable, hidePeek } from './table-peek.js';
 
+import { tr, trn } from '../i18n.js';
 export function field(labelText, control, hint, infoHtml) {
   const label = labelText
     ? el('label', { class: 'ap-label' }, [labelText, infoHtml ? infoButton(infoHtml) : null])
@@ -58,7 +59,7 @@ function keepOnScreen(pop) {
 export function infoButton(html) {
   wireInfoOutsideClickOnce();
   const pop = el('span', { class: 'ap-info-pop', html });
-  const btn = el('button', { class: 'ap-info-btn', type: 'button', 'aria-label': 'More info', text: 'i' });
+  const btn = el('button', { class: 'ap-info-btn', type: 'button', 'aria-label': tr('More info'), text: 'i' });
   const wrap = el('span', { class: 'ap-info-wrap' }, [btn, pop]);
   // infoButton() is often placed inside a <label> (see field()). Per the HTML label-activation
   // spec, clicking ANY non-interactive descendant of a <label> — including a click landing inside
@@ -116,7 +117,7 @@ export function selectInput(options, value, onChange) {
   // the mismatch is visible and picking a real option is an obvious, deliberate act.
   const hasValue = value !== null && value !== undefined && value !== '';
   if (hasValue && !options.some((o) => String(o.value) === String(value))) {
-    opts.unshift(el('option', { value: String(value), text: `${value} — not in this document`, selected: true }));
+    opts.unshift(el('option', { value: String(value), text: tr('{value} — not in this document', { value: value }), selected: true }));
   }
   const sel = el('select', { class: 'ap-select' }, opts);
   sel.addEventListener('change', () => onChange(sel.value));
@@ -142,7 +143,7 @@ export function tablePicker(provider, value, onChange, { options, blank } = {}) 
   // Same rule as selectInput: a saved table this document does not have is shown as such, so the
   // field never looks set to something it is not.
   if (has(value) && !opts.some((o) => String(o.value) === String(value))) {
-    opts.unshift({ value: String(value), label: `${value} — not in this document`, peek: null, missing: true });
+    opts.unshift({ value: String(value), label: tr('{value} — not in this document', { value: value }), peek: null, missing: true });
   }
   let cur = has(value) ? String(value) : '';
   const labelOf = (v) => opts.find((o) => String(o.value) === v)?.label ?? (v || '');
@@ -266,7 +267,7 @@ export function openDrawer({ title, body, footer, wide = false }) {
   const drawer = el('aside', { class: 'ap-drawer' + (wide ? ' ap-drawer--wide' : ''), role: 'dialog', 'aria-label': title }, [
     el('div', { class: 'ap-drawer__head' }, [
       el('div', { class: 'ap-drawer__title', text: title }),
-      el('button', { class: 'ap-btn ap-btn--icon ap-btn--ghost', 'aria-label': 'Close', onClick: () => closeDrawer() }, [icon('close')]),
+      el('button', { class: 'ap-btn ap-btn--icon ap-btn--ghost', 'aria-label': tr('Close'), onClick: () => closeDrawer() }, [icon('close')]),
     ]),
     bodyEl,
     footer ? el('div', { class: 'ap-drawer__foot' }, [].concat(footer)) : null,
@@ -312,7 +313,7 @@ export function iconPickerField(site, config, onChange) {
   const results = el('div', { class: 'ap-iconpick' });
   const count = el('div', { class: 'ap-muted', style: { fontSize: '11px' } });
   const search = el('input', { class: 'ap-input', type: 'search',
-    placeholder: `Search ${allIconNames().length} icons — try "money", "lab", "delivery"…` });
+    placeholder: tr('Search {length} icons — try "money", "lab", "delivery"…', { length: allIconNames().length }) });
 
   const chipFor = (name) => {
     const active = !config.iconData && config.icon === name;
@@ -335,15 +336,15 @@ export function iconPickerField(site, config, onChange) {
       // Uploads sit with the starters: they are the other thing already chosen for this site.
       const mine = getMediaLibrary(site);
       if (mine.length) {
-        results.append(el('div', { class: 'ap-iconpick__head', text: 'Your uploads' }));
+        results.append(el('div', { class: 'ap-iconpick__head', text: tr('Your uploads') }));
         results.append(el('div', { class: 'ap-iconpick__grid' }, mine.map(({ dataUrl }) => {
-          const chip = el('button', { class: 'ap-iconchip' + (config.iconData === dataUrl ? ' is-active' : ''), type: 'button', title: 'Custom icon' },
+          const chip = el('button', { class: 'ap-iconchip' + (config.iconData === dataUrl ? ' is-active' : ''), type: 'button', title: tr('Custom icon') },
             [el('img', { src: dataUrl, alt: '', style: { width: '17px', height: '17px', objectFit: 'contain' } })]);
           chip.addEventListener('click', () => { config.iconData = dataUrl; draw(); onChange(); });
           return chip;
         })));
       }
-      count.textContent = `${allIconNames().length} icons — start typing to search them all`;
+      count.textContent = tr('{length} icons — start typing to search them all', { length: allIconNames().length });
       return;
     }
 
@@ -351,19 +352,19 @@ export function iconPickerField(site, config, onChange) {
     const total = groups.reduce((n, g) => n + g.icons.length, 0);
     if (!total) {
       results.append(el('div', { class: 'ap-muted', style: { fontSize: '13px', padding: '10px 2px' },
-        text: `Nothing matches “${q}”. Try a broader word, or upload your own below.` }));
+        text: tr('Nothing matches “{q}”. Try a broader word, or upload your own below.', { q: q }) }));
     }
     for (const g of groups) {
       results.append(el('div', { class: 'ap-iconpick__head', text: g.name }));
       results.append(el('div', { class: 'ap-iconpick__grid' }, g.icons.map(chipFor)));
     }
-    count.textContent = total ? `${total} match${total === 1 ? '' : 'es'}` : '';
+    count.textContent = total ? trn('{count} match', '{count} matches', total) : '';
   }
 
   // Debounced: filtering 500 names and rebuilding the grid on every keystroke is felt.
   search.addEventListener('input', debounce(draw, 100));
 
-  const up = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button' }, [icon('plus'), 'Upload your own']);
+  const up = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button' }, [icon('plus'), tr('Upload your own')]);
   up.addEventListener('click', () => pickImage(async (f) => {
     const data = await readFileAsDataURL(f, 128);
     addMediaAsset(site, data);
@@ -374,7 +375,7 @@ export function iconPickerField(site, config, onChange) {
   // 420px drawer is the wrong place for it — this opens the whole library full-window, with names
   // showing and the drawer still underneath, so picking returns you to the block you were editing.
   const browse = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button' },
-    [icon('grid2'), `Browse all ${allIconNames().length}`]);
+    [icon('grid2'), tr('Browse all {length}', { length: allIconNames().length })]);
   browse.addEventListener('click', async () => {
     const { openIconBrowser } = await import('./icon-browser.js');
     openIconBrowser({
@@ -394,9 +395,9 @@ export function iconPickerField(site, config, onChange) {
 export function linkTargetField(target, tabs, onChange) {
   const wrap = el('div', { style: { display: 'grid', gap: '8px' } });
   const kindSel = selectInput(
-    [{ value: '', label: '— No link —' }]
-      .concat((tabs || []).map((t) => ({ value: 'tab:' + t.id, label: 'Page: ' + t.title })))
-      .concat([{ value: 'url', label: 'Custom URL…' }, { value: 'print', label: 'Print / Save as PDF' }]),
+    [{ value: '', label: tr('— No link —') }]
+      .concat((tabs || []).map((t) => ({ value: 'tab:' + t.id, label: tr('Page: {title}', { title: t.title }) })))
+      .concat([{ value: 'url', label: tr('Custom URL…') }, { value: 'print', label: tr('Print / Save as PDF') }]),
     target.kind === 'tab' ? 'tab:' + target.tab : (target.kind === 'url' ? 'url' : (target.kind === 'print' ? 'print' : '')),
     (v) => {
       if (v === '') { target.kind = null; target.tab = null; target.url = null; }
@@ -412,7 +413,7 @@ export function linkTargetField(target, tabs, onChange) {
     if (target.kind === 'url') {
       wrap.append(
         textInput(target.url || '', (v) => { target.url = v; onChange(); }, { placeholder: 'https://example.com' }),
-        checkboxRow('Open in a new tab', target.newTab !== false, (v) => { target.newTab = v; onChange(); }),
+        checkboxRow(tr('Open in a new tab'), target.newTab !== false, (v) => { target.newTab = v; onChange(); }),
       );
     }
   }

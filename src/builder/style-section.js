@@ -13,8 +13,9 @@ import { el, clone } from '../util.js';
 import { field, textInput, segmented, subhead, checkboxRow, colorInput, ghostBtn } from './ui.js';
 import { hasStyle, ALIGNS, MAX_SPAN, MAX_MIN_HEIGHT, MAX_SPACING, SHADOWS } from '../render/block-style.js';
 
-const ALIGN_LABELS = { stretch: 'Fill', start: 'Top', center: 'Middle', end: 'Bottom' };
-const SHADOW_LABELS = { default: 'Default', none: 'None', soft: 'Soft', bold: 'Bold' };
+import { tr, trn } from '../i18n.js';
+const ALIGN_LABELS = { stretch: tr('Fill'), start: tr('Top'), center: tr('Middle'), end: tr('Bottom') };
+const SHADOW_LABELS = { default: tr('Default'), none: tr('None'), soft: tr('Soft'), bold: tr('Bold') };
 const spanOptions = (n) => Array.from({ length: Math.max(1, Math.min(MAX_SPAN, n)) }, (_, i) => ({ value: i + 1, label: String(i + 1) }));
 
 // A number box that means "leave blank for the default". Empty stays empty rather than 0 so a
@@ -42,7 +43,7 @@ function boxInputs(box, onChange, max) {
     });
     return el('label', {}, [el('span', { text: label }), inp]);
   };
-  return el('div', { class: 'ap-box' }, [one('t', 'Top'), one('r', 'Right'), one('b', 'Bottom'), one('l', 'Left')]);
+  return el('div', { class: 'ap-box' }, [one('t', tr('Top')), one('r', tr('Right')), one('b', tr('Bottom')), one('l', tr('Left'))]);
 }
 
 /**
@@ -65,53 +66,53 @@ export function layoutStyleSection(wb, ctx, refresh) {
   const build = () => {
     const parts = [];
 
-    parts.push(subhead('Spacing'));
-    parts.push(field('Margin (pixels)', boxInputs(st.margin, setBox('margin'), MAX_SPACING), 'Space outside the block, on each side.'));
-    parts.push(field('Padding (pixels)', boxInputs(st.padding, setBox('padding'), MAX_SPACING), 'Space inside the block, between its edge and its content.'));
-    parts.push(field('Minimum height (pixels)', numBox(st.minHeight, (v) => set('minHeight', v), { min: 0, max: MAX_MIN_HEIGHT, placeholder: 'Auto' }),
-      'The block grows to fit its content, and never shrinks below this.'));
+    parts.push(subhead(tr('Spacing')));
+    parts.push(field(tr('Margin (pixels)'), boxInputs(st.margin, setBox('margin'), MAX_SPACING), tr('Space outside the block, on each side.')));
+    parts.push(field(tr('Padding (pixels)'), boxInputs(st.padding, setBox('padding'), MAX_SPACING), tr('Space inside the block, between its edge and its content.')));
+    parts.push(field(tr('Minimum height (pixels)'), numBox(st.minHeight, (v) => set('minHeight', v), { min: 0, max: MAX_MIN_HEIGHT, placeholder: tr('Auto') }),
+      tr('The block grows to fit its content, and never shrinks below this.')));
 
-    parts.push(subhead(inGrid ? 'Place in the section' : 'Place on the page'));
+    parts.push(subhead(inGrid ? tr('Place in the section') : tr('Place on the page')));
     if (inGrid) {
-      parts.push(field('Column span', segmented(spanOptions(inGrid.cols), st.colSpan || 1, (v) => set('colSpan', v === 1 ? null : v)),
-        `How many of this section's ${inGrid.cols} columns the block takes.`));
-      parts.push(field('Row span', segmented(spanOptions(inGrid.rows), st.rowSpan || 1, (v) => set('rowSpan', v === 1 ? null : v)),
-        `How many of this section's ${inGrid.rows} rows the block takes.`));
-      parts.push(field('Align in cell', segmented(ALIGNS.map((a) => ({ value: a, label: ALIGN_LABELS[a] })), st.alignSelf || 'stretch', (v) => set('alignSelf', v === 'stretch' ? null : v)),
-        'Where the block sits when the cell is taller than it.'));
+      parts.push(field(tr('Column span'), segmented(spanOptions(inGrid.cols), st.colSpan || 1, (v) => set('colSpan', v === 1 ? null : v)),
+        tr('How many of this section\'s {cols} columns the block takes.', { cols: inGrid.cols })));
+      parts.push(field(tr('Row span'), segmented(spanOptions(inGrid.rows), st.rowSpan || 1, (v) => set('rowSpan', v === 1 ? null : v)),
+        tr('How many of this section\'s {rows} rows the block takes.', { rows: inGrid.rows })));
+      parts.push(field(tr('Align in cell'), segmented(ALIGNS.map((a) => ({ value: a, label: ALIGN_LABELS[a] })), st.alignSelf || 'stretch', (v) => set('alignSelf', v === 'stretch' ? null : v)),
+        tr('Where the block sits when the cell is taller than it.')));
     } else {
-      parts.push(field('Row span', segmented(spanOptions(3), st.rowSpan || 1, (v) => set('rowSpan', v === 1 ? null : v)),
-        'Let a tall block sit beside two or three stacked ones.'));
+      parts.push(field(tr('Row span'), segmented(spanOptions(3), st.rowSpan || 1, (v) => set('rowSpan', v === 1 ? null : v)),
+        tr('Let a tall block sit beside two or three stacked ones.')));
     }
-    parts.push(field('Order', numBox(st.order, (v) => set('order', v), { min: -99, max: 99, placeholder: 'As listed' }),
-      'Lower numbers come first. Blank keeps the order you arranged.'));
+    parts.push(field(tr('Order'), numBox(st.order, (v) => set('order', v), { min: -99, max: 99, placeholder: tr('As listed') }),
+      tr('Lower numbers come first. Blank keeps the order you arranged.')));
 
-    parts.push(subhead('Look'));
+    parts.push(subhead(tr('Look')));
     const bgPick = colorInput(st.bg || '#ffffff', (v) => set('bg', v));
-    const bgClear = ghostBtn('Theme colour', () => { set('bg', null); bgPick.value = '#ffffff'; });
+    const bgClear = ghostBtn(tr('Theme colour'), () => { set('bg', null); bgPick.value = '#ffffff'; });
     bgClear.classList.add('ap-btn--sm');
-    parts.push(field('Background', el('div', { class: 'ap-row', style: { gap: '8px' } }, [bgPick, bgClear])));
+    parts.push(field(tr('Background'), el('div', { class: 'ap-row', style: { gap: '8px' } }, [bgPick, bgClear])));
     const bcPick = colorInput(st.borderColor || '#d9dbe6', (v) => set('borderColor', v));
-    parts.push(field('Border', el('div', { class: 'ap-row', style: { gap: '8px', alignItems: 'center' } }, [
-      numBox(st.borderWidth, (v) => set('borderWidth', v), { min: 0, max: 20, placeholder: 'Theme' }),
+    parts.push(field(tr('Border'), el('div', { class: 'ap-row', style: { gap: '8px', alignItems: 'center' } }, [
+      numBox(st.borderWidth, (v) => set('borderWidth', v), { min: 0, max: 20, placeholder: tr('Theme') }),
       el('span', { class: 'ap-muted', text: 'px' }),
       bcPick,
-    ]), 'Width in pixels and colour. Blank keeps the theme border.'));
-    parts.push(field('Corner radius (pixels)', numBox(st.radius, (v) => set('radius', v), { min: 0, max: 80, placeholder: 'Theme' }), '0 gives square corners.'));
-    parts.push(field('Shadow', segmented(SHADOWS.map((s) => ({ value: s, label: SHADOW_LABELS[s] })), st.shadow || 'default', (v) => set('shadow', v === 'default' ? null : v))));
+    ]), tr('Width in pixels and colour. Blank keeps the theme border.')));
+    parts.push(field(tr('Corner radius (pixels)'), numBox(st.radius, (v) => set('radius', v), { min: 0, max: 80, placeholder: tr('Theme') }), tr('0 gives square corners.')));
+    parts.push(field(tr('Shadow'), segmented(SHADOWS.map((s) => ({ value: s, label: SHADOW_LABELS[s] })), st.shadow || 'default', (v) => set('shadow', v === 'default' ? null : v))));
 
-    parts.push(subhead('Visibility'));
-    parts.push(checkboxRow('Hide on phones (up to 640px wide)', !!st.hide?.phone, (on) => setHide('phone', on)));
-    parts.push(checkboxRow('Hide on tablets (641 to 1024px)', !!st.hide?.tablet, (on) => setHide('tablet', on)));
-    parts.push(checkboxRow('Hide on desktops (1025px and up)', !!st.hide?.desktop, (on) => setHide('desktop', on)));
-    parts.push(el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '-6px', marginBottom: '10px' }, text: 'While you edit, a hidden block stays visible and faded so you can still reach it.' }));
+    parts.push(subhead(tr('Visibility')));
+    parts.push(checkboxRow(tr('Hide on phones (up to 640px wide)'), !!st.hide?.phone, (on) => setHide('phone', on)));
+    parts.push(checkboxRow(tr('Hide on tablets (641 to 1024px)'), !!st.hide?.tablet, (on) => setHide('tablet', on)));
+    parts.push(checkboxRow(tr('Hide on desktops (1025px and up)'), !!st.hide?.desktop, (on) => setHide('desktop', on)));
+    parts.push(el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '-6px', marginBottom: '10px' }, text: tr('While you edit, a hidden block stays visible and faded so you can still reach it.') }));
 
-    parts.push(subhead('Advanced'));
-    parts.push(field('CSS ID', textInput(st.cssId || '', (v) => set('cssId', v.trim()), { placeholder: 'e.g. revenue-panel' }), 'Letters, digits, hyphens and underscores. Handy for a link that jumps to this block.'));
-    parts.push(field('CSS classes', textInput(st.cssClass || '', (v) => set('cssClass', v.trim()), { placeholder: 'e.g. promo highlight' }), 'Space-separated. Matched by the custom CSS in Settings.'));
-    parts.push(field('Z-index', numBox(st.zIndex, (v) => set('zIndex', v), { min: -1, max: 999, placeholder: 'Auto' }), 'Higher sits on top when blocks overlap after a negative margin.'));
+    parts.push(subhead(tr('Advanced')));
+    parts.push(field(tr('CSS ID'), textInput(st.cssId || '', (v) => set('cssId', v.trim()), { placeholder: tr('e.g. revenue-panel') }), tr('Letters, digits, hyphens and underscores. Handy for a link that jumps to this block.')));
+    parts.push(field(tr('CSS classes'), textInput(st.cssClass || '', (v) => set('cssClass', v.trim()), { placeholder: tr('e.g. promo highlight') }), tr('Space-separated. Matched by the custom CSS in Settings.')));
+    parts.push(field(tr('Z-index'), numBox(st.zIndex, (v) => set('zIndex', v), { min: -1, max: 999, placeholder: tr('Auto') }), tr('Higher sits on top when blocks overlap after a negative margin.')));
 
-    const reset = ghostBtn('Reset layout & style', () => { st = {}; commit(); build(); });
+    const reset = ghostBtn(tr('Reset layout & style'), () => { st = {}; commit(); build(); });
     reset.classList.add('ap-btn--sm');
     parts.push(el('div', { style: { marginTop: '4px' } }, [reset]));
 
@@ -121,8 +122,8 @@ export function layoutStyleSection(wb, ctx, refresh) {
 
   const summary = el('summary', {}, [
     el('span', {}, [
-      'Layout & style ',
-      el('span', { class: 'ap-muted', style: { fontWeight: '500' }, text: '· spacing, spans, background, visibility' }),
+      tr('Layout & style '),
+      el('span', { class: 'ap-muted', style: { fontWeight: '500' }, text: tr('· spacing, spans, background, visibility') }),
     ]),
   ]);
   const details = el('details', { class: 'ap-adv' }, [summary, bodyHost]);

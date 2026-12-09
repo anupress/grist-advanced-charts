@@ -24,6 +24,7 @@ import * as bridge from '../grist/bridge.js';
 import { isDateColumn } from '../grist/dates.js';
 import { openDrawer, closeDrawer, subhead, primaryBtn, ghostBtn } from './ui.js';
 
+import { tr, trn } from '../i18n.js';
 // How many rows the grid shows at once. A table can be tens of thousands of rows and this is a
 // correction tool, not a spreadsheet — paging keeps the DOM sane and the intent honest.
 const PAGE = 25;
@@ -124,17 +125,16 @@ const isBoolType = (t) => /^Bool/i.test(t || '');
  */
 export function lockedNote(formulaCount, refCount) {
   const parts = [];
-  if (formulaCount) parts.push(`${formulaCount} calculated column${formulaCount === 1 ? '' : 's'}`);
-  if (refCount) parts.push(`${refCount} reference or list column${refCount === 1 ? '' : 's'}`);
+  if (formulaCount) parts.push(trn('{count} calculated column', '{count} calculated columns', formulaCount));
+  if (refCount) parts.push(trn('{count} reference or list column', '{count} reference or list columns', refCount));
   if (!parts.length) return '';
-  const subject = parts.join(' and ');
-  const plural = formulaCount + refCount > 1;
+  const subject = parts.join(tr(' and '));
   const why = formulaCount && refCount
-    ? 'Grist computes the first from your formulas; the others hold values a text box cannot produce.'
+    ? tr('Grist computes the first from your formulas; the others hold values a text box cannot produce.')
     : formulaCount
-      ? `Grist computes ${formulaCount === 1 ? 'it' : 'them'} from your formulas.`
-      : `Change ${refCount === 1 ? 'it' : 'them'} in Grist, where the values can be picked.`;
-  return `${subject} ${plural ? 'are' : 'is'} shown read-only. ${why}`;
+      ? trn('Grist computes it from your formulas.', 'Grist computes them from your formulas.', formulaCount)
+      : trn('Change it in Grist, where the values can be picked.', 'Change them in Grist, where the values can be picked.', refCount);
+  return trn('{subject} is shown read-only.', '{subject} are shown read-only.', formulaCount + refCount, { subject }) + ' ' + why;
 }
 
 // What to send to Grist for a typed column. Grist stores numbers as numbers and dates as epoch
@@ -196,11 +196,11 @@ export function openDataEditor(opts) {
     // The row count has to say when it is not the whole table. Someone who filters to three rows
     // and reads "3 rows" walks away believing their table has three rows in it.
     const scope = narrowed
-      ? `${shown} of ${rows.length} rows shown`
-      : `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+      ? tr('{shown} of {rows} rows shown', { shown: shown, rows: rows.length })
+      : trn('{count} row', '{count} rows', rows.length);
     status.textContent = n
-      ? `${n} unsaved change${n === 1 ? '' : 's'} · ${scope}`
-      : `${scope} · editing writes straight to ${table}`;
+      ? trn('{count} unsaved change · {scope}', '{count} unsaved changes · {scope}', n, { scope })
+      : tr('{scope} · editing writes straight to {table}', { scope: scope, table: table });
     status.classList.toggle('is-dirty', n > 0);
     if (saveBtn) saveBtn.disabled = n === 0;
   }
@@ -226,8 +226,8 @@ export function openDataEditor(opts) {
 
     if (!editable(col)) {
       const why = isRefType(col.type)
-        ? 'Holds a reference or a list — change it in Grist, where its values can be picked'
-        : 'Calculated in Grist — edit the formula there';
+        ? tr('Holds a reference or a list — change it in Grist, where its values can be picked')
+        : tr('Calculated in Grist — edit the formula there');
       // formatCellValue rather than display(): a locked cell that reads "Meridian Biotech" tells
       // you what is in the row, and one that reads "2" tells you nothing.
       return el('div', { class: 'ap-dataedit__cell is-locked', title: why, text: formatCellValue(value, col) });
@@ -236,7 +236,7 @@ export function openDataEditor(opts) {
       class: 'ap-dataedit__input',
       type: isDateColumn(col.type) ? 'date' : (isNumericType(col.type) ? 'text' : 'text'),
       value: inputText(value, col),
-      'aria-label': `${col.label}, row ${row.id}`,
+      'aria-label': tr('{label}, row {id}', { label: col.label, id: row.id }),
     });
     input.addEventListener('input', () => {
       const original = inputText(row[col.id], col);
@@ -262,7 +262,7 @@ export function openDataEditor(opts) {
     const cells = cols.map((col) => {
       if (!editable(col)) return el('div', { class: 'ap-dataedit__cell is-locked', text: '—' });
       const input = el('input', { class: 'ap-dataedit__input', type: isDateColumn(col.type) ? 'date' : 'text',
-        placeholder: col.label, 'aria-label': `New row, ${col.label}` });
+        placeholder: col.label, 'aria-label': tr('New row, {label}', { label: col.label }) });
       input.addEventListener('input', () => {
         if (input.value.trim() === '') delete draft[col.id]; else draft[col.id] = input.value;
         const has = Object.keys(draft).length > 0;
@@ -273,7 +273,7 @@ export function openDataEditor(opts) {
       return input;
     });
     return el('div', { class: 'ap-dataedit__row is-new' }, [
-      el('div', { class: 'ap-dataedit__rowno', title: 'New row' }, [icon('plus')]),
+      el('div', { class: 'ap-dataedit__rowno', title: tr('New row') }, [icon('plus')]),
       ...cells,
     ]);
   }
@@ -291,7 +291,7 @@ export function openDataEditor(opts) {
 
     const label = el('button', {
       class: 'ap-dataedit__sortbtn', type: 'button',
-      title: `Sort by ${col.label}`,
+      title: tr('Sort by {label}', { label: col.label }),
     }, [
       el('span', { text: col.label }),
       col.isFormula ? icon('lock', 'ap-dataedit__lockicon') : null,
@@ -309,8 +309,8 @@ export function openDataEditor(opts) {
 
     const funnel = el('button', {
       class: 'ap-dataedit__filterbtn' + (filtered ? ' is-on' : ''), type: 'button',
-      title: filtered ? `Filtered — ${state.filters[col.id].size} value(s)` : `Filter ${col.label}`,
-      'aria-label': `Filter ${col.label}`,
+      title: filtered ? tr('Filtered — {size} value(s)', { size: state.filters[col.id].size }) : tr('Filter {label}', { label: col.label }),
+      'aria-label': tr('Filter {label}', { label: col.label }),
     }, [icon('filter2')]);
     funnel.addEventListener('click', (e) => { e.stopPropagation(); openFilter(col, funnel); });
 
@@ -328,7 +328,7 @@ export function openDataEditor(opts) {
     const values = distinctValues(rowsForFilterList(col.id), col.id, display, col);
 
     const list = el('div', { class: 'ap-dataedit__filterlist' });
-    const find = el('input', { class: 'ap-input ap-input--sm', type: 'search', placeholder: `Search ${values.length} values…` });
+    const find = el('input', { class: 'ap-input ap-input--sm', type: 'search', placeholder: tr('Search {values} values…', { values: values.length }) });
 
     const drawList = () => {
       const q = find.value.trim().toLowerCase();
@@ -338,10 +338,10 @@ export function openDataEditor(opts) {
         box.addEventListener('change', () => { box.checked ? chosen.add(value) : chosen.delete(value); });
         return el('label', { class: 'ap-dataedit__filteritem' }, [
           box,
-          el('span', { class: 'ap-dataedit__filterval', text: value === '' ? '(blank)' : value }),
+          el('span', { class: 'ap-dataedit__filterval', text: value === '' ? tr('(blank)') : value }),
           el('span', { class: 'ap-dataedit__filtercount', text: String(count) }),
         ]);
-      }) : [el('div', { class: 'ap-muted', style: { padding: '8px 4px', fontSize: '12px' }, text: 'No values match.' })]));
+      }) : [el('div', { class: 'ap-muted', style: { padding: '8px 4px', fontSize: '12px' }, text: tr('No values match.') })]));
     };
     find.addEventListener('input', debounce(drawList, 90));
     drawList();
@@ -359,15 +359,15 @@ export function openDataEditor(opts) {
       el('div', { class: 'ap-dataedit__filterhead', text: col.label }),
       find,
       el('div', { class: 'ap-row', style: { gap: '6px', margin: '6px 0' } }, [
-        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: 'All',
+        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: tr('All'),
           onClick: () => { values.forEach((v) => chosen.add(v.value)); drawList(); } }),
-        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: 'None',
+        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: tr('None'),
           onClick: () => { chosen.clear(); drawList(); } }),
       ]),
       list,
       el('div', { class: 'ap-dataedit__filterfoot' }, [
-        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: 'Cancel', onClick: () => pop.remove() }),
-        el('button', { class: 'ap-btn ap-btn--primary ap-btn--sm', type: 'button', text: 'Apply', onClick: apply }),
+        el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: tr('Cancel'), onClick: () => pop.remove() }),
+        el('button', { class: 'ap-btn ap-btn--primary ap-btn--sm', type: 'button', text: tr('Apply'), onClick: apply }),
       ]),
     ]);
     pop.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -404,10 +404,10 @@ export function openDataEditor(opts) {
     );
 
     pager.replaceChildren(
-      el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', 'aria-label': 'Previous page', disabled: state.page <= 0,
+      el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', 'aria-label': tr('Previous page'), disabled: state.page <= 0,
         onClick: () => { state.page--; redraw(); } }, [icon('chevron')]),
       el('span', { class: 'ap-muted', text: `${state.page + 1} / ${totalPages}` }),
-      el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', 'aria-label': 'Next page', disabled: state.page >= totalPages - 1,
+      el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', 'aria-label': tr('Next page'), disabled: state.page >= totalPages - 1,
         onClick: () => { state.page++; redraw(); } }, [icon('chevron')]),
     );
     drawToolbar();
@@ -420,7 +420,7 @@ export function openDataEditor(opts) {
   function drawToolbar() {
     const nF = activeFilters();
     const full = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button' },
-      [icon(state.full ? 'collapse' : 'fullscreen'), state.full ? 'Exit full screen' : 'Full screen']);
+      [icon(state.full ? 'collapse' : 'fullscreen'), state.full ? tr('Exit full screen') : tr('Full screen')]);
     full.addEventListener('click', () => {
       state.full = !state.full;
       document.querySelector('.ap-drawer')?.classList.toggle('ap-drawer--full', state.full);
@@ -430,7 +430,7 @@ export function openDataEditor(opts) {
     const bits = [full];
     if (nF || state.sort || state.query) {
       const reset = el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button' },
-        [icon('close'), 'Clear view']);
+        [icon('close'), tr('Clear view')]);
       reset.addEventListener('click', () => {
         state.filters = {}; state.sort = null; state.query = ''; state.page = 0;
         if (searchBox) searchBox.value = '';
@@ -438,8 +438,8 @@ export function openDataEditor(opts) {
       });
       bits.push(reset);
       bits.push(el('span', { class: 'ap-muted', style: { fontSize: '11.5px' }, text:
-        [nF ? `${nF} filter${nF === 1 ? '' : 's'}` : null,
-          state.sort ? `sorted by ${cols.find((c) => c.id === state.sort.col)?.label || state.sort.col}` : null,
+        [nF ? trn('{count} filter', '{count} filters', nF) : null,
+          state.sort ? tr('sorted by {value}', { value: cols.find((c) => c.id === state.sort.col)?.label || state.sort.col }) : null,
           state.query ? 'searching' : null].filter(Boolean).join(' · ') }));
     }
     toolbar.replaceChildren(...bits);
@@ -447,7 +447,7 @@ export function openDataEditor(opts) {
 
   async function save() {
     if (!provider.isLive) {
-      toast('Demo mode — connect a Grist document to save data changes.', 'err');
+      toast(tr('Demo mode — connect a Grist document to save data changes.'), 'err');
       return;
     }
     const updates = [...edits.entries()].map(([id, fields]) => {
@@ -466,7 +466,7 @@ export function openDataEditor(opts) {
     saveBtn.disabled = true;
     const res = await bridge.saveRows(table, { updates, additions: adds });
     if (!res.ok) {
-      toast('Could not save — your changes are still here, nothing was written.', 'err');
+      toast(tr('Could not save — your changes are still here, nothing was written.'), 'err');
       saveBtn.disabled = false;
       return;
     }
@@ -474,14 +474,14 @@ export function openDataEditor(opts) {
     // comes back is frequently not the row we sent.
     try { await provider.refresh(table); } catch { /* the toast below is still accurate */ }
     const parts = [];
-    if (res.updated) parts.push(`${res.updated} row${res.updated === 1 ? '' : 's'} updated`);
-    if (res.added) parts.push(`${res.added} row${res.added === 1 ? '' : 's'} added`);
-    toast(parts.length ? parts.join(', ') + ` in ${table}` : 'Nothing to save', 'ok');
+    if (res.updated) parts.push(trn('{count} row updated', '{count} rows updated', res.updated));
+    if (res.added) parts.push(trn('{count} row added', '{count} rows added', res.added));
+    toast(parts.length ? tr('{changes} in {table}', { changes: parts.join(', '), table }) : tr('Nothing to save'), 'ok');
     closeDrawer();
     opts.onSaved?.();
   }
 
-  const search = el('input', { class: 'ap-input', type: 'search', placeholder: 'Find a row…' });
+  const search = el('input', { class: 'ap-input', type: 'search', placeholder: tr('Find a row…') });
   searchBox = search;
   search.addEventListener('input', debounce(() => { state.query = search.value; state.page = 0; redraw(); }, 120));
   // A click anywhere else closes an open filter list, the way a menu does.
@@ -493,9 +493,8 @@ export function openDataEditor(opts) {
   const body = [
     el('div', { class: 'ap-trust' }, [
       el('div', {}, [
-        el('strong', { text: `Editing ${table} directly` }),
-        el('div', { text: 'Changes are written to your Grist table when you press Save, as one undoable step. '
-          + 'Rows can be corrected and added here; deleting stays in Grist, where the document history is.' }),
+        el('strong', { text: tr('Editing {table} directly', { table: table }) }),
+        el('div', { text: tr('Changes are written to your Grist table when you press Save, as one undoable step. Rows can be corrected and added here; deleting stays in Grist, where the document history is.') }),
       ]),
     ]),
     lockedCount ? el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '0 0 10px' },
@@ -507,13 +506,13 @@ export function openDataEditor(opts) {
     status,
   ];
 
-  saveBtn = primaryBtn('Save to ' + table, 'check', save);
+  saveBtn = primaryBtn(tr('Save to {table}', { table }), 'check', save);
   saveBtn.disabled = true;
   redraw();
   openDrawer({
-    title: 'Edit data',
+    title: tr('Edit data'),
     body,
-    footer: [ghostBtn('Cancel', () => { closeDrawer(); opts.onCancel?.(); }), saveBtn],
+    footer: [ghostBtn(tr('Cancel'), () => { closeDrawer(); opts.onCancel?.(); }), saveBtn],
     wide: true,
   });
 }

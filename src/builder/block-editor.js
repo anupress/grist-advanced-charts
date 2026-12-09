@@ -27,6 +27,7 @@ import { layoutStyleSection } from './style-section.js';
 import { clearNestedOptions, linkedTableId } from '../grist/widget-host.js';
 import { widgetHeight, WIDGET_MAX_HEIGHT, mountWidgets } from '../render/widget.js';
 
+import { tr, trn } from '../i18n.js';
 // Every editor closes the same way: its own fields, then the shared "Layout & style" section
 // (margin, padding, spans, background, visibility and so on), then the drawer. `refresh` re-renders
 // the editor's live preview so padding, background and height changes show as they are typed; the
@@ -36,7 +37,7 @@ function openEditor(title, body, footer, wb, ctx, refresh) {
   openDrawer({ title, body: [...body, layoutStyleSection(wb, ctx, refresh)], footer });
 }
 
-const SPANS = [{ value: 3, label: 'XS' }, { value: 4, label: 'S' }, { value: 6, label: 'M' }, { value: 8, label: 'L' }, { value: 12, label: 'Full' }];
+const SPANS = [{ value: 3, label: 'XS' }, { value: 4, label: 'S' }, { value: 6, label: 'M' }, { value: 8, label: 'L' }, { value: 12, label: tr('Full') }];
 
 // The Block width row. On the page it is the simple control it always was. Inside a Grid cell the
 // cell decides the width, so the chips are shown disabled with the reason, and Column span under
@@ -44,10 +45,10 @@ const SPANS = [{ value: 3, label: 'XS' }, { value: 4, label: 'S' }, { value: 6, 
 // knows the row from every other editor should find it, and read why it is off.
 function widthField(wb, ctx, def) {
   const seg = segmented(SPANS, wb.span || def, (v) => { wb.span = v; });
-  if (!ctx?.inGrid) return field('Block width', seg);
+  if (!ctx?.inGrid) return field(tr('Block width'), seg);
   seg.classList.add('is-disabled');
   seg.querySelectorAll('.ap-chip').forEach((c) => { c.disabled = true; c.tabIndex = -1; c.setAttribute('aria-disabled', 'true'); });
-  return field('Block width', seg, 'Inside a section the cell sets the width. To take more cells, use Column span under Layout & style below.');
+  return field(tr('Block width'), seg, tr('Inside a section the cell sets the width. To take more cells, use Column span under Layout & style below.'));
 }
 
 // ---------------- One copy per value ----------------
@@ -62,38 +63,38 @@ function splitFields(wb, provider, onChange) {
   }
   const cur = wb.config.split || {};
   const box = el('div', {}, [
-    divider(), subhead('One copy per value'),
-    field('Split by', selectInput(
-      [{ value: '', label: '— no split —' }, ...cols.map((c) => ({ value: c.id, label: c.label + (c.refTable ? `  (one per ${c.refTable} row)` : '') }))],
+    divider(), subhead(tr('One copy per value')),
+    field(tr('Split by'), selectInput(
+      [{ value: '', label: tr('— no split —') }, ...cols.map((c) => ({ value: c.id, label: c.label + (c.refTable ? tr('  (one per {refTable} row)', { refTable: c.refTable }) : '') }))],
       cur.column || '',
       (v) => {
         if (!v) { delete wb.config.split; if (wb.config.targetMode === 'ref') wb.config.targetMode = 'manual'; }
         else wb.config.split = { column: v, span: cur.span || SPLIT_DEFAULT.span, limit: cur.limit || SPLIT_DEFAULT.limit, empty: cur.empty || (wb.type === 'chart' ? 'hide' : 'show') };
         onChange();
       }),
-      'A copy of this block for every value in the column — one per ledger, region or team — each showing only its own rows. A Reference column makes one copy per row of the table it points at.'),
+      tr('A copy of this block for every value in the column — one per ledger, region or team — each showing only its own rows. A Reference column makes one copy per row of the table it points at.')),
   ]);
   if (cur.column) {
     box.append(
-      field('Width of each copy', segmented(SPANS, cur.span || SPLIT_DEFAULT.span, (v) => { wb.config.split.span = v; onChange(); })),
+      field(tr('Width of each copy'), segmented(SPANS, cur.span || SPLIT_DEFAULT.span, (v) => { wb.config.split.span = v; onChange(); })),
       twoUp(
-        field('Show at most', textInput(String(cur.limit ?? SPLIT_DEFAULT.limit), (v) => { wb.config.split.limit = clamp(Number(v) || SPLIT_DEFAULT.limit, 1, SPLIT_MAX); onChange(); }, { type: 'number' })),
-        field('Copies with no rows', segmented([{ value: 'hide', label: 'Hide' }, { value: 'show', label: 'Show' }], cur.empty || (wb.type === 'chart' ? 'hide' : 'show'), (v) => { wb.config.split.empty = v; onChange(); })),
+        field(tr('Show at most'), textInput(String(cur.limit ?? SPLIT_DEFAULT.limit), (v) => { wb.config.split.limit = clamp(Number(v) || SPLIT_DEFAULT.limit, 1, SPLIT_MAX); onChange(); }, { type: 'number' })),
+        field(tr('Copies with no rows'), segmented([{ value: 'hide', label: tr('Hide') }, { value: 'show', label: tr('Show') }], cur.empty || (wb.type === 'chart' ? 'hide' : 'show'), (v) => { wb.config.split.empty = v; onChange(); })),
       ),
       el('div', { class: 'ap-muted', style: { fontSize: '11.5px', lineHeight: '1.5', marginTop: '4px' },
-        text: 'The page\'s slicers apply first, so a Year slicer narrows every copy. The block takes the full width and the copies flow inside it, A to Z.' }),
+        text: tr('The page\'s slicers apply first, so a Year slicer narrows every copy. The block takes the full width and the copies flow inside it, A to Z.') }),
     );
   }
   return box;
 }
 
 const SUB_INFO = {
-  chart: 'Type your own text, or use placeholders that fill in live:<br><code>%count</code> rows · <code>%groups</code> categories · <code>%total</code> sum of the value.',
-  breakdown: 'Type your own text, or use placeholders:<br><code>%total</code> rows · <code>%groups</code> distinct values · <code>%top</code> top value · <code>%topcount</code> · <code>%empty</code>.',
-  map: 'Type your own text, or use placeholders:<br><code>%count</code> mapped · <code>%missing</code> without coordinates · <code>%total</code> rows.',
+  chart: tr('Type your own text, or use placeholders that fill in live:<br><code>%count</code> rows · <code>%groups</code> categories · <code>%total</code> sum of the value.'),
+  breakdown: tr('Type your own text, or use placeholders:<br><code>%total</code> rows · <code>%groups</code> distinct values · <code>%top</code> top value · <code>%topcount</code> · <code>%empty</code>.'),
+  map: tr('Type your own text, or use placeholders:<br><code>%count</code> mapped · <code>%missing</code> without coordinates · <code>%total</code> rows.'),
 };
 function subtitleField(wb, kind, onChange, placeholder) {
-  return field('Subtitle', textInput(wb.config.subtitle || '', (v) => { wb.config.subtitle = v; onChange(); }, { placeholder: placeholder || '' }), null, SUB_INFO[kind]);
+  return field(tr('Subtitle'), textInput(wb.config.subtitle || '', (v) => { wb.config.subtitle = v; onChange(); }, { placeholder: placeholder || '' }), null, SUB_INFO[kind]);
 }
 
 export function openBlockEditor(block, ctx) {
@@ -136,7 +137,7 @@ export function openBlockEditor(block, ctx) {
 export function editDataRow(getTable, ctx, reopen) {
   const table = getTable();
   if (!ctx.provider?.isLive || !table) return null;
-  const label = el('span', { text: `Edit the data in ${table}` });
+  const label = el('span', { text: tr('Edit the data in {table}', { table: table }) });
   const btn = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm ap-dataedit__open', type: 'button' },
     [icon('database'), label]);
   btn.addEventListener('click', () => {
@@ -150,7 +151,7 @@ export function editDataRow(getTable, ctx, reopen) {
   const row = el('div', { class: 'ap-dataedit__openrow' }, [
     btn,
     el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px' },
-      text: 'Correct a value or add a row without leaving the page. Writes to your Grist table.' }),
+      text: tr('Correct a value or add a row without leaving the page. Writes to your Grist table.') }),
   ]);
   // The button always opened the table currently picked, but its label was written once and kept
   // naming the table the editor opened with. Any change in the drawer re-reads the picker, so the
@@ -159,7 +160,7 @@ export function editDataRow(getTable, ctx, reopen) {
   // holds the new table by the time it is read.
   queueMicrotask(() => row.closest('.ap-drawer')?.addEventListener('change', () => {
     const t = getTable();
-    if (t) label.textContent = `Edit the data in ${t}`;
+    if (t) label.textContent = tr('Edit the data in {table}', { table: t });
   }));
   return row;
 }
@@ -197,17 +198,17 @@ function openChartEditor(block, ctx) {
     // Filtered: replaceChildren() turns a null child into the text "null", which the funnel note's
     // ternary handed it on every chart that is not a funnel (seen under "Values" since 3.8; 3.11.0).
     dynHost.replaceChildren(...[
-      subhead(staged ? 'Categories  ·  leave empty to use the values below as stages'
-        : 'Categories  ·  the groups along the axis'),
+      subhead(staged ? tr('Categories  ·  leave empty to use the values below as stages')
+        : tr('Categories  ·  the groups along the axis')),
       columnPicker(columns, wb.config.dims || [], (ids) => { wb.config.dims = ids; update(); }, { pickOrder: true }),
-      subhead(staged ? 'Stages  ·  in order, widest first'
-        : 'Values  ·  the numbers to measure'),
+      subhead(staged ? tr('Stages  ·  in order, widest first')
+        : tr('Values  ·  the numbers to measure')),
       columnPicker(columns, wb.config.measures || [], (ids) => { wb.config.measures = ids; update(); }, { pickOrder: true }),
       funnelSelected ? el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px', lineHeight: '1.5' }, text: staged
-        ? 'Each value is a stage, in the order listed, labelled with how much of the previous stage survived it. Reorder by unpicking and picking again.'
-        : 'A funnel means stages that each contain the next — pick no category and two or more values (impressions, clicks, leads) to build one. Grouping by a category instead only reads correctly when that column is cumulative.' }) : null,
-      field('Summarize values by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; update(); })),
-      subhead('Chart type'),
+        ? tr('Each value is a stage, in the order listed, labelled with how much of the previous stage survived it. Reorder by unpicking and picking again.')
+        : tr('A funnel means stages that each contain the next — pick no category and two or more values (impressions, clicks, leads) to build one. Grouping by a category instead only reads correctly when that column is cumulative.') }) : null,
+      field(tr('Summarize values by'), selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; update(); })),
+      subhead(tr('Chart type')),
       typeGrid(columns),
       optionsBlock(),
       colorsBlock(),
@@ -224,7 +225,7 @@ function openChartEditor(block, ctx) {
       const ev = map[t.id] || {};
       const cell = el('button', { class: 'ap-typecell' + (wb.config.chartType === t.id ? ' is-active' : ''),
         disabled: !ev.enabled, title: t.label }, [chartIcon(t.icon), el('span', { text: t.label })]);
-      if (ev.recommended) cell.append(el('span', { class: 'ap-rec-star', text: '★', title: 'Recommended' }));
+      if (ev.recommended) cell.append(el('span', { class: 'ap-rec-star', text: '★', title: tr('Recommended') }));
       cell.addEventListener('click', () => { wb.config.chartType = t.id; update(); });
       grid.append(cell);
     }
@@ -235,8 +236,8 @@ function openChartEditor(block, ctx) {
     const type = wb.config.chartType;
     const box = el('div');
     if (CARTESIAN.has(type)) {
-      box.append(checkboxRow('Stack series', wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
-      if (type === 'line' || type === 'area') box.append(checkboxRow('Smooth curve', wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
+      box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
+      if (type === 'line' || type === 'area') box.append(checkboxRow(tr('Smooth curve'), wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
     }
     if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
       const columns = provider.columns(wb.config.table);
@@ -246,9 +247,9 @@ function openChartEditor(block, ctx) {
   }
 
   function colorsBlock() {
-    const box = el('div', {}, [divider(), subhead('Colors')]);
+    const box = el('div', {}, [divider(), subhead(tr('Colors'))]);
     const custom = Array.isArray(wb.config.colors) && wb.config.colors.length > 0;
-    box.append(checkboxRow('Use custom colors (override theme)', custom, (on) => {
+    box.append(checkboxRow(tr('Use custom colors (override theme)'), custom, (on) => {
       wb.config.colors = on ? currentSeriesColors().slice(0, 6) : null;
       rebuild(); refreshPreview();
     }));
@@ -265,21 +266,21 @@ function openChartEditor(block, ctx) {
   }
 
   const body = [
-    field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; }, { placeholder: 'Chart title' })),
-    subtitleField(wb, 'chart', () => {}, 'Auto, or e.g. %count rows across %groups groups'),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; }, { placeholder: tr('Chart title') })),
+    subtitleField(wb, 'chart', () => {}, tr('Auto, or e.g. %count rows across %groups groups')),
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       (v) => { wb.config.table = v; const cols = provider.columns(v); Object.assign(wb.config, autoPick(cols)); ensureRows(provider, v).then(update); })),
     editDataRow(() => wb.config.table, ctx, () => openChartEditor(block, ctx)),
     dynHost,
     widthField(wb, ctx, 6),
-    subhead('Live preview'),
+    subhead(tr('Live preview')),
     preview,
   ];
   const footer = [
-    ghostBtn('Cancel', () => closeDrawer()),
-    primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); }),
+    ghostBtn(tr('Cancel'), () => closeDrawer()),
+    primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); }),
   ];
-  openEditor(block.__isNew ? 'Add chart' : 'Edit chart', body, footer, wb, ctx, refreshPreview);
+  openEditor(block.__isNew ? tr('Add chart') : tr('Edit chart'), body, footer, wb, ctx, refreshPreview);
   rebuild();
   refreshPreview();
 }
@@ -295,24 +296,24 @@ function groupOrderFields(wb, columns, dim, onChange, onText = onChange) {
   const hasChoices = Array.isArray(col?.widgetOptions?.choices) && col.widgetOptions.choices.length > 0;
   const current = wb.config.order || (wb.config.sortByValue ? 'value' : 'auto');
   const options = [
-    { value: 'auto', label: 'As the rows come (default)' },
-    { value: 'value', label: 'Largest first' },
-    { value: 'label', label: 'A to Z (numbers in order)' },
-    ...(hasChoices ? [{ value: 'choice', label: 'The column\'s Choice list' }] : []),
-    { value: 'custom', label: 'My own order…' },
+    { value: 'auto', label: tr('As the rows come (default)') },
+    { value: 'value', label: tr('Largest first') },
+    { value: 'label', label: tr('A to Z (numbers in order)') },
+    ...(hasChoices ? [{ value: 'choice', label: tr('The column\'s Choice list') }] : []),
+    { value: 'custom', label: tr('My own order…') },
   ];
   const box = el('div');
-  box.append(field('Order of groups', selectInput(options, current === 'source' ? 'auto' : current, (v) => {
+  box.append(field(tr('Order of groups'), selectInput(options, current === 'source' ? 'auto' : current, (v) => {
     wb.config.order = v; delete wb.config.sortByValue; onChange();
   }), hasChoices && current !== 'choice'
-    ? 'Tip: "The column\'s Choice list" shows the groups in the order they are defined in Grist.'
-    : (!hasChoices && col?.type === 'Text' ? 'Tip: make this a Choice column in Grist and its Choice list becomes an option here.' : null)));
+    ? tr('Tip: "The column\'s Choice list" shows the groups in the order they are defined in Grist.')
+    : (!hasChoices && col?.type === 'Text' ? tr('Tip: make this a Choice column in Grist and its Choice list becomes an option here.') : null)));
   if (current === 'custom') {
-    box.append(field('Groups, one per line, in order', linesInput(wb.config.customOrder || [], (v) => { wb.config.customOrder = v; onText(); }, { placeholder: '18–24\n25–34\n35–44' }),
-      'Groups you leave out follow at the end, in the order the rows come.'));
+    box.append(field(tr('Groups, one per line, in order'), linesInput(wb.config.customOrder || [], (v) => { wb.config.customOrder = v; onText(); }, { placeholder: '18–24\n25–34\n35–44' }),
+      tr('Groups you leave out follow at the end, in the order the rows come.')));
   }
-  box.append(field('Rename groups (optional)', pairsInput(wb.config.labels || null, (v) => { wb.config.labels = v; onText(); }, { placeholder: 'M = Male\nF = Female' }),
-    'One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.'));
+  box.append(field(tr('Rename groups (optional)'), pairsInput(wb.config.labels || null, (v) => { wb.config.labels = v; onText(); }, { placeholder: tr('M = Male\nF = Female') }),
+    tr('One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.')));
   return box;
 }
 
@@ -362,7 +363,7 @@ export function columnPicker(columns, selected, onToggle, { pickOrder = false } 
     });
     list.append(pill);
   }
-  if (!columns.length) list.append(el('div', { class: 'ap-muted', text: 'No columns in this table.' }));
+  if (!columns.length) list.append(el('div', { class: 'ap-muted', text: tr('No columns in this table.') }));
   return list;
 }
 const shortType = (t) => /int|numeric|number|currency/i.test(t) ? '#' : /date|time/i.test(t) ? '📅' : 'Abc';
@@ -389,51 +390,51 @@ function openStatEditor(block, ctx) {
     if (wb.config.deltaBy && !cols.some((c) => c.id === wb.config.deltaBy)) delete wb.config.deltaBy;
     const autoCol = autoDeltaColumn(cols);
     dynHost.replaceChildren(
-      field('Value column',
-        selectInput(cols.map((c) => ({ value: c.id, label: c.label + (isMeasure(c) ? '' : '  (text)') })), wb.config.column, (v) => {
+      field(tr('Value column'),
+        selectInput(cols.map((c) => ({ value: c.id, label: c.label + (isMeasure(c) ? '' : tr('  (text)')) })), wb.config.column, (v) => {
           wb.config.column = v;
           const c = cols.find((x) => x.id === v);
           if (c && !isMeasure(c) && !['count', 'countd'].includes(wb.config.agg)) wb.config.agg = 'count';
           buildDyn(); refreshPreview();
         }),
-        'Sum / Average need a number column. Count and Distinct count work on any column.'),
-      field('Summarize by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
+        tr('Sum / Average need a number column. Count and Distinct count work on any column.')),
+      field(tr('Summarize by'), selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
       // Tri-state (see resolveDeltaBy in stats/aggregate.js): '__auto' leaves the key unset so a
       // date column is picked for you, '' stores an explicit null meaning "no trend, on purpose",
       // and a column id pins it. The auto label names the column it landed on, so the choice is
       // never a mystery.
-      field('Trend & sparkline',
+      field(tr('Trend & sparkline'),
         selectInput(
-          [{ value: '__auto', label: autoCol ? `Automatic — ${cols.find((c) => c.id === autoCol)?.label || autoCol}` : 'Automatic — no date column found' },
-            { value: '', label: '— none —' }].concat(cols.map((c) => ({ value: c.id, label: c.label }))),
+          [{ value: '__auto', label: autoCol ? tr('Automatic — {value}', { value: cols.find((c) => c.id === autoCol)?.label || autoCol }) : tr('Automatic — no date column found') },
+            { value: '', label: tr('— none —') }].concat(cols.map((c) => ({ value: c.id, label: c.label }))),
           wb.config.deltaBy === undefined ? '__auto' : (wb.config.deltaBy || ''),
           (v) => {
             if (v === '__auto') delete wb.config.deltaBy;
             else wb.config.deltaBy = v || null;
             refreshPreview();
           }),
-        'The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. Automatic uses the table\'s date column.'),
+        tr('The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. Automatic uses the table\'s date column.')),
       splitFields(wb, provider, () => { buildDyn(); refreshPreview(); }),
     );
   }
 
   const body = [
-    field('Label', textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: 'e.g. Total samples' })),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Label'), textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: tr('e.g. Total samples') })),
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       async (v) => { wb.config.table = v; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openStatEditor(block, ctx)),
     dynHost,
-    subhead('Icon'), iconPickerField(ctx.site || {}, wb.config, refreshPreview),
-    subhead('Number format'),
-    checkboxRow('Compact (1.2K, 3.4M)', wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
-    field('Currency symbol', textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
-    field('Unit after the number', textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: 'e.g. kg' })),
+    subhead(tr('Icon')), iconPickerField(ctx.site || {}, wb.config, refreshPreview),
+    subhead(tr('Number format')),
+    checkboxRow(tr('Compact (1.2K, 3.4M)'), wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
+    field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
+    field(tr('Unit after the number'), textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: tr('e.g. kg') })),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
   buildDyn();
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add stat' : 'Edit stat', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add stat') : tr('Edit stat'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -441,12 +442,12 @@ function openStatEditor(block, ctx) {
 function openTextEditor(block, ctx) {
   const wb = clone(block); wb.config = wb.config || {};
   const body = [
-    field('Heading', textInput(wb.config.heading || '', (v) => { wb.config.heading = v; }, { placeholder: 'Section heading' })),
-    field('Body (basic HTML allowed)', textInput(wb.config.html || '', (v) => { wb.config.html = v; }, { textarea: true, placeholder: 'Write something friendly…' })),
+    field(tr('Heading'), textInput(wb.config.heading || '', (v) => { wb.config.heading = v; }, { placeholder: tr('Section heading') })),
+    field(tr('Body (basic HTML allowed)'), textInput(wb.config.html || '', (v) => { wb.config.html = v; }, { textarea: true, placeholder: tr('Write something friendly…') })),
     widthField(wb, ctx, 12),
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add text' : 'Edit text', body, footer, wb, ctx, null);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add text') : tr('Edit text'), body, footer, wb, ctx, null);
 }
 
 // ---------------- Breakdown editor ----------------
@@ -466,8 +467,8 @@ function openBreakdownEditor(block, ctx) {
     const cols = provider.columns(wb.config.table);
     if (cols.length && !cols.find((c) => c.id === wb.config.column)) wb.config.column = cols[0].id;
     dynHost.replaceChildren(
-      field('Group by column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.column, (v) => { wb.config.column = v; buildDyn(); refreshPreview(); })),
-      field('Max rows shown', textInput(String(wb.config.limit || 12), (v) => { wb.config.limit = Math.max(3, Math.min(40, Number(v) || 12)); refreshPreview(); }, { type: 'number' })),
+      field(tr('Group by column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.column, (v) => { wb.config.column = v; buildDyn(); refreshPreview(); })),
+      field(tr('Max rows shown'), textInput(String(wb.config.limit || 12), (v) => { wb.config.limit = Math.max(3, Math.min(40, Number(v) || 12)); refreshPreview(); }, { type: 'number' })),
       // A breakdown's own default is largest first; `order` is only written once the author picks.
       groupOrderFields({ config: new Proxy(wb.config, { get: (t, k) => (k === 'order' ? (t.order || 'value') : t[k]) }) }, cols, wb.config.column, () => { buildDyn(); refreshPreview(); }, refreshPreview),
     );
@@ -475,22 +476,22 @@ function openBreakdownEditor(block, ctx) {
 
   const showAs = () => (wb.config.display === 'chart' ? (wb.config.chartType || 'doughnut') : 'list');
   const body = [
-    field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Individual Sex' })),
-    subtitleField(wb, 'breakdown', refreshPreview, 'e.g. %groups groups · top: %top'),
-    field('Show as', segmented([
-      { value: 'list', label: 'List' }, { value: 'doughnut', label: 'Donut' }, { value: 'pie', label: 'Pie' },
-      { value: 'bar', label: 'Bar' }, { value: 'column', label: 'Column' },
+    field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Individual Sex') })),
+    subtitleField(wb, 'breakdown', refreshPreview, tr('e.g. %groups groups · top: %top')),
+    field(tr('Show as'), segmented([
+      { value: 'list', label: tr('List') }, { value: 'doughnut', label: tr('Donut') }, { value: 'pie', label: tr('Pie') },
+      { value: 'bar', label: tr('Bar') }, { value: 'column', label: tr('Column') },
     ], showAs(), (v) => { if (v === 'list') wb.config.display = 'list'; else { wb.config.display = 'chart'; wb.config.chartType = v; } refreshPreview(); })),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       async (v) => { wb.config.table = v; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openBreakdownEditor(block, ctx)),
     dynHost,
     widthField(wb, ctx, 4),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
   buildDyn();
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add breakdown' : 'Edit breakdown', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add breakdown') : tr('Edit breakdown'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -525,7 +526,7 @@ export function fitMapColumns(config, cols, { tableChanged = false } = {}) {
 // What a map point can show in place of its pin: any column but an Attachments one. A cell there
 // holds file ids, which the map could only write as "1 file" on every point. Exported for the tests.
 export function markerOptions(cols) {
-  return [{ value: '', label: '— a pin —' }]
+  return [{ value: '', label: tr('— a pin —') }]
     .concat((cols || []).filter((c) => !/^Attachments/i.test(String(c.type || ''))).map((c) => ({ value: c.id, label: c.label })));
 }
 
@@ -550,50 +551,48 @@ function openMapEditor(block, ctx) {
     const tip = [pc[0] || '', pc[1] || '', pc[2] || '', pc[3] || ''];
     const setTip = (i, v) => { tip[i] = v; wb.config.popupColumns = tip.filter(Boolean); refreshPreview(); };
     dynHost.replaceChildren(
-      field('Latitude column', selectInput(opts, wb.config.latColumn, (v) => { wb.config.latColumn = v; refreshPreview(); })),
-      field('Longitude column', selectInput(opts, wb.config.lonColumn, (v) => { wb.config.lonColumn = v; refreshPreview(); })),
-      field('Popup title (optional)', selectInput(optional('— none —'), wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),
-      field('Color points by (optional)', selectInput(optional('— single color —'), wb.config.colorBy || '', (v) => { wb.config.colorBy = v || null; refreshPreview(); })),
-      field('Show on each point (optional)', selectInput(markerOptions(cols), wb.config.markerColumn || '', (v) => { wb.config.markerColumn = v || null; refreshPreview(); }),
-        'Each point shows this column\'s value in place of its pin, in the same color. A row with no value keeps its pin. Points close together show as a count until you zoom in.'),
-      subhead('Tooltip fields (optional)'),
-      field('Tooltip field 1', selectInput(optional('— none —'), tip[0], (v) => setTip(0, v))),
-      field('Tooltip field 2', selectInput(optional('— none —'), tip[1], (v) => setTip(1, v))),
-      field('Tooltip field 3', selectInput(optional('— none —'), tip[2], (v) => setTip(2, v))),
-      field('Tooltip field 4', selectInput(optional('— none —'), tip[3], (v) => setTip(3, v))),
+      field(tr('Latitude column'), selectInput(opts, wb.config.latColumn, (v) => { wb.config.latColumn = v; refreshPreview(); })),
+      field(tr('Longitude column'), selectInput(opts, wb.config.lonColumn, (v) => { wb.config.lonColumn = v; refreshPreview(); })),
+      field(tr('Popup title (optional)'), selectInput(optional(tr('— none —')), wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),
+      field(tr('Color points by (optional)'), selectInput(optional(tr('— single color —')), wb.config.colorBy || '', (v) => { wb.config.colorBy = v || null; refreshPreview(); })),
+      field(tr('Show on each point (optional)'), selectInput(markerOptions(cols), wb.config.markerColumn || '', (v) => { wb.config.markerColumn = v || null; refreshPreview(); }),
+        tr('Each point shows this column\'s value in place of its pin, in the same color. A row with no value keeps its pin. Points close together show as a count until you zoom in.')),
+      subhead(tr('Tooltip fields (optional)')),
+      field(tr('Tooltip field 1'), selectInput(optional(tr('— none —')), tip[0], (v) => setTip(0, v))),
+      field(tr('Tooltip field 2'), selectInput(optional(tr('— none —')), tip[1], (v) => setTip(1, v))),
+      field(tr('Tooltip field 3'), selectInput(optional(tr('— none —')), tip[2], (v) => setTip(2, v))),
+      field(tr('Tooltip field 4'), selectInput(optional(tr('— none —')), tip[3], (v) => setTip(3, v))),
     );
   }
 
   const body = [
-    field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'Map' })),
-    subtitleField(wb, 'map', refreshPreview, 'e.g. %count mapped · %missing without coordinates'),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('Map') })),
+    subtitleField(wb, 'map', refreshPreview, tr('e.g. %count mapped · %missing without coordinates')),
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       async (v) => { wb.config.table = v; await ensureRows(provider, v); buildDyn(true); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openMapEditor(block, ctx)),
     dynHost,
     // Street and Terrain ship built in. A satellite layer does not, because no free global aerial
     // imagery permits redistribution without an account — so instead of hotlinking someone else's
     // servers against their terms, the block takes a tile URL from whoever holds the licence.
-    subhead('Extra map layer (optional)'),
+    subhead(tr('Extra map layer (optional)')),
     el('p', { class: 'ap-muted', style: { margin: '0 0 10px', fontSize: '12px' } }, [
-      'Street and Terrain are included. To add satellite or any other basemap, paste a tile URL '
-      + 'from a provider you have an account with (ArcGIS, MapTiler, Mapbox, Stadia, or your own '
-      + 'server) along with the credit line they require.',
+      tr('Street and Terrain are included. To add satellite or any other basemap, paste a tile URL from a provider you have an account with (ArcGIS, MapTiler, Mapbox, Stadia, or your own server) along with the credit line they require.'),
     ]),
-    field('Tile URL', textInput(wb.config.tileUrl || '', (v) => { wb.config.tileUrl = v.trim(); refreshPreview(); },
+    field(tr('Tile URL'), textInput(wb.config.tileUrl || '', (v) => { wb.config.tileUrl = v.trim(); refreshPreview(); },
       { placeholder: 'https://…/{z}/{x}/{y}.png' })),
     twoUp(
-      field('Layer name', textInput(wb.config.tileLabel || '', (v) => { wb.config.tileLabel = v; refreshPreview(); }, { placeholder: 'Satellite' })),
-      field('Max zoom', textInput(wb.config.tileMaxZoom || '', (v) => { wb.config.tileMaxZoom = v; refreshPreview(); }, { placeholder: '19' })),
+      field(tr('Layer name'), textInput(wb.config.tileLabel || '', (v) => { wb.config.tileLabel = v; refreshPreview(); }, { placeholder: tr('Satellite') })),
+      field(tr('Max zoom'), textInput(wb.config.tileMaxZoom || '', (v) => { wb.config.tileMaxZoom = v; refreshPreview(); }, { placeholder: '19' })),
     ),
-    field('Attribution', textInput(wb.config.tileAttribution || '', (v) => { wb.config.tileAttribution = v; refreshPreview(); },
-      { placeholder: 'e.g. Tiles © Esri' })),
+    field(tr('Attribution'), textInput(wb.config.tileAttribution || '', (v) => { wb.config.tileAttribution = v; refreshPreview(); },
+      { placeholder: tr('e.g. Tiles © Esri') })),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
   buildDyn();
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add map' : 'Edit map', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add map') : tr('Edit map'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -617,13 +616,13 @@ function openSpacerEditor(block, ctx) {
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = () => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); };
   const body = [
-    field('Height (pixels)', textInput(String(wb.config.height ?? 40), (v) => { wb.config.height = Math.max(4, Math.min(240, Number(v) || 40)); refreshPreview(); }, { type: 'number' }),
-      'Empty vertical space between other elements.'),
+    field(tr('Height (pixels)'), textInput(String(wb.config.height ?? 40), (v) => { wb.config.height = Math.max(4, Math.min(240, Number(v) || 40)); refreshPreview(); }, { type: 'number' }),
+      tr('Empty vertical space between other elements.')),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add spacer' : 'Edit spacer', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add spacer') : tr('Edit spacer'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -634,15 +633,15 @@ function openButtonEditor(block, ctx) {
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = debounce(() => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); }, 100);
   const body = [
-    field('Label', textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: 'e.g. Get started' })),
-    field('Style', segmented([{ value: 'primary', label: 'Primary' }, { value: 'soft', label: 'Soft' }, { value: 'outline', label: 'Outline' }], wb.config.style || 'primary', (v) => { wb.config.style = v; refreshPreview(); })),
-    field('Alignment', segmented([{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], wb.config.align || 'left', (v) => { wb.config.align = v; refreshPreview(); })),
-    field('Link', linkTargetField(wb.config.target, ctx.site?.tabs, refreshPreview)),
+    field(tr('Label'), textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: tr('e.g. Get started') })),
+    field(tr('Style'), segmented([{ value: 'primary', label: tr('Primary') }, { value: 'soft', label: tr('Soft') }, { value: 'outline', label: tr('Outline') }], wb.config.style || 'primary', (v) => { wb.config.style = v; refreshPreview(); })),
+    field(tr('Alignment'), segmented([{ value: 'left', label: tr('Left') }, { value: 'center', label: tr('Center') }, { value: 'right', label: tr('Right') }], wb.config.align || 'left', (v) => { wb.config.align = v; refreshPreview(); })),
+    field(tr('Link'), linkTargetField(wb.config.target, ctx.site?.tabs, refreshPreview)),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add button' : 'Edit button', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add button') : tr('Edit button'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -654,19 +653,19 @@ function openIconEditor(block, ctx) {
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = debounce(() => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); }, 100);
   const body = [
-    subhead('Icon'), iconPickerField(site, wb.config, refreshPreview),
-    field('Size', segmented([{ value: 's', label: 'Small' }, { value: 'm', label: 'Medium' }, { value: 'l', label: 'Large' }], wb.config.size || 'm', (v) => { wb.config.size = v; refreshPreview(); })),
+    subhead(tr('Icon')), iconPickerField(site, wb.config, refreshPreview),
+    field(tr('Size'), segmented([{ value: 's', label: tr('Small') }, { value: 'm', label: tr('Medium') }, { value: 'l', label: tr('Large') }], wb.config.size || 'm', (v) => { wb.config.size = v; refreshPreview(); })),
     twoUp(
-      colorField('Icon color', wb.config.color, '#ffffff', (v) => { wb.config.color = v; refreshPreview(); }),
-      colorField('Background', wb.config.bg, '#6d5efc', (v) => { wb.config.bg = v; refreshPreview(); }),
+      colorField(tr('Icon color'), wb.config.color, '#ffffff', (v) => { wb.config.color = v; refreshPreview(); }),
+      colorField(tr('Background'), wb.config.bg, '#6d5efc', (v) => { wb.config.bg = v; refreshPreview(); }),
     ),
-    field('Alignment', segmented([{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], wb.config.align || 'left', (v) => { wb.config.align = v; refreshPreview(); })),
-    field('Link (optional)', linkTargetField(wb.config.target, site.tabs, refreshPreview)),
+    field(tr('Alignment'), segmented([{ value: 'left', label: tr('Left') }, { value: 'center', label: tr('Center') }, { value: 'right', label: tr('Right') }], wb.config.align || 'left', (v) => { wb.config.align = v; refreshPreview(); })),
+    field(tr('Link (optional)'), linkTargetField(wb.config.target, site.tabs, refreshPreview)),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add icon' : 'Edit icon', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add icon') : tr('Edit icon'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -683,7 +682,7 @@ function openProgressEditor(block, ctx) {
 
   const dynHost = el('div');
   function buildDyn() {
-    const goal = () => field('Target (goal)', textInput(String(wb.config.target ?? 100), (v) => { wb.config.target = Number(v) || 0; refreshPreview(); }, { type: 'number' }));
+    const goal = () => field(tr('Target (goal)'), textInput(String(wb.config.target ?? 100), (v) => { wb.config.target = Number(v) || 0; refreshPreview(); }, { type: 'number' }));
     if (wb.config.mode === 'data') {
       const cols = provider.columns(wb.config.table);
       if (cols.length && !cols.find((c) => c.id === wb.config.valueColumn)) wb.config.valueColumn = cols[0].id;
@@ -700,46 +699,46 @@ function openProgressEditor(block, ctx) {
       if (tmode === 'data' && cols.length && !cols.find((c) => c.id === wb.config.targetColumn)) wb.config.targetColumn = firstNumber(cols, wb.config.valueColumn);
       if (tmode === 'ref' && refCols.length && !refCols.find((c) => c.id === wb.config.targetColumn)) wb.config.targetColumn = firstNumber(refCols);
       dynHost.replaceChildren(
-        field('Data table', tablePicker(provider, wb.config.table,
+        field(tr('Data table'), tablePicker(provider, wb.config.table,
           async (v) => { wb.config.table = v; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
         editDataRow(() => wb.config.table, ctx, () => openProgressEditor(block, ctx)),
-        field('Value column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.valueColumn, (v) => { wb.config.valueColumn = v; refreshPreview(); })),
-        field('Summarize by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
-        field('Target comes from', segmented([
-          { value: 'manual', label: 'Type a number' }, { value: 'data', label: 'A column' },
-          ...(refCol ? [{ value: 'ref', label: `The ${refCol.refTable} row` }] : []),
+        field(tr('Value column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.valueColumn, (v) => { wb.config.valueColumn = v; refreshPreview(); })),
+        field(tr('Summarize by'), selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
+        field(tr('Target comes from'), segmented([
+          { value: 'manual', label: tr('Type a number') }, { value: 'data', label: tr('A column') },
+          ...(refCol ? [{ value: 'ref', label: tr('The {refTable} row', { refTable: refCol.refTable }) }] : []),
         ], tmode, (v) => { wb.config.targetMode = v; buildDyn(); refreshPreview(); }),
-        refCol ? null : 'Split the bar by a Reference column below and the target can also come from the row each copy stands for.'),
+        refCol ? null : tr('Split the bar by a Reference column below and the target can also come from the row each copy stands for.')),
         tmode === 'manual' ? goal()
           : tmode === 'data' ? twoUp(
-            field('Target column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); })),
-            field('Summarize by', selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.targetAgg || 'max', (v) => { wb.config.targetAgg = v; refreshPreview(); })))
-          : field('Target column', selectInput(refCols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); }),
-            `Each copy reads this column of its own ${refCol.refTable} row — a ledger's Budget against what its invoices add up to.`),
+            field(tr('Target column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); })),
+            field(tr('Summarize by'), selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.targetAgg || 'max', (v) => { wb.config.targetAgg = v; refreshPreview(); })))
+          : field(tr('Target column'), selectInput(refCols.map((c) => ({ value: c.id, label: c.label })), wb.config.targetColumn, (v) => { wb.config.targetColumn = v; refreshPreview(); }),
+            tr('Each copy reads this column of its own {refTable} row — a ledger\'s Budget against what its invoices add up to.', { refTable: refCol.refTable })),
         splitFields(wb, provider, () => { buildDyn(); refreshPreview(); }),
       );
     } else {
       dynHost.replaceChildren(
-        field('Current value', textInput(String(wb.config.value ?? 0), (v) => { wb.config.value = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
+        field(tr('Current value'), textInput(String(wb.config.value ?? 0), (v) => { wb.config.value = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
         goal(),
       );
     }
   }
 
   const body = [
-    field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Fundraising goal' })),
-    field('Value comes from', segmented([{ value: 'manual', label: 'Type a number' }, { value: 'data', label: 'From my data' }], wb.config.mode || 'manual', (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
+    field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Fundraising goal') })),
+    field(tr('Value comes from'), segmented([{ value: 'manual', label: tr('Type a number') }, { value: 'data', label: tr('From my data') }], wb.config.mode || 'manual', (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
     dynHost,
     // Two fields, not one: a currency symbol has to lead the number and a unit has to follow it.
-    field('Prefix (optional)', textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. $, £ — goes before the number' })),
-    field('Suffix (optional)', textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: 'e.g. signups, hrs — goes after' })),
-    colorField('Bar color', wb.config.color, '#6d5efc', (v) => { wb.config.color = v; refreshPreview(); }),
+    field(tr('Prefix (optional)'), textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: tr('e.g. $, £ — goes before the number') })),
+    field(tr('Suffix (optional)'), textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: tr('e.g. signups, hrs — goes after') })),
+    colorField(tr('Bar color'), wb.config.color, '#6d5efc', (v) => { wb.config.color = v; refreshPreview(); }),
     widthField(wb, ctx, 4),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
   buildDyn();
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add progress bar' : 'Edit progress bar', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add progress bar') : tr('Edit progress bar'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -752,66 +751,66 @@ function openCounterEditor(block, ctx) {
     mountCounters(previewHost);
   }, 150);
   const body = [
-    field('Label', textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: 'e.g. Happy customers' })),
+    field(tr('Label'), textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: tr('e.g. Happy customers') })),
     twoUp(
-      field('Start number', textInput(String(wb.config.start ?? 0), (v) => { wb.config.start = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
-      field('End number', textInput(String(wb.config.end ?? 100), (v) => { wb.config.end = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
+      field(tr('Start number'), textInput(String(wb.config.start ?? 0), (v) => { wb.config.start = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
+      field(tr('End number'), textInput(String(wb.config.end ?? 100), (v) => { wb.config.end = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
     ),
     twoUp(
-      field('Prefix', textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. $' })),
-      field('Suffix', textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: 'e.g. +, %' })),
+      field(tr('Prefix'), textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. $' })),
+      field(tr('Suffix'), textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: 'e.g. +, %' })),
     ),
-    field('Decimal places', textInput(String(wb.config.decimals ?? 0), (v) => { wb.config.decimals = Math.max(0, Math.min(4, Number(v) || 0)); refreshPreview(); }, { type: 'number' })),
-    field('Animation length (ms)', textInput(String(wb.config.duration ?? 1400), (v) => { wb.config.duration = Math.max(200, Number(v) || 1400); refreshPreview(); }, { type: 'number' }),
-      'How long the count-up takes once it scrolls into view.'),
-    subhead('Icon (optional)'), iconPickerField(ctx.site || {}, wb.config, refreshPreview),
+    field(tr('Decimal places'), textInput(String(wb.config.decimals ?? 0), (v) => { wb.config.decimals = Math.max(0, Math.min(4, Number(v) || 0)); refreshPreview(); }, { type: 'number' })),
+    field(tr('Animation length (ms)'), textInput(String(wb.config.duration ?? 1400), (v) => { wb.config.duration = Math.max(200, Number(v) || 1400); refreshPreview(); }, { type: 'number' }),
+      tr('How long the count-up takes once it scrolls into view.')),
+    subhead(tr('Icon (optional)')), iconPickerField(ctx.site || {}, wb.config, refreshPreview),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add counter' : 'Edit counter', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add counter') : tr('Edit counter'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
 // ---------------- Accordion editor ----------------
 function openAccordionEditor(block, ctx) {
   const wb = clone(block); wb.config = wb.config || {};
-  wb.config.items = wb.config.items?.length ? wb.config.items : [{ q: 'Question one', a: 'Answer goes here.' }];
+  wb.config.items = wb.config.items?.length ? wb.config.items : [{ q: tr('Question one'), a: tr('Answer goes here.') }];
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = debounce(() => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); }, 100);
 
   const itemsHost = el('div');
   function renderItems() {
-    itemsHost.replaceChildren(subhead('Questions & answers'));
+    itemsHost.replaceChildren(subhead(tr('Questions & answers')));
     wb.config.items.forEach((it, i) => {
       const row = el('div', { class: 'ap-tabedit', style: { alignItems: 'flex-start', gap: '10px' } }, [
         el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px' } }, [
-          textInput(it.q || '', (v) => { it.q = v; refreshPreview(); }, { placeholder: 'Question' }),
-          textInput(it.a || '', (v) => { it.a = v; refreshPreview(); }, { textarea: true, placeholder: 'Answer' }),
+          textInput(it.q || '', (v) => { it.q = v; refreshPreview(); }, { placeholder: tr('Question') }),
+          textInput(it.a || '', (v) => { it.a = v; refreshPreview(); }, { textarea: true, placeholder: tr('Answer') }),
         ]),
         el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
-          i > 0 ? iconBtn('arrowUp', 'Move up', () => swap(i, i - 1)) : null,
-          i < wb.config.items.length - 1 ? iconBtn('arrowDown', 'Move down', () => swap(i, i + 1)) : null,
-          wb.config.items.length > 1 ? iconBtn('trash', 'Remove', () => { wb.config.items.splice(i, 1); renderItems(); refreshPreview(); }, 'ap-btn--danger') : null,
+          i > 0 ? iconBtn('arrowUp', tr('Move up'), () => swap(i, i - 1)) : null,
+          i < wb.config.items.length - 1 ? iconBtn('arrowDown', tr('Move down'), () => swap(i, i + 1)) : null,
+          wb.config.items.length > 1 ? iconBtn('trash', tr('Remove'), () => { wb.config.items.splice(i, 1); renderItems(); refreshPreview(); }, 'ap-btn--danger') : null,
         ]),
       ]);
       itemsHost.append(row);
     });
-    itemsHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: addItem }, [icon('plus'), 'Add question']));
+    itemsHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: addItem }, [icon('plus'), tr('Add question')]));
   }
   function swap(a, b) { const it = wb.config.items; [it[a], it[b]] = [it[b], it[a]]; renderItems(); refreshPreview(); }
   function addItem() { wb.config.items.push({ q: '', a: '' }); renderItems(); refreshPreview(); }
   renderItems();
 
   const body = [
-    field('Title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Frequently asked questions' })),
-    checkboxRow('First question open by default', wb.config.openFirst !== false, (v) => { wb.config.openFirst = v; refreshPreview(); }),
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Frequently asked questions') })),
+    checkboxRow(tr('First question open by default'), wb.config.openFirst !== false, (v) => { wb.config.openFirst = v; refreshPreview(); }),
     divider(), itemsHost,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add accordion' : 'Edit accordion', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add accordion') : tr('Edit accordion'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -836,8 +835,8 @@ function openImageEditor(block, ctx) {
         el('div', { class: 'ap-row' }, [
           el('button', { class: 'ap-btn ap-btn--soft', onClick: () => pickImage(async (f) => {
             wb.config.imageData = await readFileAsDataURL(f, 1600); buildDyn(); refreshPreview();
-          }) }, [icon('image'), wb.config.imageData ? 'Replace image' : 'Upload image']),
-          wb.config.imageData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--danger', onClick: () => { wb.config.imageData = null; buildDyn(); refreshPreview(); } }, [icon('trash'), 'Remove']) : null,
+          }) }, [icon('image'), wb.config.imageData ? tr('Replace image') : tr('Upload image')]),
+          wb.config.imageData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--danger', onClick: () => { wb.config.imageData = null; buildDyn(); refreshPreview(); } }, [icon('trash'), tr('Remove')]) : null,
         ]),
       );
       return;
@@ -851,30 +850,30 @@ function openImageEditor(block, ctx) {
     const rows = provider.records(wb.config.ref.table);
     if (cols.length && rows.length && wb.config.ref.row == null) wb.config.ref.row = rows[0].id;
     dynHost.replaceChildren(
-      field('Data table', tablePicker(provider, wb.config.ref.table,
+      field(tr('Data table'), tablePicker(provider, wb.config.ref.table,
         async (v) => { wb.config.ref.table = v; wb.config.ref.column = null; wb.config.ref.row = null; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
       editDataRow(() => wb.config.ref.table, ctx, () => openImageEditor(block, ctx)),
       !cols.length
-        ? el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: 'This table has no Attachments column. Add one in Grist, or switch to "Upload my own image".' })
+        ? el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: tr('This table has no Attachments column. Add one in Grist, or switch to "Upload my own image".') })
         : el('div', {}, [
-            field('Attachment column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.ref.column, (v) => { wb.config.ref.column = v; refreshPreview(); })),
-            field('Row', selectInput(rows.map((r) => ({ value: String(r.id), label: rowLabel(r, provider.columns(wb.config.ref.table)) })), String(wb.config.ref.row ?? ''), (v) => { wb.config.ref.row = Number(v); refreshPreview(); })),
+            field(tr('Attachment column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.ref.column, (v) => { wb.config.ref.column = v; refreshPreview(); })),
+            field(tr('Row'), selectInput(rows.map((r) => ({ value: String(r.id), label: rowLabel(r, provider.columns(wb.config.ref.table)) })), String(wb.config.ref.row ?? ''), (v) => { wb.config.ref.row = Number(v); refreshPreview(); })),
           ]),
     );
   }
 
   const body = [
-    field('Image source', segmented([{ value: 'upload', label: 'Upload my own' }, { value: 'attachment', label: 'From my Grist data' }], wb.config.mode, (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
+    field(tr('Image source'), segmented([{ value: 'upload', label: tr('Upload my own') }, { value: 'attachment', label: tr('From my Grist data') }], wb.config.mode, (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
     dynHost,
-    field('Alt text (accessibility)', textInput(wb.config.alt || '', (v) => { wb.config.alt = v; }, { placeholder: 'Describe the image' })),
-    field('Fit', segmented([{ value: 'cover', label: 'Fill & crop' }, { value: 'contain', label: 'Show whole image' }], wb.config.fit || 'cover', (v) => { wb.config.fit = v; refreshPreview(); })),
-    field('Caption (optional)', textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: 'A short caption under the image' })),
-    field('Link (optional)', linkTargetField(wb.config.link, ctx.site?.tabs, refreshPreview)),
+    field(tr('Alt text (accessibility)'), textInput(wb.config.alt || '', (v) => { wb.config.alt = v; }, { placeholder: tr('Describe the image') })),
+    field(tr('Fit'), segmented([{ value: 'cover', label: tr('Fill & crop') }, { value: 'contain', label: tr('Show whole image') }], wb.config.fit || 'cover', (v) => { wb.config.fit = v; refreshPreview(); })),
+    field(tr('Caption (optional)'), textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: tr('A short caption under the image') })),
+    field(tr('Link (optional)'), linkTargetField(wb.config.link, ctx.site?.tabs, refreshPreview)),
     widthField(wb, ctx, 6),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add image' : 'Edit image', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add image') : tr('Edit image'), body, footer, wb, ctx, refreshPreview);
   // Row records aren't guaranteed pre-loaded (unlike columns, which GristProvider.init() always
   // pre-fetches) — prime them before the first build so an existing attachment-mode image's row
   // picker isn't briefly empty.
@@ -908,51 +907,51 @@ function openTestimonialsEditor(block, ctx) {
     if (cols.length && !cols.find((c) => c.id === wb.config.nameColumn)) wb.config.nameColumn = cols[0].id;
     const optional = (label) => [{ value: '', label }].concat(cols.map((c) => ({ value: c.id, label: c.label })));
     dynHost.replaceChildren(
-      field('Data table', tablePicker(provider, wb.config.table,
+      field(tr('Data table'), tablePicker(provider, wb.config.table,
         async (v) => { wb.config.table = v; wb.config.nameColumn = null; wb.config.quoteColumn = null; wb.config.ratingColumn = null; wb.config.photoColumn = null; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
       editDataRow(() => wb.config.table, ctx, () => openTestimonialsEditor(block, ctx)),
-      field('Name column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.nameColumn, (v) => { wb.config.nameColumn = v; refreshPreview(); })),
-      field('Quote column', selectInput(optional('— none —'), wb.config.quoteColumn || '', (v) => { wb.config.quoteColumn = v || null; refreshPreview(); })),
-      field('Rating column (optional, 1–5)', selectInput(optional('— none —'), wb.config.ratingColumn || '', (v) => { wb.config.ratingColumn = v || null; refreshPreview(); })),
+      field(tr('Name column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.nameColumn, (v) => { wb.config.nameColumn = v; refreshPreview(); })),
+      field(tr('Quote column'), selectInput(optional(tr('— none —')), wb.config.quoteColumn || '', (v) => { wb.config.quoteColumn = v || null; refreshPreview(); })),
+      field(tr('Rating column (optional, 1–5)'), selectInput(optional(tr('— none —')), wb.config.ratingColumn || '', (v) => { wb.config.ratingColumn = v || null; refreshPreview(); })),
       attCols.length
-        ? field('Photo column (optional)', selectInput([{ value: '', label: '— none —' }].concat(attCols.map((c) => ({ value: c.id, label: c.label }))), wb.config.photoColumn || '', (v) => { wb.config.photoColumn = v || null; refreshPreview(); }))
-        : el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: 'No Attachments column in this table — photos will show as an initial instead.' }),
-      field('Max testimonials shown', textInput(String(wb.config.limit || 6), (v) => { wb.config.limit = Math.max(1, Math.min(24, Number(v) || 6)); refreshPreview(); }, { type: 'number' })),
+        ? field(tr('Photo column (optional)'), selectInput([{ value: '', label: tr('— none —') }].concat(attCols.map((c) => ({ value: c.id, label: c.label }))), wb.config.photoColumn || '', (v) => { wb.config.photoColumn = v || null; refreshPreview(); }))
+        : el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: tr('No Attachments column in this table — photos will show as an initial instead.') }),
+      field(tr('Max testimonials shown'), textInput(String(wb.config.limit || 6), (v) => { wb.config.limit = Math.max(1, Math.min(24, Number(v) || 6)); refreshPreview(); }, { type: 'number' })),
     );
   }
 
   function manualEntriesEditor() {
-    const host = el('div', {}, [subhead('Testimonials')]);
+    const host = el('div', {}, [subhead(tr('Testimonials'))]);
     wb.config.entries.forEach((e, i) => {
       const avatarPreview = el('div', { style: { marginBottom: '6px' } }, [avatarThumb(e)]);
       const row = el('div', { class: 'ap-tabedit', style: { alignItems: 'flex-start', gap: '10px' } }, [
         el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px' } }, [
-          textInput(e.name || '', (v) => { e.name = v; refreshPreview(); }, { placeholder: 'Name' }),
-          textInput(e.quote || '', (v) => { e.quote = v; refreshPreview(); }, { textarea: true, placeholder: 'What they said…' }),
+          textInput(e.name || '', (v) => { e.name = v; refreshPreview(); }, { placeholder: tr('Name') }),
+          textInput(e.quote || '', (v) => { e.quote = v; refreshPreview(); }, { textarea: true, placeholder: tr('What they said…') }),
           ratingPicker(e),
           avatarPreview,
           el('div', { class: 'ap-row' }, [
             el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => pickImage(async (f) => {
               e.photoData = await readFileAsDataURL(f, 200); avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview();
-            }) }, [icon('image'), e.photoData ? 'Replace photo' : 'Add photo']),
-            e.photoData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm ap-btn--danger', onClick: () => { e.photoData = null; avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview(); } }, [icon('trash'), 'Remove']) : null,
+            }) }, [icon('image'), e.photoData ? tr('Replace photo') : tr('Add photo')]),
+            e.photoData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm ap-btn--danger', onClick: () => { e.photoData = null; avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview(); } }, [icon('trash'), tr('Remove')]) : null,
           ]),
         ]),
         el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
-          i > 0 ? iconBtn('arrowUp', 'Move up', () => swapEntry(i, i - 1)) : null,
-          i < wb.config.entries.length - 1 ? iconBtn('arrowDown', 'Move down', () => swapEntry(i, i + 1)) : null,
-          wb.config.entries.length > 1 ? iconBtn('trash', 'Remove', () => { wb.config.entries.splice(i, 1); buildDyn(); refreshPreview(); }, 'ap-btn--danger') : null,
+          i > 0 ? iconBtn('arrowUp', tr('Move up'), () => swapEntry(i, i - 1)) : null,
+          i < wb.config.entries.length - 1 ? iconBtn('arrowDown', tr('Move down'), () => swapEntry(i, i + 1)) : null,
+          wb.config.entries.length > 1 ? iconBtn('trash', tr('Remove'), () => { wb.config.entries.splice(i, 1); buildDyn(); refreshPreview(); }, 'ap-btn--danger') : null,
         ]),
       ]);
       host.append(row);
     });
-    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.entries.push({ name: '', quote: '', rating: 5, photoData: null }); buildDyn(); refreshPreview(); } }, [icon('plus'), 'Add testimonial']));
+    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.entries.push({ name: '', quote: '', rating: 5, photoData: null }); buildDyn(); refreshPreview(); } }, [icon('plus'), tr('Add testimonial')]));
     return host;
   }
   function avatarThumb(e) {
     return e.photoData
       ? el('img', { src: e.photoData, alt: '', style: { width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover' } })
-      : el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: 'No photo (shows initial)' });
+      : el('div', { class: 'ap-muted', style: { fontSize: '12px' }, text: tr('No photo (shows initial)') });
   }
   function ratingPicker(e) {
     const wrap = el('div', { class: 'ap-row', style: { gap: '3px' } });
@@ -963,7 +962,7 @@ function openTestimonialsEditor(block, ctx) {
         b.addEventListener('click', () => { e.rating = i; rebuild(); refreshPreview(); });
         wrap.append(b);
       }
-      const clear = el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', text: 'No rating' });
+      const clear = el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', text: tr('No rating') });
       clear.addEventListener('click', () => { e.rating = null; rebuild(); refreshPreview(); });
       wrap.append(clear);
     };
@@ -973,14 +972,14 @@ function openTestimonialsEditor(block, ctx) {
   function swapEntry(a, b) { const arr = wb.config.entries; [arr[a], arr[b]] = [arr[b], arr[a]]; buildDyn(); refreshPreview(); }
 
   const body = [
-    field('Section title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. What people are saying' })),
-    field('Content comes from', segmented([{ value: 'manual', label: 'Type them in' }, { value: 'data', label: 'From my data' }], wb.config.mode, (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
+    field(tr('Section title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. What people are saying') })),
+    field(tr('Content comes from'), segmented([{ value: 'manual', label: tr('Type them in') }, { value: 'data', label: tr('From my data') }], wb.config.mode, (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
     dynHost,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add testimonials' : 'Edit testimonials', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add testimonials') : tr('Edit testimonials'), body, footer, wb, ctx, refreshPreview);
   (async () => {
     if (wb.config.mode === 'data' && wb.config.table) await ensureRows(provider, wb.config.table);
     buildDyn();
@@ -997,21 +996,21 @@ function highlightsEditor(wb, refreshPreview) {
   wb.config.highlights = wb.config.highlights?.length ? wb.config.highlights : [];
   const host = el('div');
   function render() {
-    host.replaceChildren(subhead('Highlighted cells (optional)'));
+    host.replaceChildren(subhead(tr('Highlighted cells (optional)')));
     wb.config.highlights.forEach((h, i) => {
       const row = el('div', { class: 'ap-tabedit', style: { alignItems: 'flex-start', gap: '10px' } }, [
         el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px' } }, [
           textInput(h.ranges || '', (v) => { h.ranges = v; refreshPreview(); }, { placeholder: 'e.g. A1:A9, B3, B4:B7, C1' }),
-          colorField('Highlight color', h.color, '#fff3b0', (v) => { h.color = v; refreshPreview(); }),
+          colorField(tr('Highlight color'), h.color, '#fff3b0', (v) => { h.color = v; refreshPreview(); }),
         ]),
-        iconBtn('trash', 'Remove', () => { wb.config.highlights.splice(i, 1); render(); refreshPreview(); }, 'ap-btn--danger'),
+        iconBtn('trash', tr('Remove'), () => { wb.config.highlights.splice(i, 1); render(); refreshPreview(); }, 'ap-btn--danger'),
       ]);
       host.append(row);
     });
-    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.highlights.push({ ranges: '', color: '#fff3b0' }); render(); refreshPreview(); } }, [icon('plus'), 'Add highlight']));
+    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.highlights.push({ ranges: '', color: '#fff3b0' }); render(); refreshPreview(); } }, [icon('plus'), tr('Add highlight')]));
   }
   render();
-  return field(null, host, 'A = the first column shown, B = the second, and so on. Rows count from 1 in the order the table loads them, not the current sort.');
+  return field(null, host, tr('A = the first column shown, B = the second, and so on. Rows count from 1 in the order the table loads them, not the current sort.'));
 }
 
 function openLiveTableEditor(block, ctx) {
@@ -1029,29 +1028,29 @@ function openLiveTableEditor(block, ctx) {
     const cols = provider.columns(wb.config.table);
     if (!wb.config.columns?.length) wb.config.columns = cols.slice(0, 5).map((c) => c.id);
     dynHost.replaceChildren(
-      subhead('Columns to show'),
+      subhead(tr('Columns to show')),
       columnPicker(cols, wb.config.columns, (ids) => { wb.config.columns = ids; refreshPreview(); }, { pickOrder: true }),
-      field('Sorted when the page opens', sortField(cols, wb, refreshPreview), 'Ascending puts A, the earliest date or the smallest number first. Readers can still sort by any column.'),
+      field(tr('Sorted when the page opens'), sortField(cols, wb, refreshPreview), tr('Ascending puts A, the earliest date or the smallest number first. Readers can still sort by any column.')),
     );
   }
 
   const body = [
-    field('Title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. All submissions' })),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. All submissions') })),
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       async (v) => { wb.config.table = v; wb.config.columns = null; wb.config.defaultSort = null; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openLiveTableEditor(block, ctx)),
     dynHost,
     divider(),
     highlightsEditor(wb, refreshPreview),
     divider(),
-    field('Rows per page', textInput(String(wb.config.pageSize || 10), (v) => { wb.config.pageSize = Math.max(3, Math.min(100, Number(v) || 10)); refreshPreview(); }, { type: 'number' })),
-    checkboxRow('Let viewers search', wb.config.searchable !== false, (v) => { wb.config.searchable = v; refreshPreview(); }),
-    checkboxRow('Let viewers sort by clicking column headers', wb.config.sortable !== false, (v) => { wb.config.sortable = v; refreshPreview(); }),
+    field(tr('Rows per page'), textInput(String(wb.config.pageSize || 10), (v) => { wb.config.pageSize = Math.max(3, Math.min(100, Number(v) || 10)); refreshPreview(); }, { type: 'number' })),
+    checkboxRow(tr('Let viewers search'), wb.config.searchable !== false, (v) => { wb.config.searchable = v; refreshPreview(); }),
+    checkboxRow(tr('Let viewers sort by clicking column headers'), wb.config.sortable !== false, (v) => { wb.config.sortable = v; refreshPreview(); }),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add data table' : 'Edit data table', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add data table') : tr('Edit data table'), body, footer, wb, ctx, refreshPreview);
   (async () => { await ensureRows(provider, wb.config.table); buildDyn(); refreshPreview(); })();
 }
 
@@ -1062,10 +1061,10 @@ function sortField(cols, wb, refresh) {
   const ds = () => wb.config.defaultSort;
   const dirHost = el('div');
   const drawDir = () => dirHost.replaceChildren(...(ds()?.column
-    ? [segmented([{ value: 'asc', label: 'Ascending' }, { value: 'desc', label: 'Descending' }], ds().dir || 'asc', (v) => { wb.config.defaultSort = { ...ds(), dir: v }; refresh(); })]
+    ? [segmented([{ value: 'asc', label: tr('Ascending') }, { value: 'desc', label: tr('Descending') }], ds().dir || 'asc', (v) => { wb.config.defaultSort = { ...ds(), dir: v }; refresh(); })]
     : []));
   const known = cols.some((c) => c.id === ds()?.column);
-  const sel = selectInput([{ value: '', label: 'As in the table' }].concat(cols.map((c) => ({ value: c.id, label: c.label || c.id }))), known ? ds().column : '', (v) => {
+  const sel = selectInput([{ value: '', label: tr('As in the table') }].concat(cols.map((c) => ({ value: c.id, label: c.label || c.id }))), known ? ds().column : '', (v) => {
     wb.config.defaultSort = v ? { column: v, dir: ds()?.dir || 'asc' } : null; drawDir(); refresh();
   });
   drawDir();
@@ -1090,22 +1089,22 @@ function nestedDataSection(wb, ctx, refresh) {
     const specs = Array.isArray(raw) ? raw.map((c) => (typeof c === 'string' ? { name: c } : c)).filter((c) => c && c.name) : [];
     if (!specs.length) {
       mapHost.replaceChildren(el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '14px' },
-        text: wb.config.requested ? 'This widget does not ask for particular columns; it reads the table as it is.' : 'Once the widget loads in the preview below, the columns it asks for appear here, each with a picker.' }));
+        text: wb.config.requested ? tr('This widget does not ask for particular columns; it reads the table as it is.') : tr('Once the widget loads in the preview below, the columns it asks for appear here, each with a picker.') }));
       return;
     }
     const columns = columnsFor();
-    const parts = [subhead('Columns the widget asks for')];
+    const parts = [subhead(tr('Columns the widget asks for'))];
     for (const spec of specs) {
-      const label = (spec.title || spec.name) + (spec.optional ? ' (optional)' : '');
+      const label = (spec.title || spec.name) + (spec.optional ? tr(' (optional)') : '');
       const cur = wb.config.mappings?.[spec.name];
       let control;
       if (spec.allowMultiple) {
         control = columnPicker(columns, Array.isArray(cur) ? cur : (cur ? [cur] : []), (ids) => { (wb.config.mappings ||= {})[spec.name] = ids; refresh(); });
       } else {
-        control = selectInput([{ value: '', label: 'Not mapped' }, ...columns.map((c) => ({ value: c.id, label: `${c.label || c.id} · ${c.type}` }))],
+        control = selectInput([{ value: '', label: tr('Not mapped') }, ...columns.map((c) => ({ value: c.id, label: `${c.label || c.id} · ${c.type}` }))],
           Array.isArray(cur) ? (cur[0] || '') : (cur || ''), (v) => { (wb.config.mappings ||= {})[spec.name] = v || null; refresh(); });
       }
-      parts.push(field(label, control, spec.description || (spec.type ? `The widget expects ${spec.type}.` : null)));
+      parts.push(field(label, control, spec.description || (spec.type ? tr('The widget expects {type}.', { type: spec.type }) : null)));
     }
     mapHost.replaceChildren(...parts);
   };
@@ -1117,18 +1116,18 @@ function nestedDataSection(wb, ctx, refresh) {
     paint();
   };
   document.addEventListener('ap:nested-configure', onConfigure);
-  const tableField = field('Table it reads',
-    tablePicker(provider, wb.config.table || '', (v) => { wb.config.table = v || null; paint(); refresh(); }, { blank: 'The table this dashboard is linked to in Grist' }),
-    'Pick a table and the widget reads that one. Leave it blank and it follows the table chosen for this dashboard in Grist, changes included.');
-  const forget = ghostBtn('Forget the widget\'s saved settings', async () => {
+  const tableField = field(tr('Table it reads'),
+    tablePicker(provider, wb.config.table || '', (v) => { wb.config.table = v || null; paint(); refresh(); }, { blank: tr('The table this dashboard is linked to in Grist') }),
+    tr('Pick a table and the widget reads that one. Leave it blank and it follows the table chosen for this dashboard in Grist, changes included.'));
+  const forget = ghostBtn(tr('Forget the widget\'s saved settings'), async () => {
     await clearNestedOptions(wb.id);
-    toast('Cleared. The widget starts fresh the next time it loads.', 'ok');
+    toast(tr('Cleared. The widget starts fresh the next time it loads.'), 'ok');
     refresh();
   });
   forget.classList.add('ap-btn--sm');
   paint();
   return [tableField, mapHost, el('div', { style: { margin: '0 0 14px' } }, [forget,
-    el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px' }, text: 'A widget keeps its own settings (a note, a chosen view) with this page. This clears them.' })])];
+    el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px' }, text: tr('A widget keeps its own settings (a note, a chosen view) with this page. This clears them.') })])];
 }
 
 // ---------------- Widget editor ----------------
@@ -1141,20 +1140,20 @@ function openWidgetEditor(block, ctx) {
     el('div', { class: 'ap-trust ap-trust--warn' }, [
       icon('shield'),
       el('div', {}, [
-        el('strong', { text: 'Runs with this dashboard\'s access to your document.' }),
-        el('div', { class: 'ap-muted', text: 'Whatever this dashboard can read, the nested widget can read; if this dashboard can write, so can it. Add only widgets you trust, from an address you know.' }),
+        el('strong', { text: tr('Runs with this dashboard\'s access to your document.') }),
+        el('div', { class: 'ap-muted', text: tr('Whatever this dashboard can read, the nested widget can read; if this dashboard can write, so can it. Add only widgets you trust, from an address you know.') }),
       ]),
     ]),
-    field('Widget URL', textInput(wb.config.url || '', (v) => { wb.config.url = v.trim(); refreshPreview(); }, { placeholder: 'https://…' }),
-      'The same address you would paste into Grist\'s custom widget settings.'),
+    field(tr('Widget URL'), textInput(wb.config.url || '', (v) => { wb.config.url = v.trim(); refreshPreview(); }, { placeholder: 'https://…' }),
+      tr('The same address you would paste into Grist\'s custom widget settings.')),
     ...nestedDataSection(wb, ctx, refreshPreview),
-    field('Height (pixels)', textInput(String(wb.config.height ?? 420), (v) => { wb.config.height = widgetHeight(v); refreshPreview(); }, { type: 'number' }),
-      `Up to ${WIDGET_MAX_HEIGHT}. Give it the room it needs so it scrolls with the page, not inside its own frame.`),
+    field(tr('Height (pixels)'), textInput(String(wb.config.height ?? 420), (v) => { wb.config.height = widgetHeight(v); refreshPreview(); }, { type: 'number' }),
+      tr('Up to {WIDGET_MAX_HEIGHT}. Give it the room it needs so it scrolls with the page, not inside its own frame.', { WIDGET_MAX_HEIGHT: WIDGET_MAX_HEIGHT })),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add widget' : 'Edit widget', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add widget') : tr('Edit widget'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1175,10 +1174,10 @@ function openEmbedEditor(block, ctx) {
     trustHost.replaceChildren(el('div', { class: 'ap-trust' + (on ? ' ap-trust--warn' : '') }, [
       icon(on ? 'shield' : 'code'),
       el('div', {}, [
-        el('strong', { text: on ? 'Runs as a custom widget, with this dashboard\'s access to your document.' : 'Runs in a sandboxed frame.' }),
+        el('strong', { text: on ? tr('Runs as a custom widget, with this dashboard\'s access to your document.') : tr('Runs in a sandboxed frame.') }),
         el('div', { class: 'ap-muted', html: on
-          ? 'The Grist plugin API is loaded ahead of your code, so it works exactly as in a widget of your own: call <code>grist.ready({ columns: [&hellip;] })</code>, then <code>grist.onRecords(&hellip;)</code>. Your code can read what this dashboard can read, and write if it can write. You\'re responsible for whatever you put here.'
-          : 'Your HTML, CSS and JavaScript run isolated from this widget and your Grist data — they can\'t read your tables, this widget\'s settings, or the page around them. You\'re responsible for whatever you put here.' }),
+          ? tr('The Grist plugin API is loaded ahead of your code, so it works exactly as in a widget of your own: call <code>grist.ready({ columns: [&hellip;] })</code>, then <code>grist.onRecords(&hellip;)</code>. Your code can read what this dashboard can read, and write if it can write. You\'re responsible for whatever you put here.')
+          : tr('Your HTML, CSS and JavaScript run isolated from this widget and your Grist data — they can\'t read your tables, this widget\'s settings, or the page around them. You\'re responsible for whatever you put here.') }),
       ]),
     ]));
     dataHost.replaceChildren(...(on ? nestedDataSection(wb, ctx, refreshPreview) : []));
@@ -1187,19 +1186,19 @@ function openEmbedEditor(block, ctx) {
 
   const body = [
     trustHost,
-    field('Access to your document', segmented([{ value: 'none', label: 'None (sandboxed)' }, { value: 'grist', label: 'Grist plugin API' }], wb.config.access || 'none', (v) => { wb.config.access = v; paintAccess(); refreshPreview(); }),
-      'With the plugin API, this block is a custom widget written in place.'),
+    field(tr('Access to your document'), segmented([{ value: 'none', label: tr('None (sandboxed)') }, { value: 'grist', label: tr('Grist plugin API') }], wb.config.access || 'none', (v) => { wb.config.access = v; paintAccess(); refreshPreview(); }),
+      tr('With the plugin API, this block is a custom widget written in place.')),
     dataHost,
     field('HTML', textInput(wb.config.html || '', (v) => { wb.config.html = v; refreshPreview(); }, { textarea: true, placeholder: '<div>Hello world</div>' })),
     field('CSS', textInput(wb.config.css || '', (v) => { wb.config.css = v; refreshPreview(); }, { textarea: true, placeholder: 'div { color: teal; }' })),
     field('JavaScript', textInput(wb.config.js || '', (v) => { wb.config.js = v; refreshPreview(); }, { textarea: true, placeholder: 'console.log("hello")' })),
-    field('Height (pixels)', textInput(String(wb.config.height ?? 300), (v) => { wb.config.height = Math.max(80, Math.min(4000, Number(v) || 300)); refreshPreview(); }, { type: 'number' }),
-      'Up to 4000. Give an embedded form or page its full height so it scrolls with the dashboard, not inside its own frame.'),
+    field(tr('Height (pixels)'), textInput(String(wb.config.height ?? 300), (v) => { wb.config.height = Math.max(80, Math.min(4000, Number(v) || 300)); refreshPreview(); }, { type: 'number' }),
+      tr('Up to 4000. Give an embedded form or page its full height so it scrolls with the dashboard, not inside its own frame.')),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add embed' : 'Edit embed', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add embed') : tr('Edit embed'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1251,13 +1250,13 @@ function openSlicerEditor(block, ctx) {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: site }));
     if (Array.isArray(wb.config.targets)) {
       const n = wb.config.targets.length;
-      reach.textContent = n ? `Filters ${n} chosen block${n === 1 ? '' : 's'} on this page.` : 'Filters nothing until you choose some blocks below.';
+      reach.textContent = n ? trn('Filters {count} chosen block on this page.', 'Filters {count} chosen blocks on this page.', n) : tr('Filters nothing until you choose some blocks below.');
       return;
     }
     const hit = affectedBlocks(wb, tab, ctx.provider);
     reach.textContent = hit.length
-      ? `Filters ${hit.length} block${hit.length === 1 ? '' : 's'} on this page: ${hit.map(blockName).join(', ')}.`
-      : (wb.config.table && wb.config.column ? 'Reaches no other block on this page yet — none shares this column or references this table.' : '');
+      ? trn('Filters {count} block on this page: {blocks}.', 'Filters {count} blocks on this page: {blocks}.', hit.length, { blocks: hit.map(blockName).join(', ') })
+      : (wb.config.table && wb.config.column ? tr('Reaches no other block on this page yet — none shares this column or references this table.') : '');
   }, 150);
 
   // The name a column goes by, as new-block.js writes it into a new slicer's label.
@@ -1265,7 +1264,7 @@ function openSlicerEditor(block, ctx) {
     const c = (ctx.provider.columns(table) || []).find((x) => x.id === id);
     return c ? (c.label || c.id) : (id || '');
   };
-  const labelInput = textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: 'Shown above the choices' });
+  const labelInput = textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: tr('Shown above the choices') });
   const followColumn = (before, after) => {
     const next = followColumnLabel(wb.config.label, before, after);
     if (next !== wb.config.label) { wb.config.label = next; labelInput.value = next; }
@@ -1273,7 +1272,7 @@ function openSlicerEditor(block, ctx) {
 
   const columnField = () => {
     const cols = (ctx.provider.columns(wb.config.table) || []).map((c) => ({ value: c.id, label: c.label || c.id }));
-    return selectInput([{ value: '', label: 'Choose a column…' }, ...cols], wb.config.column || '', (v) => {
+    return selectInput([{ value: '', label: tr('Choose a column…') }, ...cols], wb.config.column || '', (v) => {
       followColumn(columnName(wb.config.table, wb.config.column), columnName(wb.config.table, v));
       wb.config.column = v; delete wb.config.defaults; drawDefaults(); refreshPreview();
     });
@@ -1293,7 +1292,7 @@ function openSlicerEditor(block, ctx) {
     const gone = options.filter((o) => o.missing && picked.has(o.key)).length;
     const row = el('div', { class: 'ap-slicer__chips' }, options.map((o) => el('button', {
       type: 'button', class: 'ap-chip ap-slicer__chip' + (picked.has(o.key) ? ' is-active' : '') + (o.missing ? ' is-missing' : ''), 'aria-pressed': picked.has(o.key) ? 'true' : 'false',
-      title: o.missing ? 'No rows have this value now' : null,
+      title: o.missing ? tr('No rows have this value now') : null,
       onClick: () => {
         if (picked.has(o.key)) picked.delete(o.key); else if (wb.config.multi === false) { picked.clear(); picked.add(o.key); } else picked.add(o.key);
         wb.config.defaults = [...picked];
@@ -1301,10 +1300,10 @@ function openSlicerEditor(block, ctx) {
         drawDefaults(); refreshPreview();
       },
     }, [el('span', { text: o.label })])));
-    defaultsHost.append(field('Start with these picked', row, picked.size
-      ? `Opens narrowed to ${picked.size} choice${picked.size === 1 ? '' : 's'}. Readers can change or clear it.`
-        + (gone ? ` ${gone === 1 ? 'One of them is' : `${gone} of them are`} not in the data now (dashed), so ${gone === 1 ? 'it matches' : 'they match'} no rows.` : '')
-      : 'Nothing picked: the page opens showing every row.'));
+    defaultsHost.append(field(tr('Start with these picked'), row, picked.size
+      ? trn('Opens narrowed to {count} choice. Readers can change or clear it.', 'Opens narrowed to {count} choices. Readers can change or clear it.', picked.size)
+        + (gone ? ' ' + trn('One of them is not in the data now (dashed), so it matches no rows.', '{count} of them are not in the data now (dashed), so they match no rows.', gone) : '')
+      : tr('Nothing picked: the page opens showing every row.')));
   };
   drawDefaults();
 
@@ -1312,7 +1311,7 @@ function openSlicerEditor(block, ctx) {
   const drawTargets = () => {
     targetsHost.replaceChildren();
     if (!Array.isArray(wb.config.targets)) return;
-    if (!siblings.length) { targetsHost.append(el('div', { class: 'ap-muted', text: 'No other blocks on this page yet.' })); return; }
+    if (!siblings.length) { targetsHost.append(el('div', { class: 'ap-muted', text: tr('No other blocks on this page yet.') })); return; }
     for (const b of siblings) {
       targetsHost.append(checkboxRow(blockName(b), wb.config.targets.includes(b.id), (on) => {
         const set = new Set(wb.config.targets);
@@ -1322,11 +1321,11 @@ function openSlicerEditor(block, ctx) {
       }));
     }
     // joinChosenSlicers (data/slicer.js): said here so nobody wonders why a new chart is ticked
-    targetsHost.append(el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '4px' }, text: 'A block you add later is ticked here when this slicer can reach it. Untick it to leave it out.' }));
+    targetsHost.append(el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '4px' }, text: tr('A block you add later is ticked here when this slicer can reach it. Untick it to leave it out.') }));
   };
 
   const body = [
-    field('Table', tablePicker(ctx.provider, wb.config.table, (v) => {
+    field(tr('Table'), tablePicker(ctx.provider, wb.config.table, (v) => {
       // No column is picked on the new table yet, so a following label empties (the slicer then
       // says "Filter") and takes the name of whichever column is picked next.
       followColumn(columnName(wb.config.table, wb.config.column), '');
@@ -1334,33 +1333,33 @@ function openSlicerEditor(block, ctx) {
       columnHost.replaceChildren(columnField());
       drawDefaults(); refreshPreview();
     })),
-    field('Column', columnHost, 'The values in this column become the choices. A Choice, Reference or Text column works best.'),
-    field('Label (optional)', labelInput),
+    field(tr('Column'), columnHost, tr('The values in this column become the choices. A Choice, Reference or Text column works best.')),
+    field(tr('Label (optional)'), labelInput),
     twoUp(
-      field('Show as', segmented([{ value: 'auto', label: 'Auto' }, { value: 'chips', label: 'Chips' }, { value: 'dropdown', label: 'Menu' }],
-        wb.config.style || 'auto', (v) => { wb.config.style = v; refreshPreview(); }), 'Auto uses chips up to twelve choices, then a menu.'),
-      field('Selection', segmented([{ value: 'multi', label: 'Several' }, { value: 'single', label: 'One' }],
+      field(tr('Show as'), segmented([{ value: 'auto', label: tr('Auto') }, { value: 'chips', label: tr('Chips') }, { value: 'dropdown', label: tr('Menu') }],
+        wb.config.style || 'auto', (v) => { wb.config.style = v; refreshPreview(); }), tr('Auto uses chips up to twelve choices, then a menu.')),
+      field(tr('Selection'), segmented([{ value: 'multi', label: tr('Several') }, { value: 'single', label: tr('One') }],
         wb.config.multi === false ? 'single' : 'multi', (v) => { wb.config.multi = v !== 'single'; refreshPreview(); })),
     ),
-    checkboxRow('Show how many rows each choice has', wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
-    subhead('When the page opens'),
+    checkboxRow(tr('Show how many rows each choice has'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
+    subhead(tr('When the page opens')),
     defaultsHost,
-    checkboxRow('Remember each reader\'s last choice on their device', !!wb.config.remember, (v) => { wb.config.remember = v; refreshPreview(); }),
-    subhead('What it filters'),
-    field('Blocks', segmented([{ value: 'auto', label: 'Automatic' }, { value: 'custom', label: 'Choose' }],
+    checkboxRow(tr('Remember each reader\'s last choice on their device'), !!wb.config.remember, (v) => { wb.config.remember = v; refreshPreview(); }),
+    subhead(tr('What it filters')),
+    field(tr('Blocks'), segmented([{ value: 'auto', label: tr('Automatic') }, { value: 'custom', label: tr('Choose') }],
       Array.isArray(wb.config.targets) ? 'custom' : 'auto', (v) => {
         if (v === 'custom') wb.config.targets = affectedBlocks(wb, tab, ctx.provider).map((b) => b.id);
         else delete wb.config.targets;
         drawTargets(); refreshPreview();
       }),
-      'Automatic reaches any block whose table shares this column, and follows reference columns both ways.'),
+      tr('Automatic reaches any block whose table shares this column, and follows reference columns both ways.')),
     targetsHost,
     reach,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add slicer' : 'Edit slicer', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add slicer') : tr('Edit slicer'), body, footer, wb, ctx, refreshPreview);
   drawTargets();
   refreshPreview();
 }
@@ -1378,34 +1377,34 @@ function openGridEditor(block, ctx) {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: ctx.site || {} }));
     mountCharts(previewHost); mountCounters(previewHost);
     const filled = wb.config.cells.filter(Boolean).length, total = wb.config.cols * wb.config.rows;
-    count.textContent = `${filled} of ${total} cell${total === 1 ? '' : 's'} hold a block. Fill the rest from the page: each empty cell has an Add button.`;
+    count.textContent = trn('{filled} of {count} cell hold a block. Fill the rest from the page: each empty cell has an Add button.', '{filled} of {count} cells hold a block. Fill the rest from the page: each empty cell has an Add button.', total, { filled });
   }, 150);
   const resize = (cols, rows) => {
     const { cells, dropped } = resizeCells(wb.config.cells, wb.config.cols, wb.config.rows, cols, rows);
     wb.config.cols = cols; wb.config.rows = rows; wb.config.cells = cells;
     warn.textContent = dropped.length
-      ? `${dropped.length} block${dropped.length === 1 ? '' : 's'} no longer fit at this size and will be removed when you apply. Cancel keeps them.`
+      ? trn('{count} block no longer fits at this size and will be removed when you apply. Cancel keeps it.', '{count} blocks no longer fit at this size and will be removed when you apply. Cancel keeps them.', dropped.length)
       : '';
     refreshPreview();
   };
   const dims = [];
   for (let n = GRID_MIN; n <= GRID_MAX; n++) dims.push({ value: n, label: String(n) });
   const body = [
-    field('Title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'Shown above the cells' }),
-      'With a title the grid draws as a panel. Without one it is invisible and only its blocks show.'),
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('Shown above the cells') }),
+      tr('With a title the grid draws as a panel. Without one it is invisible and only its blocks show.')),
     twoUp(
-      field('Columns', segmented(dims, wb.config.cols, (v) => resize(v, wb.config.rows))),
-      field('Rows', segmented(dims, wb.config.rows, (v) => resize(wb.config.cols, v))),
+      field(tr('Columns'), segmented(dims, wb.config.cols, (v) => resize(v, wb.config.rows))),
+      field(tr('Rows'), segmented(dims, wb.config.rows, (v) => resize(wb.config.cols, v))),
     ),
     warn,
-    field('Gap between cells', segmented([{ value: 'compact', label: 'Compact' }, { value: 'normal', label: 'Normal' }, { value: 'roomy', label: 'Roomy' }],
+    field(tr('Gap between cells'), segmented([{ value: 'compact', label: tr('Compact') }, { value: 'normal', label: tr('Normal') }, { value: 'roomy', label: tr('Roomy') }],
       wb.config.gap, (v) => { wb.config.gap = v; refreshPreview(); })),
     count,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add grid' : 'Edit grid', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add grid') : tr('Edit grid'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1418,34 +1417,34 @@ function openBarcodeEditor(block, ctx) {
     const sym = SYMBOLOGIES[wb.config.symbology] || SYMBOLOGIES.code128;
     const svg = previewHost.querySelector('svg');
     hint.textContent = svg
-      ? `${sym.label} · prints ${svg.getAttribute('width')} wide by ${svg.getAttribute('height')} tall`
+      ? tr('{label} · prints {value} wide by {value2} tall', { label: sym.label, value: svg.getAttribute('width'), value2: svg.getAttribute('height') })
       : sym.hint;
   }, 150);
   const body = [
-    field('Symbology', segmented(Object.values(SYMBOLOGIES).map((s) => ({ value: s.id, label: s.label })),
+    field(tr('Symbology'), segmented(Object.values(SYMBOLOGIES).map((s) => ({ value: s.id, label: s.label })),
       wb.config.symbology || 'code128', (v) => { wb.config.symbology = v; refreshPreview(); }),
-      'Code 128 carries any text and suits asset tags and internal references. EAN and UPC take the digits printed on retail packaging.'),
-    field('Value', textInput(wb.config.value || '', (v) => { wb.config.value = v; refreshPreview(); }, { placeholder: 'e.g. AC-0007 or 5901234123457' }),
-      'For EAN and UPC the check digit is worked out for you, so paste the number with or without it. In a printout that repeats per record, %ColumnName is replaced by that row\'s value.'),
+      tr('Code 128 carries any text and suits asset tags and internal references. EAN and UPC take the digits printed on retail packaging.')),
+    field(tr('Value'), textInput(wb.config.value || '', (v) => { wb.config.value = v; refreshPreview(); }, { placeholder: tr('e.g. AC-0007 or 5901234123457') }),
+      tr('For EAN and UPC the check digit is worked out for you, so paste the number with or without it. In a printout that repeats per record, %ColumnName is replaced by that row\'s value.')),
     twoUp(
-      field('Bar width', textInput(String(wb.config.moduleMm ?? DEFAULT_MODULE_MM), (v) => {
+      field(tr('Bar width'), textInput(String(wb.config.moduleMm ?? DEFAULT_MODULE_MM), (v) => {
         wb.config.moduleMm = Math.max(MIN_MODULE_MM, Math.min(MAX_MODULE_MM, Number(v) || DEFAULT_MODULE_MM)); refreshPreview();
-      }), 'Millimetres, for the narrowest bar. Below about 0.25 many printers and hand scanners start to struggle.'),
-      field('Height', textInput(String(wb.config.heightMm ?? DEFAULT_HEIGHT_MM), (v) => {
+      }), tr('Millimetres, for the narrowest bar. Below about 0.25 many printers and hand scanners start to struggle.')),
+      field(tr('Height'), textInput(String(wb.config.heightMm ?? DEFAULT_HEIGHT_MM), (v) => {
         wb.config.heightMm = Math.max(5, Math.min(120, Number(v) || DEFAULT_HEIGHT_MM)); refreshPreview();
-      }), 'Millimetres.'),
+      }), tr('Millimetres.')),
     ),
-    checkboxRow('Show the number underneath', wb.config.showText !== false, (v) => { wb.config.showText = v; refreshPreview(); }),
+    checkboxRow(tr('Show the number underneath'), wb.config.showText !== false, (v) => { wb.config.showText = v; refreshPreview(); }),
     twoUp(
-      colorField('Bars', wb.config.fg, '#000000', (v) => { wb.config.fg = v; refreshPreview(); }),
-      colorField('Background', wb.config.bg, '#ffffff', (v) => { wb.config.bg = v; refreshPreview(); }),
+      colorField(tr('Bars'), wb.config.fg, '#000000', (v) => { wb.config.fg = v; refreshPreview(); }),
+      colorField(tr('Background'), wb.config.bg, '#ffffff', (v) => { wb.config.bg = v; refreshPreview(); }),
     ),
-    field('Caption (optional)', textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: 'e.g. Asset tag' })),
+    field(tr('Caption (optional)'), textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: tr('e.g. Asset tag') })),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost, hint,
+    subhead(tr('Live preview')), previewHost, hint,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add barcode' : 'Edit barcode', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add barcode') : tr('Edit barcode'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1454,23 +1453,23 @@ function openQRCodeEditor(block, ctx) {
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = debounce(() => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); }, 150);
   const body = [
-    field('Link or text', textInput(wb.config.text || '', (v) => { wb.config.text = v; refreshPreview(); }, { textarea: true, placeholder: 'https://example.com' }),
-      'Anything works — a URL, a phone number, plain text. Generated entirely in the browser; nothing is sent anywhere.'),
-    field('Error correction', segmented([
-      { value: 'L', label: 'Low' }, { value: 'M', label: 'Medium' }, { value: 'Q', label: 'Quartile' }, { value: 'H', label: 'High' },
+    field(tr('Link or text'), textInput(wb.config.text || '', (v) => { wb.config.text = v; refreshPreview(); }, { textarea: true, placeholder: 'https://example.com' }),
+      tr('Anything works — a URL, a phone number, plain text. Generated entirely in the browser; nothing is sent anywhere.')),
+    field(tr('Error correction'), segmented([
+      { value: 'L', label: tr('Low') }, { value: 'M', label: tr('Medium') }, { value: 'Q', label: tr('Quartile') }, { value: 'H', label: tr('High') },
     ], wb.config.level || 'M', (v) => { wb.config.level = v; refreshPreview(); }),
-      'Higher levels stay scannable even if the code gets partly damaged or covered, but hold less text at a given size.'),
+      tr('Higher levels stay scannable even if the code gets partly damaged or covered, but hold less text at a given size.')),
     twoUp(
-      colorField('Code color', wb.config.fg, '#000000', (v) => { wb.config.fg = v; refreshPreview(); }),
-      colorField('Background', wb.config.bg, '#ffffff', (v) => { wb.config.bg = v; refreshPreview(); }),
+      colorField(tr('Code color'), wb.config.fg, '#000000', (v) => { wb.config.fg = v; refreshPreview(); }),
+      colorField(tr('Background'), wb.config.bg, '#ffffff', (v) => { wb.config.bg = v; refreshPreview(); }),
     ),
-    field('Size (pixels)', textInput(String(wb.config.size ?? 200), (v) => { wb.config.size = Math.max(80, Math.min(600, Number(v) || 200)); refreshPreview(); }, { type: 'number' })),
-    field('Caption (optional)', textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: 'e.g. Scan to donate' })),
+    field(tr('Size (pixels)'), textInput(String(wb.config.size ?? 200), (v) => { wb.config.size = Math.max(80, Math.min(600, Number(v) || 200)); refreshPreview(); }, { type: 'number' })),
+    field(tr('Caption (optional)'), textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: tr('e.g. Scan to donate') })),
     widthField(wb, ctx, 3),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add QR code' : 'Edit QR code', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add QR code') : tr('Edit QR code'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1490,15 +1489,15 @@ function openCountdownEditor(block, ctx) {
   const localStr = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
   const body = [
-    field('Title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Early-bird pricing ends' })),
-    field('Counts down to', textInput(localStr, (v) => { if (v) { wb.config.targetDate = new Date(v).toISOString(); refreshPreview(); } }, { type: 'datetime-local' })),
-    field('Message once it ends', textInput(wb.config.expiredText || '', (v) => { wb.config.expiredText = v; refreshPreview(); }, { placeholder: 'e.g. This offer has ended.' })),
-    colorField('Number color', wb.config.color, '#6d5efc', (v) => { wb.config.color = v; refreshPreview(); }),
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Early-bird pricing ends') })),
+    field(tr('Counts down to'), textInput(localStr, (v) => { if (v) { wb.config.targetDate = new Date(v).toISOString(); refreshPreview(); } }, { type: 'datetime-local' })),
+    field(tr('Message once it ends'), textInput(wb.config.expiredText || '', (v) => { wb.config.expiredText = v; refreshPreview(); }, { placeholder: tr('e.g. This offer has ended.') })),
+    colorField(tr('Number color'), wb.config.color, '#6d5efc', (v) => { wb.config.color = v; refreshPreview(); }),
     widthField(wb, ctx, 4),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add countdown' : 'Edit countdown', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add countdown') : tr('Edit countdown'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1511,35 +1510,35 @@ function openTimelineEditor(block, ctx) {
 
   const itemsHost = el('div');
   function renderItems() {
-    itemsHost.replaceChildren(subhead('Milestones'));
+    itemsHost.replaceChildren(subhead(tr('Milestones')));
     wb.config.items.forEach((it, i) => {
       const row = el('div', { class: 'ap-tabedit', style: { alignItems: 'flex-start', gap: '10px' } }, [
         el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px' } }, [
-          textInput(it.date || '', (v) => { it.date = v; refreshPreview(); }, { placeholder: 'e.g. 2020, or March 2024' }),
-          textInput(it.title || '', (v) => { it.title = v; refreshPreview(); }, { placeholder: 'Milestone title' }),
-          textInput(it.description || '', (v) => { it.description = v; refreshPreview(); }, { textarea: true, placeholder: 'A short description (optional)' }),
+          textInput(it.date || '', (v) => { it.date = v; refreshPreview(); }, { placeholder: tr('e.g. 2020, or March 2024') }),
+          textInput(it.title || '', (v) => { it.title = v; refreshPreview(); }, { placeholder: tr('Milestone title') }),
+          textInput(it.description || '', (v) => { it.description = v; refreshPreview(); }, { textarea: true, placeholder: tr('A short description (optional)') }),
         ]),
         el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
-          i > 0 ? iconBtn('arrowUp', 'Move up', () => swap(i, i - 1)) : null,
-          i < wb.config.items.length - 1 ? iconBtn('arrowDown', 'Move down', () => swap(i, i + 1)) : null,
-          wb.config.items.length > 1 ? iconBtn('trash', 'Remove', () => { wb.config.items.splice(i, 1); renderItems(); refreshPreview(); }, 'ap-btn--danger') : null,
+          i > 0 ? iconBtn('arrowUp', tr('Move up'), () => swap(i, i - 1)) : null,
+          i < wb.config.items.length - 1 ? iconBtn('arrowDown', tr('Move down'), () => swap(i, i + 1)) : null,
+          wb.config.items.length > 1 ? iconBtn('trash', tr('Remove'), () => { wb.config.items.splice(i, 1); renderItems(); refreshPreview(); }, 'ap-btn--danger') : null,
         ]),
       ]);
       itemsHost.append(row);
     });
-    itemsHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.items.push({ date: '', title: '', description: '' }); renderItems(); refreshPreview(); } }, [icon('plus'), 'Add milestone']));
+    itemsHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.items.push({ date: '', title: '', description: '' }); renderItems(); refreshPreview(); } }, [icon('plus'), tr('Add milestone')]));
   }
   function swap(a, b) { const arr = wb.config.items; [arr[a], arr[b]] = [arr[b], arr[a]]; renderItems(); refreshPreview(); }
   renderItems();
 
   const body = [
-    field('Title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Our history' })),
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Our history') })),
     divider(), itemsHost,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add timeline' : 'Edit timeline', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add timeline') : tr('Edit timeline'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1549,20 +1548,20 @@ function openDividerEditor(block, ctx) {
   const previewHost = el('div', { class: 'ap-preview' });
   const refreshPreview = () => { previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: {} })); };
   const body = [
-    field('Style', segmented([{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }], wb.config.style || 'solid', (v) => { wb.config.style = v; refreshPreview(); })),
-    field('Thickness (pixels)', textInput(String(wb.config.thickness ?? 1), (v) => { wb.config.thickness = Math.max(1, Math.min(10, Number(v) || 1)); refreshPreview(); }, { type: 'number' })),
-    colorField('Color', wb.config.color, '#d0d5dd', (v) => { wb.config.color = v; refreshPreview(); }),
+    field(tr('Style'), segmented([{ value: 'solid', label: tr('Solid') }, { value: 'dashed', label: tr('Dashed') }, { value: 'dotted', label: tr('Dotted') }], wb.config.style || 'solid', (v) => { wb.config.style = v; refreshPreview(); })),
+    field(tr('Thickness (pixels)'), textInput(String(wb.config.thickness ?? 1), (v) => { wb.config.thickness = Math.max(1, Math.min(10, Number(v) || 1)); refreshPreview(); }, { type: 'number' })),
+    colorField(tr('Color'), wb.config.color, '#d0d5dd', (v) => { wb.config.color = v; refreshPreview(); }),
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add divider' : 'Edit divider', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add divider') : tr('Edit divider'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
 // ---------------- Pricing table editor ----------------
 function defaultPlan() {
-  return { name: 'Plan', price: '$0', period: '/mo', features: ['Feature one'], highlighted: false, buttonLabel: 'Choose', buttonTarget: { kind: null, tab: null, url: null, newTab: true } };
+  return { name: tr('Plan'), price: '$0', period: tr('/mo'), features: [tr('Feature one')], highlighted: false, buttonLabel: tr('Choose'), buttonTarget: { kind: null, tab: null, url: null, newTab: true } };
 }
 function openPricingEditor(block, ctx) {
   const wb = clone(block); wb.config = wb.config || {};
@@ -1572,7 +1571,7 @@ function openPricingEditor(block, ctx) {
 
   const plansHost = el('div');
   function renderPlans() {
-    plansHost.replaceChildren(subhead('Plans'));
+    plansHost.replaceChildren(subhead(tr('Plans')));
     wb.config.plans.forEach((p, i) => {
       p.buttonTarget = p.buttonTarget || { kind: null, tab: null, url: null, newTab: true };
       const featuresHost = el('div');
@@ -1580,49 +1579,49 @@ function openPricingEditor(block, ctx) {
         featuresHost.replaceChildren();
         (p.features ||= []).forEach((f, fi) => {
           featuresHost.append(el('div', { class: 'ap-row' }, [
-            textInput(f, (v) => { p.features[fi] = v; refreshPreview(); }, { placeholder: 'e.g. Unlimited projects' }),
-            iconBtn('trash', 'Remove feature', () => { p.features.splice(fi, 1); renderFeatures(); refreshPreview(); }, 'ap-btn--danger'),
+            textInput(f, (v) => { p.features[fi] = v; refreshPreview(); }, { placeholder: tr('e.g. Unlimited projects') }),
+            iconBtn('trash', tr('Remove feature'), () => { p.features.splice(fi, 1); renderFeatures(); refreshPreview(); }, 'ap-btn--danger'),
           ]));
         });
-        featuresHost.append(el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', onClick: () => { p.features.push(''); renderFeatures(); refreshPreview(); } }, [icon('plus'), 'Add feature']));
+        featuresHost.append(el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', onClick: () => { p.features.push(''); renderFeatures(); refreshPreview(); } }, [icon('plus'), tr('Add feature')]));
       }
       renderFeatures();
 
       const planBody = el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '8px' } }, [
-        textInput(p.name || '', (v) => { p.name = v; refreshPreview(); }, { placeholder: 'Plan name' }),
+        textInput(p.name || '', (v) => { p.name = v; refreshPreview(); }, { placeholder: tr('Plan name') }),
         twoUp(
           textInput(p.price || '', (v) => { p.price = v; refreshPreview(); }, { placeholder: 'e.g. $29' }),
-          textInput(p.period || '', (v) => { p.period = v; refreshPreview(); }, { placeholder: 'e.g. /month' }),
+          textInput(p.period || '', (v) => { p.period = v; refreshPreview(); }, { placeholder: tr('e.g. /month') }),
         ),
-        checkboxRow('Highlight this plan', !!p.highlighted, (v) => { p.highlighted = v; refreshPreview(); }),
-        subhead('Features'), featuresHost,
-        subhead('Button'),
-        textInput(p.buttonLabel || '', (v) => { p.buttonLabel = v; refreshPreview(); }, { placeholder: 'Button label' }),
+        checkboxRow(tr('Highlight this plan'), !!p.highlighted, (v) => { p.highlighted = v; refreshPreview(); }),
+        subhead(tr('Features')), featuresHost,
+        subhead(tr('Button')),
+        textInput(p.buttonLabel || '', (v) => { p.buttonLabel = v; refreshPreview(); }, { placeholder: tr('Button label') }),
         linkTargetField(p.buttonTarget, ctx.site?.tabs, refreshPreview),
       ]);
       const row = el('div', { class: 'ap-tabedit', style: { alignItems: 'flex-start', gap: '10px' } }, [
         planBody,
         el('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
-          i > 0 ? iconBtn('arrowUp', 'Move up', () => swapPlan(i, i - 1)) : null,
-          i < wb.config.plans.length - 1 ? iconBtn('arrowDown', 'Move down', () => swapPlan(i, i + 1)) : null,
-          wb.config.plans.length > 1 ? iconBtn('trash', 'Remove plan', () => { wb.config.plans.splice(i, 1); renderPlans(); refreshPreview(); }, 'ap-btn--danger') : null,
+          i > 0 ? iconBtn('arrowUp', tr('Move up'), () => swapPlan(i, i - 1)) : null,
+          i < wb.config.plans.length - 1 ? iconBtn('arrowDown', tr('Move down'), () => swapPlan(i, i + 1)) : null,
+          wb.config.plans.length > 1 ? iconBtn('trash', tr('Remove plan'), () => { wb.config.plans.splice(i, 1); renderPlans(); refreshPreview(); }, 'ap-btn--danger') : null,
         ]),
       ]);
       plansHost.append(row, divider());
     });
-    plansHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.plans.push(defaultPlan()); renderPlans(); refreshPreview(); } }, [icon('plus'), 'Add plan']));
+    plansHost.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: () => { wb.config.plans.push(defaultPlan()); renderPlans(); refreshPreview(); } }, [icon('plus'), tr('Add plan')]));
   }
   function swapPlan(a, b) { const arr = wb.config.plans; [arr[a], arr[b]] = [arr[b], arr[a]]; renderPlans(); refreshPreview(); }
   renderPlans();
 
   const body = [
-    field('Section title (optional)', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Choose your plan' })),
+    field(tr('Section title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Choose your plan') })),
     plansHost,
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add pricing table' : 'Edit pricing table', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add pricing table') : tr('Edit pricing table'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
@@ -1656,32 +1655,32 @@ function openCalendarEditor(block, ctx) {
     const detail = [dc[0] || '', dc[1] || '', dc[2] || '', dc[3] || ''];
     const setDetail = (i, v) => { detail[i] = v; wb.config.detailColumns = detail.filter(Boolean); refreshPreview(); };
     dynHost.replaceChildren(
-      field('Date column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.dateColumn, (v) => { wb.config.dateColumn = v; refreshPreview(); }),
-        'Dragging an event to a new day on the live page writes the new date back to this column.'),
-      field('Event title column', selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.titleColumn, (v) => { wb.config.titleColumn = v; refreshPreview(); })),
-      field('Color events by (optional)', selectInput(optional('— single color —'), wb.config.colorBy || '', (v) => { wb.config.colorBy = v || null; refreshPreview(); })),
-      subhead('Details shown on click (optional)'),
-      field('Detail field 1', selectInput(optional('— none —'), detail[0], (v) => setDetail(0, v))),
-      field('Detail field 2', selectInput(optional('— none —'), detail[1], (v) => setDetail(1, v))),
-      field('Detail field 3', selectInput(optional('— none —'), detail[2], (v) => setDetail(2, v))),
-      field('Detail field 4', selectInput(optional('— none —'), detail[3], (v) => setDetail(3, v))),
+      field(tr('Date column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.dateColumn, (v) => { wb.config.dateColumn = v; refreshPreview(); }),
+        tr('Dragging an event to a new day on the live page writes the new date back to this column.')),
+      field(tr('Event title column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.titleColumn, (v) => { wb.config.titleColumn = v; refreshPreview(); })),
+      field(tr('Color events by (optional)'), selectInput(optional(tr('— single color —')), wb.config.colorBy || '', (v) => { wb.config.colorBy = v || null; refreshPreview(); })),
+      subhead(tr('Details shown on click (optional)')),
+      field(tr('Detail field 1'), selectInput(optional(tr('— none —')), detail[0], (v) => setDetail(0, v))),
+      field(tr('Detail field 2'), selectInput(optional(tr('— none —')), detail[1], (v) => setDetail(1, v))),
+      field(tr('Detail field 3'), selectInput(optional(tr('— none —')), detail[2], (v) => setDetail(2, v))),
+      field(tr('Detail field 4'), selectInput(optional(tr('— none —')), detail[3], (v) => setDetail(3, v))),
     );
   }
 
   const body = [
-    field('Title', textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: 'e.g. Task calendar' })),
-    field('Data table', tablePicker(provider, wb.config.table,
+    field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. Task calendar') })),
+    field(tr('Data table'), tablePicker(provider, wb.config.table,
       async (v) => { wb.config.table = v; wb.config.dateColumn = null; wb.config.titleColumn = null; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openCalendarEditor(block, ctx)),
     dynHost,
-    checkboxRow('Let viewers drag events to reschedule', wb.config.draggable !== false, (v) => { wb.config.draggable = v; refreshPreview(); }),
+    checkboxRow(tr('Let viewers drag events to reschedule'), wb.config.draggable !== false, (v) => { wb.config.draggable = v; refreshPreview(); }),
     widthField(wb, ctx, 12),
-    subhead('Live preview'),
-    el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '6px' }, text: 'Dragging only works on the real published page, not in this preview — and picks up direct Grist edits on its own every ~15s while open.' }),
+    subhead(tr('Live preview')),
+    el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '6px' }, text: tr('Dragging only works on the real published page, not in this preview — and picks up direct Grist edits on its own every ~15s while open.') }),
     previewHost,
   ];
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add calendar' : 'Edit calendar', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add calendar') : tr('Edit calendar'), body, footer, wb, ctx, refreshPreview);
   (async () => { await ensureRows(provider, wb.config.table); buildDyn(); refreshPreview(); })();
 }
 
@@ -1705,7 +1704,7 @@ function openInvoiceEditor(block, ctx) {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider, config: { dataTable: c.table } }));
   }, 200);
 
-  const colOpts = (table, allowNone = true, noneLabel = '— none —') => {
+  const colOpts = (table, allowNone = true, noneLabel = tr('— none —')) => {
     const opts = (provider.columns(table) || []).map((x) => ({ value: x.id, label: x.label }));
     return allowNone ? [{ value: '', label: noneLabel }].concat(opts) : opts;
   };
@@ -1717,22 +1716,22 @@ function openInvoiceEditor(block, ctx) {
   const mapHost = el('div');
   function buildMap() {
     mapHost.replaceChildren(
-      field('Invoice number', selectInput(colOpts(c.table), c.numberColumn || '', set('numberColumn'))),
-      field('Client', selectInput(colOpts(c.table), c.clientColumn || '', set('clientColumn'))),
+      field(tr('Invoice number'), selectInput(colOpts(c.table), c.numberColumn || '', set('numberColumn'))),
+      field(tr('Client'), selectInput(colOpts(c.table), c.clientColumn || '', set('clientColumn'))),
       twoUp(
-        field('Issue date', selectInput(colOpts(c.table), c.dateColumn || '', set('dateColumn'))),
-        field('Due date', selectInput(colOpts(c.table), c.dueColumn || '', set('dueColumn'))),
+        field(tr('Issue date'), selectInput(colOpts(c.table), c.dateColumn || '', set('dateColumn'))),
+        field(tr('Due date'), selectInput(colOpts(c.table), c.dueColumn || '', set('dueColumn'))),
       ),
       twoUp(
-        field('Amount', selectInput(colOpts(c.table), c.amountColumn || '', set('amountColumn'))),
-        field('Status', selectInput(colOpts(c.table), c.statusColumn || '', set('statusColumn'))),
+        field(tr('Amount'), selectInput(colOpts(c.table), c.amountColumn || '', set('amountColumn'))),
+        field(tr('Status'), selectInput(colOpts(c.table), c.statusColumn || '', set('statusColumn'))),
       ),
-      field('Note on the invoice', selectInput(colOpts(c.table), c.noteColumn || '', set('noteColumn'))),
+      field(tr('Note on the invoice'), selectInput(colOpts(c.table), c.noteColumn || '', set('noteColumn'))),
       twoUp(
-        field('Their reference / PO', selectInput(colOpts(c.table), c.referenceColumn || '', set('referenceColumn'))),
-        field('Reference label', textInput(c.referenceLabel || '', (v) => { c.referenceLabel = v; refreshPreview(); }, { placeholder: 'Your reference' })),
+        field(tr('Their reference / PO'), selectInput(colOpts(c.table), c.referenceColumn || '', set('referenceColumn'))),
+        field(tr('Reference label'), textInput(c.referenceLabel || '', (v) => { c.referenceLabel = v; refreshPreview(); }, { placeholder: tr('Your reference') })),
       ),
-      hint('Accounts payable match on their own reference, not on your number. An invoice without it can sit unpaid with nobody doing anything wrong.'),
+      hint(tr('Accounts payable match on their own reference, not on your number. An invoice without it can sit unpaid with nobody doing anything wrong.')),
     );
   }
 
@@ -1742,18 +1741,18 @@ function openInvoiceEditor(block, ctx) {
   function buildItems() {
     const t = c.itemsTable;
     itemsHost.replaceChildren(
-      field('Line items table', tablePicker(provider, t || '',
+      field(tr('Line items table'), tablePicker(provider, t || '',
         async (v) => { c.itemsTable = v || null; if (v) { await ensureRows(provider, v); Object.assign(c, guessInvoiceItems(provider.columns(v) || [], c.table)); } buildItems(); refreshPreview(); },
-        { blank: '— no line items, bill the amount —' })),
-      t ? field('Links back to the invoice by', selectInput(colOpts(t), c.itemsLinkColumn || '', set('itemsLinkColumn'))) : null,
-      t ? field('Description', selectInput(colOpts(t), c.itemDescColumn || '', set('itemDescColumn'))) : null,
+        { blank: tr('— no line items, bill the amount —') })),
+      t ? field(tr('Links back to the invoice by'), selectInput(colOpts(t), c.itemsLinkColumn || '', set('itemsLinkColumn'))) : null,
+      t ? field(tr('Description'), selectInput(colOpts(t), c.itemDescColumn || '', set('itemDescColumn'))) : null,
       t ? twoUp(
-        field('Quantity', selectInput(colOpts(t), c.itemQtyColumn || '', set('itemQtyColumn'))),
-        field('Unit price', selectInput(colOpts(t), c.itemPriceColumn || '', set('itemPriceColumn'))),
+        field(tr('Quantity'), selectInput(colOpts(t), c.itemQtyColumn || '', set('itemQtyColumn'))),
+        field(tr('Unit price'), selectInput(colOpts(t), c.itemPriceColumn || '', set('itemPriceColumn'))),
       ) : null,
-      t ? field('Line total (optional)', selectInput(colOpts(t), c.itemTotalColumn || '', set('itemTotalColumn'))) : null,
-      t ? hint('Leave the line total blank and it is quantity x unit price. Point it at a column to use a stored total instead, which matters when a formula rounds or applies a discount.') : null,
-      !t ? field('Single-line description', textInput(c.singleLineLabel || '', (v) => { c.singleLineLabel = v; refreshPreview(); }, { placeholder: 'Services rendered' })) : null,
+      t ? field(tr('Line total (optional)'), selectInput(colOpts(t), c.itemTotalColumn || '', set('itemTotalColumn'))) : null,
+      t ? hint(tr('Leave the line total blank and it is quantity x unit price. Point it at a column to use a stored total instead, which matters when a formula rounds or applies a discount.')) : null,
+      !t ? field(tr('Single-line description'), textInput(c.singleLineLabel || '', (v) => { c.singleLineLabel = v; refreshPreview(); }, { placeholder: tr('Services rendered') })) : null,
     );
   }
 
@@ -1761,103 +1760,103 @@ function openInvoiceEditor(block, ctx) {
   function buildClient() {
     const t = c.clientTable;
     clientHost.replaceChildren(
-      field('Client address book', tablePicker(provider, t || '',
+      field(tr('Client address book'), tablePicker(provider, t || '',
         async (v) => { c.clientTable = v || null; if (v) await ensureRows(provider, v); buildClient(); refreshPreview(); },
-        { blank: '— just use the name on the invoice —' })),
-      t ? field('Name column', selectInput(colOpts(t, false), c.clientNameColumn || '', set('clientNameColumn'))) : null,
+        { blank: tr('— just use the name on the invoice —') })),
+      t ? field(tr('Name column'), selectInput(colOpts(t, false), c.clientNameColumn || '', set('clientNameColumn'))) : null,
       // columnPicker reports the whole selection, in table order. This handler once expected
       // (id, on) and so never changed anything: an address line could not be added or removed.
-      t ? field('Address lines', columnPicker(provider.columns(t) || [], c.clientAddressColumns || [], (ids) => {
+      t ? field(tr('Address lines'), columnPicker(provider.columns(t) || [], c.clientAddressColumns || [], (ids) => {
         c.clientAddressColumns = ids;
         refreshPreview();
       })) : null,
-      t ? hint('Matched by name, or followed directly when the invoice column is a Grist reference.') : null,
+      t ? hint(tr('Matched by name, or followed directly when the invoice column is a Grist reference.')) : null,
     );
   }
 
   const body = [
-    field('Block title', textInput(c.title || '', (v) => { c.title = v; refreshPreview(); }, { placeholder: 'Invoice' })),
-    field('Word on the document', textInput(c.documentTitle || '', (v) => { c.documentTitle = v; refreshPreview(); }, { placeholder: 'Invoice' })),
+    field(tr('Block title'), textInput(c.title || '', (v) => { c.title = v; refreshPreview(); }, { placeholder: tr('Invoice') })),
+    field(tr('Word on the document'), textInput(c.documentTitle || '', (v) => { c.documentTitle = v; refreshPreview(); }, { placeholder: tr('Invoice') })),
 
-    field('Style', segmented(STYLES.map((v) => ({ value: v, label: STYLE_LABELS[v] })), c.style || 'classic',
+    field(tr('Style'), segmented(STYLES.map((v) => ({ value: v, label: STYLE_LABELS[v] })), c.style || 'classic',
       (v) => { c.style = v; refreshPreview(); })),
-    hint('Four mastheads over the same document. Banded suits a strong logo, Letterhead reads like printed stationery, Minimal drops the colour entirely.'),
+    hint(tr('Four mastheads over the same document. Banded suits a strong logo, Letterhead reads like printed stationery, Minimal drops the colour entirely.')),
 
-    subhead('Where the invoices are'),
-    field('Invoice table', tablePicker(provider, c.table, async (v) => {
+    subhead(tr('Where the invoices are')),
+    field(tr('Invoice table'), tablePicker(provider, c.table, async (v) => {
       c.table = v; await ensureRows(provider, v);
       Object.assign(c, guessInvoiceConfig(provider.columns(v) || [], provider.tables()));
       buildMap(); buildClient(); refreshPreview();
     })),
     mapHost,
 
-    subhead('Who it is for'),
+    subhead(tr('Who it is for')),
     clientHost,
 
-    subhead('What is on it'),
+    subhead(tr('What is on it')),
     itemsHost,
 
-    subhead('Your details'),
-    hint('The same on every invoice, so they live with the design rather than in a table.'),
-    hint('Leave the name or logo blank and the invoice uses the ones from your site header, so it is branded without being configured twice.'),
-    field('Business name', textInput(c.from.name || '', setFrom('name'), { placeholder: 'From your site header' })),
-    field('Address', textInput(c.from.address || '', setFrom('address'), { textarea: true, rows: 3, placeholder: '1 Example Street\nCity, Postcode' })),
+    subhead(tr('Your details')),
+    hint(tr('The same on every invoice, so they live with the design rather than in a table.')),
+    hint(tr('Leave the name or logo blank and the invoice uses the ones from your site header, so it is branded without being configured twice.')),
+    field(tr('Business name'), textInput(c.from.name || '', setFrom('name'), { placeholder: tr('From your site header') })),
+    field(tr('Address'), textInput(c.from.address || '', setFrom('address'), { textarea: true, rows: 3, placeholder: '1 Example Street\nCity, Postcode' })),
     twoUp(
-      field('Email', textInput(c.from.email || '', setFrom('email'), { placeholder: 'billing@example.com' })),
-      field('Phone', textInput(c.from.phone || '', setFrom('phone'), { placeholder: '+1 (212) 555-0100' })),
+      field(tr('Email'), textInput(c.from.email || '', setFrom('email'), { placeholder: 'billing@example.com' })),
+      field(tr('Phone'), textInput(c.from.phone || '', setFrom('phone'), { placeholder: '+1 (212) 555-0100' })),
     ),
     twoUp(
-      field('Tax ID label', textInput(c.taxIdLabel || '', (v) => { c.taxIdLabel = v; refreshPreview(); }, { placeholder: 'VAT no.' })),
-      field('Tax ID', textInput(c.from.taxId || '', setFrom('taxId'), { placeholder: '' })),
+      field(tr('Tax ID label'), textInput(c.taxIdLabel || '', (v) => { c.taxIdLabel = v; refreshPreview(); }, { placeholder: tr('VAT no.') })),
+      field(tr('Tax ID'), textInput(c.from.taxId || '', setFrom('taxId'), { placeholder: '' })),
     ),
     invoiceLogoField(c, refreshPreview),
 
-    subhead('Money'),
+    subhead(tr('Money')),
     twoUp(
-      field('Currency symbol', textInput(c.currency || '', (v) => { c.currency = v; refreshPreview(); }, { placeholder: '$' })),
-      field('Accent colour', colorInput(c.accent || '', (v) => { c.accent = v || null; refreshPreview(); })),
+      field(tr('Currency symbol'), textInput(c.currency || '', (v) => { c.currency = v; refreshPreview(); }, { placeholder: '$' })),
+      field(tr('Accent colour'), colorInput(c.accent || '', (v) => { c.accent = v || null; refreshPreview(); })),
     ),
     twoUp(
-      field('Tax label', textInput(c.taxLabel || '', (v) => { c.taxLabel = v; refreshPreview(); }, { placeholder: 'VAT' })),
-      field('Tax rate %', textInput(String(c.taxRate ?? 0), (v) => { c.taxRate = v; refreshPreview(); }, { placeholder: '0' })),
+      field(tr('Tax label'), textInput(c.taxLabel || '', (v) => { c.taxLabel = v; refreshPreview(); }, { placeholder: tr('VAT') })),
+      field(tr('Tax rate %'), textInput(String(c.taxRate ?? 0), (v) => { c.taxRate = v; refreshPreview(); }, { placeholder: '0' })),
     ),
-    field('Closing line', textInput(c.footerText != null ? c.footerText : '', (v) => { c.footerText = v; refreshPreview(); },
-      { placeholder: 'From your site footer' })),
-    hint('Printed in a band at the foot of the document. Left blank it uses your site footer text; type a single space to leave it off entirely.'),
-    field('Payment terms', textInput(c.terms || '', (v) => { c.terms = v; refreshPreview(); }, { textarea: true, rows: 2, placeholder: 'Payment due within 30 days.' })),
+    field(tr('Closing line'), textInput(c.footerText != null ? c.footerText : '', (v) => { c.footerText = v; refreshPreview(); },
+      { placeholder: tr('From your site footer') })),
+    hint(tr('Printed in a band at the foot of the document. Left blank it uses your site footer text; type a single space to leave it off entirely.')),
+    field(tr('Payment terms'), textInput(c.terms || '', (v) => { c.terms = v; refreshPreview(); }, { textarea: true, rows: 2, placeholder: tr('Payment due within 30 days.') })),
 
-    subhead('Supporting text'),
-    hint('Every one of these is optional and prints only when filled in. Basic formatting is allowed, so an account number can be bold or a payment link can be a link.'),
+    subhead(tr('Supporting text')),
+    hint(tr('Every one of these is optional and prints only when filled in. Basic formatting is allowed, so an account number can be bold or a payment link can be a link.')),
     twoUp(
-      field('Payment details label', textInput(c.paymentDetailsLabel || '', (v) => { c.paymentDetailsLabel = v; refreshPreview(); }, { placeholder: 'Payment details' })),
-      field('Total label', textInput(c.totalLabel || '', (v) => { c.totalLabel = v; refreshPreview(); }, { placeholder: 'Amount due' })),
+      field(tr('Payment details label'), textInput(c.paymentDetailsLabel || '', (v) => { c.paymentDetailsLabel = v; refreshPreview(); }, { placeholder: tr('Payment details') })),
+      field(tr('Total label'), textInput(c.totalLabel || '', (v) => { c.totalLabel = v; refreshPreview(); }, { placeholder: tr('Amount due') })),
     ),
-    field('Payment details', textInput(c.paymentDetails || '', (v) => { c.paymentDetails = v; refreshPreview(); },
-      { textarea: true, rows: 3, placeholder: 'Bank: Example Bank\nAccount: 12345678  Sort code: 00-00-00' })),
-    field('Prepared by', textInput(c.preparedBy || '', (v) => { c.preparedBy = v; refreshPreview(); },
-      { textarea: true, rows: 2, placeholder: 'A. Name, Accounts' })),
-    field('Closing message', textInput(c.thanksText || '', (v) => { c.thanksText = v; refreshPreview(); },
-      { textarea: true, rows: 2, placeholder: 'Thank you for your business.' })),
+    field(tr('Payment details'), textInput(c.paymentDetails || '', (v) => { c.paymentDetails = v; refreshPreview(); },
+      { textarea: true, rows: 3, placeholder: tr('Bank: Example Bank\nAccount: 12345678  Sort code: 00-00-00') })),
+    field(tr('Prepared by'), textInput(c.preparedBy || '', (v) => { c.preparedBy = v; refreshPreview(); },
+      { textarea: true, rows: 2, placeholder: tr('A. Name, Accounts') })),
+    field(tr('Closing message'), textInput(c.thanksText || '', (v) => { c.thanksText = v; refreshPreview(); },
+      { textarea: true, rows: 2, placeholder: tr('Thank you for your business.') })),
 
     widthField(wb, ctx, 12),
-    subhead('Live preview'), previewHost,
+    subhead(tr('Live preview')), previewHost,
   ];
 
   buildMap(); buildClient(); buildItems();
-  const footer = [ghostBtn('Cancel', () => closeDrawer()), primaryBtn('Apply', 'check', () => { ctx.onApply(wb); closeDrawer(); })];
-  openEditor(block.__isNew ? 'Add invoice' : 'Edit invoice', body, footer, wb, ctx, refreshPreview);
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add invoice') : tr('Edit invoice'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
 }
 
 // The sender's logo, on the same upload path as the header logo and hero slides.
 function invoiceLogoField(c, refresh) {
   const preview = el('div', { class: 'ap-logofield__preview' },
-    c.from.logoData ? [el('img', { src: c.from.logoData, alt: '' })] : [el('span', { class: 'ap-muted', text: 'No logo' })]);
+    c.from.logoData ? [el('img', { src: c.from.logoData, alt: '' })] : [el('span', { class: 'ap-muted', text: tr('No logo') })]);
   const pick = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
   const row = el('div', { class: 'ap-row' }, [
-    el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button', text: 'Upload logo', onClick: () => pick.click() }),
-    el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: 'Remove',
-      onClick: () => { c.from.logoData = null; preview.replaceChildren(el('span', { class: 'ap-muted', text: 'No logo' })); refresh(); } }),
+    el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button', text: tr('Upload logo'), onClick: () => pick.click() }),
+    el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: tr('Remove'),
+      onClick: () => { c.from.logoData = null; preview.replaceChildren(el('span', { class: 'ap-muted', text: tr('No logo') })); refresh(); } }),
     pick,
   ]);
   pick.addEventListener('change', async () => {
@@ -1866,7 +1865,7 @@ function invoiceLogoField(c, refresh) {
       c.from.logoData = await readFileAsDataURL(f, 260);
       preview.replaceChildren(el('img', { src: c.from.logoData, alt: '' }));
       refresh();
-    } catch { toast('Could not read that image.', 'err'); }
+    } catch { toast(tr('Could not read that image.'), 'err'); }
   });
-  return field('Logo', el('div', { class: 'ap-logofield' }, [preview, row]));
+  return field(tr('Logo'), el('div', { class: 'ap-logofield' }, [preview, row]));
 }

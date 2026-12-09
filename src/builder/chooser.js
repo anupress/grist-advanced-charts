@@ -12,15 +12,17 @@ import { icon } from '../assets/icons.js';
 import { openDrawer, closeDrawer, ghostBtn, infoButton } from './ui.js';
 import { CATEGORIES, BLOCK_CATALOG } from './block-catalog.js';
 
+import { tr, trn } from '../i18n.js';
+
 // The layouts offered at the top of "Add Section": a Grid block of that shape, created at once and
 // filled cell by cell. Small, and named for what people build with them.
 const LAYOUTS = [
-  { cols: 1, rows: 2, name: 'Stacked', desc: 'A slicer on top, a chart underneath' },
-  { cols: 2, rows: 1, name: 'Side by side', desc: 'Two blocks sharing one row' },
-  { cols: 2, rows: 2, name: 'Four up', desc: 'Two by two' },
-  { cols: 3, rows: 2, name: 'Six', desc: 'Three across, two down' },
-  { cols: 3, rows: 3, name: 'Nine', desc: 'Three by three' },
-  { cols: 4, rows: 2, name: 'Eight', desc: 'Four across, two down' },
+  { cols: 1, rows: 2, name: tr('Stacked'), desc: tr('A slicer on top, a chart underneath') },
+  { cols: 2, rows: 1, name: tr('Side by side'), desc: tr('Two blocks sharing one row') },
+  { cols: 2, rows: 2, name: tr('Four up'), desc: tr('Two by two') },
+  { cols: 3, rows: 2, name: tr('Six'), desc: tr('Three across, two down') },
+  { cols: 3, rows: 3, name: tr('Nine'), desc: tr('Three by three') },
+  { cols: 4, rows: 2, name: tr('Eight'), desc: tr('Four across, two down') },
 ];
 
 // `exclude` hides block types that make no sense where the chooser was opened from — a grid's
@@ -31,7 +33,7 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
   render();
 
   function render() {
-    openDrawer({ title: title || (onLayout ? 'Add Section' : 'Add Element'), body: body(), footer: [ghostBtn('Cancel', () => closeDrawer())] });
+    openDrawer({ title: title || (onLayout ? tr('Add Section') : tr('Add Element')), body: body(), footer: [ghostBtn(tr('Cancel'), () => closeDrawer())] });
     document.querySelector('.ap-el-search')?.focus();
   }
 
@@ -42,14 +44,14 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
       class: 'ap-laytile', type: 'button', title: L.desc, 'aria-label': `${L.cols} by ${L.rows}: ${L.desc}`,
       onClick: () => onLayout(L.cols, L.rows),
     }, [glyph(L.cols, L.rows), el('span', { class: 'ap-laytile__name', text: `${L.cols} × ${L.rows}` }), el('span', { class: 'ap-laytile__desc', text: L.name })]));
-    tiles.push(el('button', { class: 'ap-laytile ap-laytile--custom', type: 'button', title: 'Choose columns and rows yourself, up to 4 × 4', onClick: () => onLayout(null, null) }, [
+    tiles.push(el('button', { class: 'ap-laytile ap-laytile--custom', type: 'button', title: tr('Choose columns and rows yourself, up to 4 × 4'), onClick: () => onLayout(null, null) }, [
       el('span', { class: 'ap-laytile__glyph ap-laytile__glyph--icon' }, [icon('grid')]),
-      el('span', { class: 'ap-laytile__name', text: 'Custom' }),
-      el('span', { class: 'ap-laytile__desc', text: 'Up to 4 × 4' }),
+      el('span', { class: 'ap-laytile__name', text: tr('Custom') }),
+      el('span', { class: 'ap-laytile__desc', text: tr('Up to 4 × 4') }),
     ]));
     return el('div', { class: 'ap-layouts' }, [
-      el('div', { class: 'ap-el-cat__label', text: 'Start with a layout' }),
-      el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '2px 0 8px' }, text: 'A section of cells you fill one by one: a slicer above a chart, four stat cards in one panel. Pick a shape, then pick what goes in the first cell.' }),
+      el('div', { class: 'ap-el-cat__label', text: tr('Start with a layout') }),
+      el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '2px 0 8px' }, text: tr('A section of cells you fill one by one: a slicer above a chart, four stat cards in one panel. Pick a shape, then pick what goes in the first cell.') }),
       el('div', { class: 'ap-laytiles' }, tiles),
     ]);
   }
@@ -58,15 +60,15 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
     const guided = el('button', { class: 'ap-addtile ap-addtile--wizard', onClick: () => onGuided() }, [
       el('span', { class: 'ap-addtile__icon' }, [icon('sparkles')]),
       el('div', { class: 'ap-addtile__text' }, [
-        el('div', { class: 'ap-addtile__title', text: 'Not sure? Let me help' }),
-        el('div', { class: 'ap-addtile__desc', text: 'A guided 3-step wizard — great if you don\'t know statistics' }),
+        el('div', { class: 'ap-addtile__title', text: tr('Not sure? Let me help') }),
+        el('div', { class: 'ap-addtile__desc', text: tr('A guided 3-step wizard — great if you don\'t know statistics') }),
       ]),
     ]);
     const templatesLink = el('button', { class: 'ap-el-templink', onClick: () => onTemplates() }, [
-      icon('copy'), el('span', { text: 'Or start a whole page from an industry template' }),
+      icon('copy'), el('span', { text: tr('Or start a whole page from an industry template') }),
     ]);
 
-    const search = el('input', { class: 'ap-input ap-el-search', type: 'search', placeholder: 'Search elements…', value: query });
+    const search = el('input', { class: 'ap-input ap-el-search', type: 'search', placeholder: tr('Search elements…'), value: query });
     const list = el('div', { class: 'ap-el-categories' });
     search.addEventListener('input', () => { query = search.value; refreshList(); });
 
@@ -74,20 +76,20 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
       const q = query.trim().toLowerCase();
       const matches = (b) => !q || b.title.toLowerCase().includes(q) || b.desc.toLowerCase().includes(q);
       const sections = CATEGORIES.map((cat) => categorySection(cat, matches)).filter(Boolean);
-      list.replaceChildren(...(sections.length ? sections : [el('div', { class: 'ap-muted', style: { padding: '10px 2px' }, text: 'No elements match your search.' })]));
+      list.replaceChildren(...(sections.length ? sections : [el('div', { class: 'ap-muted', style: { padding: '10px 2px' }, text: tr('No elements match your search.') })]));
     }
     refreshList();
 
     return el('div', { style: { display: 'grid', gap: '14px' } }, [
       onLayout ? layoutSection() : null,
-      onLayout ? el('div', { class: 'ap-addtile-sep' }, ['or one element on its own']) : null,
+      onLayout ? el('div', { class: 'ap-addtile-sep' }, [tr('or one element on its own')]) : null,
       guided,
       templatesLink,
-      el('div', { class: 'ap-addtile-sep' }, ['or pick a specific element']),
+      el('div', { class: 'ap-addtile-sep' }, [tr('or pick a specific element')]),
       search,
       el('div', { class: 'ap-el-legend' }, [
         el('span', { class: 'ap-el-legend__star', text: '★' }),
-        el('span', { text: 'Starred elements are the ones most pages start with' }),
+        el('span', { text: tr('Starred elements are the ones most pages start with') }),
       ]),
       list,
     ]);
@@ -107,7 +109,7 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
 
   function tile(b) {
     const btn = el('button', {
-      class: 'ap-eltile' + (b.star ? ' is-starred' : ''), title: b.star ? `${b.title} — a good place to start` : b.title,
+      class: 'ap-eltile' + (b.star ? ' is-starred' : ''), title: b.star ? tr('{title} — a good place to start', { title: b.title }) : b.title,
       onClick: () => onPick(b.type),
     }, [
       // A star on the handful of blocks most pages are actually built from, so a newcomer facing

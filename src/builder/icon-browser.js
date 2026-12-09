@@ -13,6 +13,7 @@
 import { el, debounce } from '../util.js';
 import { icon, ICON_CATEGORIES, ICON_SEARCH_TERMS, allIconNames } from '../assets/icons.js';
 
+import { tr, trn } from '../i18n.js';
 /**
  * @param {object} opts
  * @param {string|null} opts.current  the icon name currently chosen, highlighted on open
@@ -30,7 +31,7 @@ export function openIconBrowser(opts = {}) {
 
   const search = el('input', {
     class: 'ap-input ap-ib__search', type: 'search',
-    placeholder: `Search ${allIconNames().length} icons by name or by what they mean…`,
+    placeholder: tr('Search {length} icons by name or by what they mean…', { length: allIconNames().length }),
   });
 
   const close = () => {
@@ -75,8 +76,8 @@ export function openIconBrowser(opts = {}) {
 
     if (!total) {
       grid.append(el('div', { class: 'ap-ib__empty' }, [
-        el('div', { style: { fontWeight: 700, marginBottom: '4px' }, text: `Nothing matches “${state.query}”` }),
-        el('div', { class: 'ap-muted', text: 'Try a broader word — most icons answer to several.' }),
+        el('div', { style: { fontWeight: 700, marginBottom: '4px' }, text: tr('Nothing matches “{query}”', { query: state.query }) }),
+        el('div', { class: 'ap-muted', text: tr('Try a broader word — most icons answer to several.') }),
       ]));
     }
     for (const g of groups) {
@@ -90,14 +91,14 @@ export function openIconBrowser(opts = {}) {
       );
     }
     countEl.textContent = state.query || state.group
-      ? `${total} icon${total === 1 ? '' : 's'}`
-      : `${allIconNames().length} icons in ${ICON_CATEGORIES.length} categories`;
+      ? trn('{count} icon', '{count} icons', total)
+      : tr('{length} icons in {ICON_CATEGORIES} categories', { length: allIconNames().length, ICON_CATEGORIES: ICON_CATEGORIES.length });
     drawNav();
   }
 
-  const nav = el('nav', { class: 'ap-ib__nav', 'aria-label': 'Icon categories' });
+  const nav = el('nav', { class: 'ap-ib__nav', 'aria-label': tr('Icon categories') });
   function drawNav() {
-    const all = el('button', { class: 'ap-ib__navitem' + (state.group ? '' : ' is-active'), type: 'button', text: 'All categories' });
+    const all = el('button', { class: 'ap-ib__navitem' + (state.group ? '' : ' is-active'), type: 'button', text: tr('All categories') });
     all.addEventListener('click', () => { state.group = null; draw(); grid.scrollTop = 0; });
     nav.replaceChildren(all, ...ICON_CATEGORIES.map((c) => {
       const b = el('button', { class: 'ap-ib__navitem' + (state.group === c.id ? ' is-active' : ''), type: 'button' }, [
@@ -122,14 +123,14 @@ export function openIconBrowser(opts = {}) {
     grid.scrollTop = 0;
   }, 110));
 
-  const closeBtn = el('button', { class: 'ap-btn ap-btn--icon ap-btn--ghost', 'aria-label': 'Close', onClick: close }, [icon('close')]);
+  const closeBtn = el('button', { class: 'ap-btn ap-btn--icon ap-btn--ghost', 'aria-label': tr('Close'), onClick: close }, [icon('close')]);
 
   const overlay = el('div', {
-    class: 'ap-iconbrowser', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Icon library',
+    class: 'ap-iconbrowser', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Icon library'),
   }, [
     el('div', { class: 'ap-ib__panel' }, [
       el('div', { class: 'ap-ib__head' }, [
-        el('div', { class: 'ap-ib__title' }, [icon('sparkles'), el('span', { text: 'Icon library' })]),
+        el('div', { class: 'ap-ib__title' }, [icon('sparkles'), el('span', { text: tr('Icon library') })]),
         search,
         countEl,
         closeBtn,

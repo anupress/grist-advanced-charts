@@ -79,7 +79,7 @@ eq('a yen column has no cents', u.formatCellValue(1581, { type: 'Numeric', widge
 
 // 3.10.6: a data table can open sorted (the renderer read defaultSort; nothing in the editor set it)
 const be = src('src/builder/block-editor.js');
-ok('the data table editor has the setting', be.includes("field('Sorted when the page opens', sortField(cols, wb, refreshPreview)"));
+ok('the data table editor has the setting', be.includes("field(tr('Sorted when the page opens'), sortField(cols, wb, refreshPreview)"));
 ok('a new table starts unsorted again', be.includes('wb.config.columns = null; wb.config.defaultSort = null;'));
 ok('and the table reads it', src('src/render/livetable.js').includes('sortCol: c.defaultSort?.column'));
 

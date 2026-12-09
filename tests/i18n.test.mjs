@@ -1,8 +1,8 @@
-// Interface language: detection, fallback to English, placeholders, plurals, and that every
-// dictionary only uses keys English has, with the same placeholders.
+// Interface language: detection, English fallback, placeholders, plurals through Intl.PluralRules,
+// template localisation, and that every dictionary matches the messages the code uses.
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve as _resolve } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = _resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const i = await import(pathToFileURL(_resolve(ROOT, 'src/i18n.js')).href);
@@ -23,60 +23,73 @@ function detect(search, languages = []) {
 
 // ---- detection order: ?language= (Grist UI), then ?culture= (document), then the browser
 eq('language param', detect('?language=fr&culture=en-US'), 'fr');
-eq('language with region', detect('?language=fr-CA'), 'fr');
+eq('language with region', detect('?language=de-AT'), 'de');
 eq('culture when no language', detect('?culture=fr-FR'), 'fr');
-eq('culture with underscore', detect('?culture=fr_BE'), 'fr');
+eq('culture with underscore', detect('?culture=de_CH'), 'de');
 eq('unsupported language → culture', detect('?language=xx&culture=fr-FR'), 'fr');
-eq('browser languages', detect('', ['de-DE', 'fr-FR']), 'fr');
-eq('nothing supported → en', detect('?language=de&culture=de-DE', ['de']), 'en');
+eq('browser languages', detect('', ['es-ES', 'de-DE']), 'de');
+eq('nothing supported → en', detect('?language=es&culture=es-ES', ['es']), 'en');
 eq('nothing at all → en', detect(''), 'en');
+eq('english asked → en', detect('?language=en&culture=fr-FR'), 'en');
 
-// ---- lookup, fallback, placeholders
-i.setLanguage('fr');
-eq('fr message', i.t('error.unknown'), 'erreur inconnue');
-eq('placeholder', i.t('refresh.failed', { error: 'boom' }), 'Impossible d’actualiser — boom');
-eq('nested message', i.t('access.canStillPrint', { help: 'X.' }), 'X. Vous pouvez quand même imprimer la mise en page.');
-eq('unknown key shows itself', i.t('no.such.key'), 'no.such.key');
-eq('unfilled placeholder kept', i.t('refresh.failed'), 'Impossible d’actualiser — {error}');
-// French: 0 and 1 are singular
-eq('fr plural 0', i.t('refresh.done', { count: 0 }), '0 table rechargée depuis votre document');
-eq('fr plural 1', i.t('refresh.done', { count: 1 }), '1 table rechargée depuis votre document');
-eq('fr plural 3', i.t('refresh.done', { count: 3 }), '3 tables rechargées depuis votre document');
-
+// ---- tr: English is the key
 i.setLanguage('en');
-eq('en plural 1', i.t('refresh.done', { count: 1 }), 'Refreshed 1 table from your document');
-eq('en plural 0', i.t('refresh.done', { count: 0 }), 'Refreshed 0 tables from your document');
-eq('setLanguage unsupported → en', (i.setLanguage('zz'), i.uiLanguage()), 'en');
-
-// ---- a key missing from a translation falls back to English
-i.DICTIONARIES.en['test.onlyEnglish'] = 'Only in English';
+eq('en is the text', i.tr('Add chart'), 'Add chart');
+eq('en placeholder', i.tr('Edit the data in {table}', { table: 'Sales' }), 'Edit the data in Sales');
 i.setLanguage('fr');
-eq('missing fr → en', i.t('test.onlyEnglish'), 'Only in English');
-delete i.DICTIONARIES.en['test.onlyEnglish'];
+eq('fr', i.tr('Add chart'), 'Ajouter le graphique');
+eq('fr placeholder', i.tr('Edit the data in {table}', { table: 'Ventes' }), 'Modifier les données de Ventes');
+eq('missing → English', i.tr('A sentence nobody translated'), 'A sentence nobody translated');
+eq('unfilled placeholder kept', i.tr('Could not refresh — {error}'), 'Impossible d’actualiser — {error}');
+i.setLanguage('de');
+eq('de', i.tr('Add chart'), 'Diagramm hinzufügen');
 
-// ---- dictionaries agree with English
-const en = i.DICTIONARIES.en;
-const baseKey = (k) => k.replace(/_(zero|one|two|few|many|other)$/, '');
-const enBase = new Set(Object.keys(en).map(baseKey));
-const holes = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join(',');
-for (const [lang, dict] of Object.entries(i.DICTIONARIES)) {
-  if (lang === 'en') continue;
-  for (const [k, v] of Object.entries(dict)) {
-    eq(`${lang}: key ${k} exists in en`, enBase.has(baseKey(k)), true);
-    const ref = en[k] ?? en[`${baseKey(k)}_other`] ?? en[baseKey(k)];
-    if (ref !== undefined) eq(`${lang}: placeholders of ${k}`, holes(v), holes(ref));
-  }
-}
+// ---- trn: the category comes from Intl.PluralRules
+i.setLanguage('en');
+eq('en 0', i.trn('{count} row', '{count} rows', 0), '0 rows');
+eq('en 1', i.trn('{count} row', '{count} rows', 1), '1 row');
+eq('en 2', i.trn('{count} row', '{count} rows', 2), '2 rows');
+i.setLanguage('fr');   // CLDR: 0 and 1 are "one" in French
+eq('fr 0', i.trn('{count} row', '{count} rows', 0), '0 ligne');
+eq('fr 1', i.trn('{count} row', '{count} rows', 1), '1 ligne');
+eq('fr 2', i.trn('{count} row', '{count} rows', 2), '2 lignes');
+eq('fr extra vars', i.trn('{count} unsaved change · {scope}', '{count} unsaved changes · {scope}', 3, { scope: 'X' }), '3 modifications non enregistrées · X');
+i.setLanguage('de');
+eq('de 0', i.trn('{count} row', '{count} rows', 0), '0 Zeilen');
+eq('de 1', i.trn('{count} row', '{count} rows', 1), '1 Zeile');
+eq('untranslated plural → English rules', i.trn('{count} thing', '{count} things', 1), '1 thing');
 
-// ---- every t('key') in src/ exists in English
-function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? walk(_resolve(dir, d.name)) : d.name.endsWith('.js') ? [_resolve(dir, d.name)] : []);
-}
-for (const f of walk(_resolve(ROOT, 'src'))) {
-  for (const m of readFileSync(f, 'utf8').matchAll(/\bt\('([\w.]+)'/g)) {
-    eq(`used key ${m[1]} (${f.slice(ROOT.length + 1)})`, enBase.has(m[1]), true);
-  }
-}
+// ---- a language needing more categories: the dictionary's "few" is used when Intl says so
+i.DICTIONARIES.fr['{count} test items'] = { one: 'un', few: 'quelques', other: 'beaucoup' };
+const realPR = Intl.PluralRules;
+Intl.PluralRules = class { select(n) { return n > 1 && n < 5 ? 'few' : n === 1 ? 'one' : 'other'; } };
+i.setLanguage('fr');
+eq('few category', i.trn('{count} test item', '{count} test items', 3), 'quelques');
+eq('other category', i.trn('{count} test item', '{count} test items', 9), 'beaucoup');
+Intl.PluralRules = realPR;
+delete i.DICTIONARIES.fr['{count} test items'];
+
+// ---- templates: visible text only, never table or column names
+const tpl = { name: 'Legal', config: { tabs: [{ title: 'Overview', blocks: [
+  { type: 'stat', config: { table: 'Overview', label: 'Overview', column: 'Overview' } },
+  { type: 'embed', config: { html: 'Overview' } },
+] }] } };
+i.TEMPLATE_DICTIONARIES.fr.Overview = 'Vue d’ensemble';
+i.setLanguage('fr');
+const loc = i.localizeTemplate(tpl);
+eq('title translated', loc.config.tabs[0].title, 'Vue d’ensemble');
+eq('label translated', loc.config.tabs[0].blocks[0].config.label, 'Vue d’ensemble');
+eq('table name kept', loc.config.tabs[0].blocks[0].config.table, 'Overview');
+eq('column name kept', loc.config.tabs[0].blocks[0].config.column, 'Overview');
+eq('embed code kept', loc.config.tabs[0].blocks[1].config.html, 'Overview');
+eq('original untouched', tpl.config.tabs[0].title, 'Overview');
+i.setLanguage('en');
+eq('en returns as is', i.localizeTemplate(tpl), tpl);
+
+// ---- every dictionary matches the code (scripts/i18n-check.mjs: unused entries, placeholders)
+const r = spawnSync(process.execPath, [_resolve(ROOT, 'scripts/i18n-check.mjs')], { encoding: 'utf8' });
+eq('i18n-check passes', r.status, 0);
+if (r.status) console.log(r.stdout + r.stderr);
 
 console.log(`i18n: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

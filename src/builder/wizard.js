@@ -10,6 +10,7 @@ import { evaluateTypes, isMeasure, isTemporal, isDimension } from '../charts/rec
 import { getChartType, CHART_TYPES } from '../charts/catalog.js';
 import { renderChart } from '../charts/echarts-adapter.js';
 
+import { tr, trn } from '../i18n.js';
 // A single wizard state, held in closure.
 export function openGuidedWizard({ provider, onCreate }) {
   const state = {
@@ -23,7 +24,7 @@ export function openGuidedWizard({ provider, onCreate }) {
 
   function render() {
     openDrawer({
-      title: 'Not sure what to build? — I\'ll help',
+      title: tr('Not sure what to build? — I\'ll help'),
       body: [stepIndicator(), stepBody()],
       footer: stepFooter(),
     });
@@ -38,10 +39,10 @@ export function openGuidedWizard({ provider, onCreate }) {
   function stepFooter() {
     const isLast = state.step === 4;
     const canNext = { 1: !!state.table, 2: !!state.xCol, 3: true, 4: !!state.chartType }[state.step];
-    const nextLabel = isLast ? 'Add to page' : 'Next';
+    const nextLabel = isLast ? tr('Add to page') : tr('Next');
     const nextIcon = isLast ? 'check' : 'chevron';
     return [
-      state.step > 1 ? ghostBtn('Back', () => { state.step--; render(); }) : ghostBtn('Cancel', () => closeDrawer()),
+      state.step > 1 ? ghostBtn(tr('Back'), () => { state.step--; render(); }) : ghostBtn(tr('Cancel'), () => closeDrawer()),
       el('button', { class: 'ap-btn ap-btn--primary' + (canNext ? '' : ' is-disabled'),
         disabled: !canNext,
         onClick: () => canNext && (isLast ? finish() : (state.step++, prepareStep(), render())) },
@@ -64,14 +65,14 @@ export function openGuidedWizard({ provider, onCreate }) {
   function step1_pickTable() {
     const tables = provider.tables();
     return el('div', {}, [
-      el('h3', { class: 'ap-wiz-q', text: 'Which data do you want to show?' }),
-      el('p', { class: 'ap-wiz-hint', text: 'Pick the table that has the numbers or entries you want to display.' }),
+      el('h3', { class: 'ap-wiz-q', text: tr('Which data do you want to show?') }),
+      el('p', { class: 'ap-wiz-hint', text: tr('Pick the table that has the numbers or entries you want to display.') }),
       el('div', { class: 'ap-wiz-list' }, tables.map((t) => {
         const cols = provider.columns(t.id);
         const item = el('button', { class: 'ap-wiz-item' + (state.table === t.id ? ' is-selected' : ''),
           onClick: () => { hidePeek(); state.table = t.id; state.xCol = null; state.yCol = null; state.chartType = null; render(); } }, [
           el('span', { class: 'ap-wiz-item__title', text: t.label || t.id }),
-          el('span', { class: 'ap-wiz-item__meta', text: `${cols.length} column${cols.length === 1 ? '' : 's'}` }),
+          el('span', { class: 'ap-wiz-item__meta', text: trn('{count} column', '{count} columns', cols.length) }),
         ]);
         // The same glance the table picker gives: hover or focus a table and its snapshot appears
         // on the left, so "which of these has the numbers?" is answered by looking.
@@ -88,12 +89,12 @@ export function openGuidedWizard({ provider, onCreate }) {
   function step2_pickX() {
     const cols = provider.columns(state.table);
     const groups = [
-      { title: 'By time (great for trends)', cols: cols.filter(isTemporal) },
-      { title: 'By category', cols: cols.filter((c) => isDimension(c) && !isTemporal(c)) },
+      { title: tr('By time (great for trends)'), cols: cols.filter(isTemporal) },
+      { title: tr('By category'), cols: cols.filter((c) => isDimension(c) && !isTemporal(c)) },
     ].filter((g) => g.cols.length);
     return el('div', {}, [
-      el('h3', { class: 'ap-wiz-q', text: 'What do you want to compare?' }),
-      el('p', { class: 'ap-wiz-hint', html: 'This becomes the groups along the bottom (or side) of your chart — e.g. <b>Region</b>, <b>Month</b>, <b>Category</b>.' }),
+      el('h3', { class: 'ap-wiz-q', text: tr('What do you want to compare?') }),
+      el('p', { class: 'ap-wiz-hint', html: tr('This becomes the groups along the bottom (or side) of your chart — e.g. <b>Region</b>, <b>Month</b>, <b>Category</b>.') }),
       ...groups.flatMap((g) => [
         subhead(g.title),
         el('div', { class: 'ap-wiz-list ap-wiz-list--compact' }, g.cols.map((c) =>
@@ -103,7 +104,7 @@ export function openGuidedWizard({ provider, onCreate }) {
             el('span', { class: 'ap-wiz-item__type', text: friendlyType(c) }),
           ]))),
       ]),
-      groups.length === 0 ? el('p', { class: 'ap-muted', text: 'No category columns found. Try a different table.' }) : null,
+      groups.length === 0 ? el('p', { class: 'ap-muted', text: tr('No category columns found. Try a different table.') }) : null,
     ]);
   }
 
@@ -112,20 +113,20 @@ export function openGuidedWizard({ provider, onCreate }) {
     const cols = provider.columns(state.table);
     const measures = cols.filter(isMeasure);
     return el('div', {}, [
-      el('h3', { class: 'ap-wiz-q', text: 'What number do you want to see?' }),
-      el('p', { class: 'ap-wiz-hint', html: 'Sum, average or count of this column — for each group in step 2. <b>Not sure?</b> Leave it blank and we\'ll just count how many entries per group.' }),
+      el('h3', { class: 'ap-wiz-q', text: tr('What number do you want to see?') }),
+      el('p', { class: 'ap-wiz-hint', html: tr('Sum, average or count of this column — for each group in step 2. <b>Not sure?</b> Leave it blank and we\'ll just count how many entries per group.') }),
       el('button', { class: 'ap-wiz-item' + (!state.yCol ? ' is-selected' : ''),
         onClick: () => { state.yCol = null; state.chartType = null; render(); } }, [
-        el('span', { class: 'ap-wiz-item__title', text: 'Just count entries' }),
-        el('span', { class: 'ap-wiz-item__type', text: 'no maths needed' }),
+        el('span', { class: 'ap-wiz-item__title', text: tr('Just count entries') }),
+        el('span', { class: 'ap-wiz-item__type', text: tr('no maths needed') }),
       ]),
-      subhead('Or pick a number column'),
+      subhead(tr('Or pick a number column')),
       el('div', { class: 'ap-wiz-list ap-wiz-list--compact' }, measures.length ? measures.map((c) =>
         el('button', { class: 'ap-wiz-item' + (state.yCol === c.id ? ' is-selected' : ''),
           onClick: () => { state.yCol = c.id; state.chartType = null; render(); } }, [
           el('span', { class: 'ap-wiz-item__title', text: c.label || c.id }),
           el('span', { class: 'ap-wiz-item__type', text: friendlyType(c) }),
-        ])) : [el('div', { class: 'ap-muted', style: { padding: '6px 2px' }, text: 'No number columns in this table — that\'s fine, "count entries" works too.' })]),
+        ])) : [el('div', { class: 'ap-muted', style: { padding: '6px 2px' }, text: tr('No number columns in this table — that\'s fine, "count entries" works too.') })]),
     ]);
   }
 
@@ -137,9 +138,9 @@ export function openGuidedWizard({ provider, onCreate }) {
     const evMap = Object.fromEntries(evals.map((e) => [e.id, e]));
 
     const summary = el('div', { class: 'ap-wiz-summary' }, [
-      summaryChip(icon('database'), 'Table', provider.tables().find((t) => t.id === state.table)?.label || state.table),
-      summaryChip(icon('layout'), 'Compare by', colLabelOf(state.xCol) || '—'),
-      summaryChip(icon('barchart'), 'Show', state.yCol ? ('Sum of ' + colLabelOf(state.yCol)) : 'Count of entries'),
+      summaryChip(icon('database'), tr('Table'), provider.tables().find((t) => t.id === state.table)?.label || state.table),
+      summaryChip(icon('layout'), tr('Compare by'), colLabelOf(state.xCol) || '—'),
+      summaryChip(icon('barchart'), tr('Show'), state.yCol ? tr('Sum of {column}', { column: colLabelOf(state.yCol) }) : tr('Count of entries')),
     ]);
 
     const grid = el('div', { class: 'ap-wiz-typegrid' });
@@ -148,7 +149,7 @@ export function openGuidedWizard({ provider, onCreate }) {
       const cell = el('button', { class: 'ap-typecell' + (state.chartType === t.id ? ' is-active' : ''),
         disabled: !ev.enabled, title: t.label },
         [chartIcon(t.icon), el('span', { text: t.label })]);
-      if (ev.recommended) cell.append(el('span', { class: 'ap-rec-star', text: '★', title: 'Best fit' }));
+      if (ev.recommended) cell.append(el('span', { class: 'ap-rec-star', text: '★', title: tr('Best fit') }));
       cell.addEventListener('click', () => { state.chartType = t.id; refreshPreview(); highlightActive(); });
       grid.append(cell);
     }
@@ -164,11 +165,11 @@ export function openGuidedWizard({ provider, onCreate }) {
     setTimeout(refreshPreview, 0);
 
     return el('div', {}, [
-      el('h3', { class: 'ap-wiz-q', text: 'Here\'s your chart' }),
+      el('h3', { class: 'ap-wiz-q', text: tr('Here\'s your chart') }),
       summary, divider(),
-      subhead('Recommended chart types (★ best fit for your columns)'),
+      subhead(tr('Recommended chart types (★ best fit for your columns)')),
       grid, divider(),
-      subhead('Preview'),
+      subhead(tr('Preview')),
       preview,
     ]);
   }
@@ -200,7 +201,7 @@ export function openGuidedWizard({ provider, onCreate }) {
     const measures = state.yCol ? [state.yCol] : [];
     return {
       table: state.table,
-      title: colLabelOf(state.xCol) ? `${state.yCol ? colLabelOf(state.yCol) + ' by ' : 'Entries by '}${colLabelOf(state.xCol)}` : 'Chart',
+      title: colLabelOf(state.xCol) ? (state.yCol ? tr('{value} by {category}', { value: colLabelOf(state.yCol), category: colLabelOf(state.xCol) }) : tr('Entries by {category}', { category: colLabelOf(state.xCol) })) : tr('Chart'),
       chartType: state.chartType,
       dims: state.xCol ? [state.xCol] : [],
       measures,

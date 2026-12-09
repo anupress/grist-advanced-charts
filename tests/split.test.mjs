@@ -126,7 +126,7 @@ const block = (type, split, extra = {}) => ({ id: 'b1', type, span: 4, config: {
   ok('and formats the figures against that target', /fmtProgress\(n, target,/.test(blocks));
   const editor = readFileSync(_resolve(ROOT, 'src/builder/block-editor.js'), 'utf8');
   eq('the three editors offer the split', (editor.match(/splitFields\(wb, provider, (update|\(\) => \{ buildDyn\(\); refreshPreview\(\); \})\)/g) || []).length, 3);
-  ok('the progress editor offers the target\'s source', /field\('Target comes from', segmented\(/.test(editor));
+  ok('the progress editor offers the target\'s source', /field\(tr\('Target comes from'\), segmented\(/.test(editor));
   ok('a split dropped with the table also drops a target that needed it', /if \(wb\.config\.targetMode === 'ref'\) wb\.config\.targetMode = 'manual';/.test(editor));
   const css = readFileSync(_resolve(ROOT, 'src/styles/site.css'), 'utf8');
   ok('the copies flow in a twelve-column grid', /\.ap-split__grid \{ display: grid; grid-template-columns: repeat\(12, 1fr\)/.test(css));

@@ -28,6 +28,7 @@ import { mountCountdowns } from '../render/countdown.js';
 import { mountCalendars } from '../render/calendar.js';
 import * as bridge from '../grist/bridge.js';
 
+import { tr, trn } from '../i18n.js';
 const OWN = '__own__'; // sentinel: "materialize the template's own table" (create or backfill)
 
 // Which tables in this document came from one of our templates?
@@ -289,7 +290,7 @@ export function openTemplatePicker(opts) {
     try {
       const cur = bridge.currentDashboard();
       const list = await bridge.listDashboards();
-      state.currentDashName = (list.find((d) => d.id === cur) || {}).name || 'this dashboard';
+      state.currentDashName = (list.find((d) => d.id === cur) || {}).name || tr('this dashboard');
       state.protectedTables = await tablesUsedElsewhere(cur, { listDashboards: async () => list, loadConfig: (id) => bridge.loadConfig(id), tablesInConfig });
     } catch (e) { console.warn('[ANUPRESS] could not read the other dashboards', e); state.protectedTables = []; }
     return state.createdRecord;
@@ -342,7 +343,7 @@ export function openTemplatePicker(opts) {
   function render() {
     previewHost = null;
     openDrawer({
-      title: state.scratch ? 'Start from scratch' : state.picked ? 'Preview & apply' : 'Choose a starting point',
+      title: state.scratch ? tr('Start from scratch') : state.picked ? tr('Preview & apply') : tr('Choose a starting point'),
       body: state.scratch ? scratchBody() : state.picked ? confirmBody() : pickBody(),
       footer: state.scratch ? scratchFooter() : state.picked ? confirmFooter() : pickFooter(),
     });
@@ -369,8 +370,8 @@ export function openTemplatePicker(opts) {
     const blank = el('button', { class: 'ap-addtile ap-addtile--blank' }, [
       el('span', { class: 'ap-addtile__icon' }, [icon('plus')]),
       el('div', { class: 'ap-addtile__text' }, [
-        el('div', { class: 'ap-addtile__title', text: 'Start from scratch' }),
-        el('div', { class: 'ap-addtile__desc', text: 'One empty page — and optionally clean up demo tables a template left behind' }),
+        el('div', { class: 'ap-addtile__title', text: tr('Start from scratch') }),
+        el('div', { class: 'ap-addtile__desc', text: tr('One empty page — and optionally clean up demo tables a template left behind') }),
       ]),
     ]);
     // The durable record is read here rather than at render time, because scratchBody() is
@@ -392,25 +393,25 @@ export function openTemplatePicker(opts) {
           el('div', { class: 'ap-addtile__text' }, [
             el('div', { class: 'ap-addtile__title' }, [
               el('span', { text: t.name }),
-              status === 'active' ? el('span', { class: 'ap-tilebadge', text: 'Active' }) : null,
-              status === 'modified' ? el('span', { class: 'ap-tilebadge ap-tilebadge--warn', text: 'Active · edited' }) : null,
+              status === 'active' ? el('span', { class: 'ap-tilebadge', text: tr('Active') }) : null,
+              status === 'modified' ? el('span', { class: 'ap-tilebadge ap-tilebadge--warn', text: tr('Active · edited') }) : null,
             ].filter(Boolean)),
             el('div', { class: 'ap-addtile__desc', text: status === 'modified'
-              ? 'Installed, and changed since — opening this offers to reset it'
-              : status === 'active' ? 'Already installed and unchanged' : t.tagline }),
+              ? tr('Installed, and changed since — opening this offers to reset it')
+              : status === 'active' ? tr('Already installed and unchanged') : t.tagline }),
           ]),
         ]);
         card.addEventListener('click', () => pick(t));
         return card;
       }));
     return [
-      el('p', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '4px' }, text: 'Pick a starting point for your site — pages, sample cards and copy included. Everything is fully editable afterward.' }),
+      el('p', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '4px' }, text: tr('Pick a starting point for your site — pages, sample cards and copy included. Everything is fully editable afterward.') }),
       blank,
       divider(),
       grid,
     ];
   }
-  function pickFooter() { return [ghostBtn('Cancel', () => closeDrawer())]; }
+  function pickFooter() { return [ghostBtn(tr('Cancel'), () => closeDrawer())]; }
 
   // ---- Start from scratch ----
   function scratchBody() {
@@ -437,46 +438,44 @@ export function openTemplatePicker(opts) {
     const body = [
       el('div', { class: 'ap-trust' }, [
         el('div', {}, [
-          el('strong', { text: 'This clears the design, not your data' }),
-          el('div', { text: 'Your own tables and everything in them are left exactly as they are. '
-            + 'Only the tables you tick below are removed, and nothing is ticked that we are not sure about.' }),
+          el('strong', { text: tr('This clears the design, not your data') }),
+          el('div', { text: tr('Your own tables and everything in them are left exactly as they are. Only the tables you tick below are removed, and nothing is ticked that we are not sure about.') }),
         ]),
       ]),
-      subhead('Start with'),
+      subhead(tr('Start with')),
       el('div', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '10px' }, text:
-        'One empty page. Every page, block, theme choice and uploaded image in the current design is discarded.' }),
+        tr('One empty page. Every page, block, theme choice and uploaded image in the current design is discarded.') }),
       divider(),
     ];
 
     if (confirmed.length) {
-      body.push(subhead('Created by a template in this document'), rows(confirmed, true), ...keptElsewhereNote());
+      body.push(subhead(tr('Created by a template in this document')), rows(confirmed, true), ...keptElsewhereNote());
     }
     if (guessed.length) {
       body.push(
-        subhead('Look like template tables'),
+        subhead(tr('Look like template tables')),
         el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '8px' }, text:
-          'Matched by name and by every column a template creates — most likely ours, but added before this widget started keeping a record. '
-          + 'Left unticked on purpose: tick only the ones you know are demo data.' }),
+          tr('Matched by name and by every column a template creates — most likely ours, but added before this widget started keeping a record. Left unticked on purpose: tick only the ones you know are demo data.') }),
         rows(guessed, false),
       );
     }
     if (!confirmed.length && !guessed.length) {
       body.push(el('div', { class: 'ap-muted', style: { fontSize: '13px' }, text:
-        'No demo tables found — nothing in this document matches a table one of our templates creates.' }));
+        tr('No demo tables found — nothing in this document matches a table one of our templates creates.') }));
     }
     return body;
   }
 
   function scratchFooter() {
-    const go = el('button', { class: 'ap-btn ap-btn--danger', text: 'Erase and start fresh' });
+    const go = el('button', { class: 'ap-btn ap-btn--danger', text: tr('Erase and start fresh') });
     go.addEventListener('click', async () => {
       const toRemove = [...(state.scratchWanted || [])];
       go.disabled = true;
       if (toRemove.length) {
-        toast('Removing demo tables…');
+        toast(tr('Removing demo tables…'));
         const res = await bridge.removeTables(toRemove);
-        if (res.failed.length) toast(`Removed ${res.removed.length}; ${res.failed.length} could not be removed — see the console.`, 'err');
-        else if (res.removed.length) toast(`Removed ${res.removed.length} table${res.removed.length === 1 ? '' : 's'}.`, 'ok');
+        if (res.failed.length) toast(tr('Removed {removed}; {failed} could not be removed — see the console.', { removed: res.removed.length, failed: res.failed.length }), 'err');
+        else if (res.removed.length) toast(trn('Removed {count} table.', 'Removed {count} tables.', res.removed.length), 'ok');
         // Drop what actually went, so the record stays a list of tables that still exist. Skipped
         // ones (already gone) count too; only genuine failures stay on the list for a later try.
         const gone = [...res.removed, ...res.skipped].filter(Boolean);
@@ -486,9 +485,9 @@ export function openTemplatePicker(opts) {
       await bridge.clearStoredConfig();
       closeDrawer();
       opts.onApply(keepChosenMode(emptySite()));
-      toast('Blank canvas — add your first element to begin.', 'ok');
+      toast(tr('Blank canvas — add your first element to begin.'), 'ok');
     });
-    return [ghostBtn('Back', () => { state.scratch = false; render(); }), go];
+    return [ghostBtn(tr('Back'), () => { state.scratch = false; render(); }), go];
   }
 
   // A real rendered preview of every tab/block in the template, using its own sample dataset
@@ -496,7 +495,7 @@ export function openTemplatePicker(opts) {
   // rather than throwing) — not a live block, so no edit-mode tools/click handlers attach.
   function buildLivePreview(t) {
     const sample = TEMPLATE_SAMPLE_DATA[t.id];
-    if (!sample) return el('div', { class: 'ap-muted', text: 'Preview unavailable for this template.' });
+    if (!sample) return el('div', { class: 'ap-muted', text: tr('Preview unavailable for this template.') });
     const previewProvider = new DummyProvider(sample);
     const previewConfig = adaptTemplateToTable(t.config, previewProvider);
     const host = el('div', { class: 'ap-preview', style: { maxHeight: '380px', overflowY: 'auto' } });
@@ -520,9 +519,9 @@ export function openTemplatePicker(opts) {
 
     if (!provider.isLive) {
       return [
-        subhead('Tables this template uses'),
+        subhead(tr('Tables this template uses')),
         el('ul', { class: 'ap-consent-list' }, wanted.map((name) => el('li', {}, [icon('database'), el('span', { text: name })]))),
-        el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '6px' }, text: 'In this demo, applying loads sample data for these tables so every block is populated. Connect a Grist document to use your own tables.' }),
+        el('div', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '6px' }, text: tr('In this demo, applying loads sample data for these tables so every block is populated. Connect a Grist document to use your own tables.') }),
         divider(),
       ];
     }
@@ -530,19 +529,19 @@ export function openTemplatePicker(opts) {
     const docTables = provider.tables() || [];
     const haveIds = new Set(docTables.map((x) => x.id));
     const nodes = [
-      subhead('Set up the template’s tables'),
-      el('div', { class: 'ap-muted', style: { fontSize: '12px', lineHeight: '1.5', marginBottom: '10px' }, text: 'For each table this template uses: create it with sample data (default), or point it at one of your own. Using your own table only reads from it — its data is never changed.' }),
+      subhead(tr('Set up the template’s tables')),
+      el('div', { class: 'ap-muted', style: { fontSize: '12px', lineHeight: '1.5', marginBottom: '10px' }, text: tr('For each table this template uses: create it with sample data (default), or point it at one of your own. Using your own table only reads from it — its data is never changed.') }),
     ];
 
     for (const name of wanted) {
       const cols = templateTableColumns(t, name);
       const choice = state.tableChoices[name] || (state.tableChoices[name] = { target: OWN, columns: {} });
-      const infoHtml = 'Columns this template uses:<br>' + cols.map((c) => `&bull; <b>${escapeHtml(c.label || c.id)}</b> <span style="opacity:.6">(${escapeHtml(c.type)})</span>`).join('<br>');
+      const infoHtml = tr('Columns this template uses:') + '<br>' + cols.map((c) => `&bull; <b>${escapeHtml(c.label || c.id)}</b> <span style="opacity:.6">(${escapeHtml(c.type)})</span>`).join('<br>');
       // Hovering an entry shows that table on the left, so "use my Contacts or my People?" can be
       // settled by looking. The sample-data entry previews the existing table only when there is one.
       const options = [
-        { value: OWN, peek: haveIds.has(name) ? name : null, label: haveIds.has(name) ? `Use “${name}” (already in your document)` : `Create “${name}” with sample data` },
-        ...docTables.filter((x) => x.id !== name).map((x) => ({ value: x.id, label: `Use my “${x.label || x.id}”` })),
+        { value: OWN, peek: haveIds.has(name) ? name : null, label: haveIds.has(name) ? tr('Use “{name}” (already in your document)', { name: name }) : tr('Create “{name}” with sample data', { name: name }) },
+        ...docTables.filter((x) => x.id !== name).map((x) => ({ value: x.id, label: tr('Use my “{label}”', { label: x.label || x.id }) })),
       ];
       const sel = tablePicker(provider, choice.target, (v) => {
         choice.target = v;
@@ -553,9 +552,9 @@ export function openTemplatePicker(opts) {
 
       if (choice.target && choice.target !== OWN) {
         const tc = provider.columns(choice.target) || [];
-        const opts = [{ value: '', label: '— skip —' }].concat(tc.map((c) => ({ value: c.id, label: c.label || c.id })));
+        const opts = [{ value: '', label: tr('— skip —') }].concat(tc.map((c) => ({ value: c.id, label: c.label || c.id })));
         row.append(el('div', { class: 'ap-mapcols' }, [
-          el('div', { class: 'ap-mapcols__head', text: `Match columns → ${choice.target}` }),
+          el('div', { class: 'ap-mapcols__head', text: tr('Match columns → {target}', { target: choice.target }) }),
           ...cols.map((c) => field(c.label || c.id, selectInput(opts, choice.columns[c.id] || '', (v) => { choice.columns[c.id] = v; }))),
         ]));
       }
@@ -605,21 +604,20 @@ export function openTemplatePicker(opts) {
         if (v) state.cleanupWanted.add(id); else state.cleanupWanted.delete(id);
       })));
 
-    const out = [subhead('Tables from the template already installed')];
+    const out = [subhead(tr('Tables from the template already installed'))];
     if (rebuilt.length) {
       out.push(el('div', { class: 'ap-muted', style: { fontSize: '12px', lineHeight: '1.5', marginBottom: '8px' }, text:
-        'This template builds these too. Ticked, they are removed and recreated with fresh sample data, which is how '
-        + 'they end up with the columns it expects — but any rows you have added to them are lost. Untick to keep them as they are.' }));
+        tr('This template builds these too. Ticked, they are removed and recreated with fresh sample data, which is how they end up with the columns it expects — but any rows you have added to them are lost. Untick to keep them as they are.') }));
       out.push(rows(rebuilt));
     }
     if (dropped.length) {
       if (rebuilt.length) out.push(el('div', { style: { height: '10px' } }));
       out.push(el('div', { class: 'ap-muted', style: { fontSize: '12px', lineHeight: '1.5', marginBottom: '8px' }, text:
-        'These are not used by the template you are applying, and are removed along with their sample data.' }));
+        tr('These are not used by the template you are applying, and are removed along with their sample data.') }));
       out.push(rows(dropped));
     }
     out.push(el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '8px' }, text:
-      'Only tables this widget created are listed. Your own tables are never touched.' }));
+      tr('Only tables this widget created are listed. Your own tables are never touched.') }));
     out.push(...keptElsewhereNote());
     out.push(divider());
     return out;
@@ -633,7 +631,7 @@ export function openTemplatePicker(opts) {
     const kept = (state.protectedTables || []).filter((id) => present.has(id) && recorded.has(id));
     if (!kept.length) return [];
     return [el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '6px' }, text:
-      `Not listed: ${kept.join(', ')} — read by another dashboard in this document, so ${kept.length === 1 ? 'it stays' : 'they stay'}.` })];
+      trn('Not listed: {tables} — read by another dashboard in this document, so it stays.', 'Not listed: {tables} — read by another dashboard in this document, so they stay.', kept.length, { tables: kept.join(', ') }) })];
   }
 
   function confirmBody() {
@@ -648,13 +646,12 @@ export function openTemplatePicker(opts) {
         el('div', { class: 'ap-trust' }, [
           icon('check'),
           el('div', {}, [
-            el('strong', { text: 'This template is already active.' }),
-            el('div', { class: 'ap-muted', text: `“${t.name}” is what this document is currently using, and nothing has been changed since it was installed. `
-              + 'Applying it again would rebuild the same pages and re-create the same tables to arrive exactly where you already are.' }),
+            el('strong', { text: tr('This template is already active.') }),
+            el('div', { class: 'ap-muted', text: tr('“{name}” is what this document is currently using, and nothing has been changed since it was installed. Applying it again would rebuild the same pages and re-create the same tables to arrive exactly where you already are.', { name: t.name }) }),
           ]),
         ]),
         el('div', { class: 'ap-muted', style: { fontSize: '13px', marginTop: '12px' }, text:
-          'Edit the pages directly, or go back and choose a different starting point.' }),
+          tr('Edit the pages directly, or go back and choose a different starting point.') }),
       ];
     }
 
@@ -672,17 +669,16 @@ export function openTemplatePicker(opts) {
       status === 'modified' ? el('div', { class: 'ap-trust ap-trust--warn' }, [
         icon('trash'),
         el('div', {}, [
-          el('strong', { text: 'You have changed this design since installing it.' }),
-          el('div', { class: 'ap-muted', text: `“${t.name}” is already active. Applying it again resets it to the original — every page, block, `
-            + 'theme choice and edit you have made since will be discarded. Cancel to keep your version.' }),
+          el('strong', { text: tr('You have changed this design since installing it.') }),
+          el('div', { class: 'ap-muted', text: tr('“{name}” is already active. Applying it again resets it to the original — every page, block, theme choice and edit you have made since will be discarded. Cancel to keep your version.', { name: t.name }) }),
         ]),
       ]) : null,
-      subhead('Pages included'),
+      subhead(tr('Pages included')),
       el('ul', { class: 'ap-consent-list' }, t.config.tabs.map((tab) => el('li', {}, [icon('layout'), el('span', { text: tab.title })]))),
       divider(),
       ...tablesSection(t),
       ...cleanupSection(),
-      subhead('Preview with sample data'),
+      subhead(tr('Preview with sample data')),
       buildLivePreview(t),
       divider(),
       ...installSection(t),
@@ -693,35 +689,35 @@ export function openTemplatePicker(opts) {
   // template becomes a new one — the second-widget case, where "install a template" used to
   // overwrite the first widget's dashboard. An empty dashboard just takes it.
   function installSection(t) {
-    const name = state.currentDashName || 'this dashboard';
+    const name = state.currentDashName || tr('this dashboard');
     if (!isDesigned(opts.config)) {
       state.installTarget = 'this';
       return [el('div', { class: 'ap-trust' }, [
         icon('dashboards'),
         el('div', {}, [
-          el('strong', { text: `Goes into “${name}”, which is empty.` }),
-          el('div', { class: 'ap-muted', text: 'Nothing is replaced. Other dashboards in this document are not touched.' }),
+          el('strong', { text: tr('Goes into “{name}”, which is empty.', { name: name }) }),
+          el('div', { class: 'ap-muted', text: tr('Nothing is replaced. Other dashboards in this document are not touched.') }),
         ]),
       ])];
     }
-    const seg = segmented([{ value: 'new', label: 'A new dashboard' }, { value: 'this', label: `This one, replacing it` }],
+    const seg = segmented([{ value: 'new', label: tr('A new dashboard') }, { value: 'this', label: tr('This one, replacing it', {  }) }],
       state.installTarget, (v) => { state.installTarget = v; state.cleanupTouched = new Set(); render(); });
     const note = state.installTarget === 'new'
       ? el('div', { class: 'ap-trust' }, [
         icon('dashboards'),
         el('div', {}, [
-          el('strong', { text: `“${name}” stays as it is.` }),
-          el('div', { class: 'ap-muted', text: `The template becomes a new dashboard named “${t.name}” and this widget switches to it. Every other widget in the document keeps showing what it shows now.` }),
+          el('strong', { text: tr('“{name}” stays as it is.', { name: name }) }),
+          el('div', { class: 'ap-muted', text: tr('The template becomes a new dashboard named “{name}” and this widget switches to it. Every other widget in the document keeps showing what it shows now.', { name: t.name }) }),
         ]),
       ])
       : el('div', { class: 'ap-trust ap-trust--warn' }, [
         icon('trash'),
         el('div', {}, [
-          el('strong', { text: `This replaces the design of “${name}”.` }),
-          el('div', { class: 'ap-muted', text: 'Its pages, theme and blocks are overwritten, in every widget that shows it. This can\'t be undone once saved — Cancel to keep what you have.' }),
+          el('strong', { text: tr('This replaces the design of “{name}”.', { name: name }) }),
+          el('div', { class: 'ap-muted', text: tr('Its pages, theme and blocks are overwritten, in every widget that shows it. This can\'t be undone once saved — Cancel to keep what you have.') }),
         ]),
       ]);
-    return [field('Install into', seg), note];
+    return [field(tr('Install into'), seg), note];
   }
   async function doApply() {
     if (state.applying) return;
@@ -734,7 +730,7 @@ export function openTemplatePicker(opts) {
     if (state.installTarget === 'new') {
       try { await opts.onBeforeSwitch?.(); } catch (e) { console.warn('[ANUPRESS] could not keep the current design before switching', e); }
       const id = await bridge.createDashboard(t.name, null);
-      if (!id) { toast('Could not create a dashboard for the template.', 'err'); return; }
+      if (!id) { toast(tr('Could not create a dashboard for the template.'), 'err'); return; }
       await bridge.setDashboard(id);
       opts.onSwitched?.(id, t.name);
     }
@@ -769,13 +765,13 @@ export function openTemplatePicker(opts) {
     // outgoing one created, removing it here means the loop below recreates it with the right
     // columns, instead of finding a same-named table sitting there with the wrong ones.
     if (toDrop.length) {
-      toast('Removing the previous template’s tables…');
+      toast(tr('Removing the previous template’s tables…'));
       const res = await bridge.removeTables(toDrop);
       // Skipped means already gone, which for our purposes is the same as removed — both should
       // leave the record. Only real failures stay on it, for a later attempt.
       dropped = [...res.removed, ...res.skipped].filter(Boolean);
       if (dropped.length) { try { await bridge.forgetCreatedTables(dropped); } catch {} }
-      if (res.failed.length) toast(`${res.failed.length} old table${res.failed.length === 1 ? '' : 's'} could not be removed — see the console.`, 'err');
+      if (res.failed.length) toast(trn('{count} old table could not be removed — see the console.', '{count} old tables could not be removed — see the console.', res.failed.length), 'err');
       try { await provider.refreshTables(); } catch {}
     }
 
@@ -817,9 +813,9 @@ export function openTemplatePicker(opts) {
       }
 
       const done = created + populated;
-      if (failed && !done) toast('Couldn\'t add the template\'s tables — the affected blocks will show as unconfigured. See the console for the Grist error.', 'err');
-      else if (failed) toast(`Set up ${done} table${done === 1 ? '' : 's'}; ${failed} couldn\'t be written — see the console.`, 'err');
-      else if (done) toast(`Set up ${done} table${done === 1 ? '' : 's'} in your document with sample data.`, '');
+      if (failed && !done) toast(tr('Couldn\'t add the template\'s tables — the affected blocks will show as unconfigured. See the console for the Grist error.'), 'err');
+      else if (failed) toast(trn('Set up {count} table; {failed} couldn’t be written — see the console.', 'Set up {count} tables; {failed} couldn’t be written — see the console.', done, { failed }), 'err');
+      else if (done) toast(trn('Set up {count} table in your document with sample data.', 'Set up {count} tables in your document with sample data.', done), '');
     }
 
     finishApply(adaptTemplateToTable(cfg, provider));
@@ -864,22 +860,22 @@ export function openTemplatePicker(opts) {
       // in a real session that was two more full reads and a write of a 21KB design, for nothing.
       // Only on success, so a failed save still leaves Done something to retry.
       if (ok) opts.onSaved?.();
-      else toast('Template applied, but saving the design failed — press Save to try again.', 'err');
+      else toast(tr('Template applied, but saving the design failed — press Save to try again.'), 'err');
     } catch (e) {
       console.warn('[ANUPRESS] could not save the applied template', e);
-      toast('Template applied, but saving the design failed — press Save to try again.', 'err');
+      toast(tr('Template applied, but saving the design failed — press Save to try again.'), 'err');
     }
   }
 
   function confirmFooter() {
-    const back = ghostBtn('Back', () => { if (!state.applying) { state.picked = null; render(); } });
+    const back = ghostBtn(tr('Back'), () => { if (!state.applying) { state.picked = null; render(); } });
     const status = templateStatus(opts.config, state.picked?.id);
     // Nothing to apply, so nothing to press. Offering a disabled "Apply" would leave someone
     // hunting for what they had to change to enable it; there is no such thing.
-    if (status === 'active') return [back, ghostBtn('Close', () => closeDrawer())];
+    if (status === 'active') return [back, ghostBtn(tr('Close'), () => closeDrawer())];
 
-    const label = state.applying ? 'Setting up tables…'
-      : status === 'modified' ? 'Reset to this template' : 'Apply this template';
+    const label = state.applying ? tr('Setting up tables…')
+      : status === 'modified' ? tr('Reset to this template') : tr('Apply this template');
     const btn = primaryBtn(label, 'check', doApply);
     if (state.applying) btn.disabled = true;
     return [back, btn];

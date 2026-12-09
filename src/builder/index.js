@@ -22,6 +22,7 @@ import { readFileAsDataURL } from './imageutil.js';
 import { VERSION } from '../version.js';
 import { emptySite } from '../data/default-site.js';
 
+import { tr, trn } from '../i18n.js';
 let working, provider, live, root, onExit, activeTabId, dirty = false;
 
 // ---------------- History (undo / redo) ----------------
@@ -31,7 +32,7 @@ let working, provider, live, root, onExit, activeTabId, dirty = false;
 // it. Entries hold the design as JSON — a copy no later edit can reach into.
 const HISTORY_MAX = 100;
 let history = [], cursor = -1, savedCursor = 0;
-let markContext = 'Change';          // the label a panel's many small marks fall back to
+let markContext = tr('Change');          // the label a panel's many small marks fall back to
 let markTimer = null, pendingLabel = null;
 
 export function openBuilder(opts) {
@@ -41,8 +42,8 @@ export function openBuilder(opts) {
   // "Cafés, Edit, Add Section" put the new block on the Overview (the Glutbohne case study, 3.10.12).
   activeTabId = (opts.tabId && (working.tabs || []).some((t) => t.id === opts.tabId)) ? opts.tabId : (working.tabs?.[0]?.id || null);
   dirty = false;
-  history = [{ label: 'Opened the editor', at: Date.now(), json: JSON.stringify(working) }];
-  cursor = 0; savedCursor = 0; markContext = 'Change';
+  history = [{ label: tr('Opened the editor'), at: Date.now(), json: JSON.stringify(working) }];
+  cursor = 0; savedCursor = 0; markContext = tr('Change');
   document.removeEventListener('keydown', onHistoryKey);
   document.addEventListener('keydown', onHistoryKey);
   rerender();
@@ -101,10 +102,10 @@ function onHistoryKey(e) {
 }
 const timeAgo = (t) => {
   const s = Math.round((Date.now() - t) / 1000);
-  if (s < 10) return 'just now';
-  if (s < 60) return `${s} s ago`;
+  if (s < 10) return tr('just now');
+  if (s < 60) return tr('{s} s ago', { s: s });
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return tr('{m} min ago', { m: m });
   return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 function openHistoryPanel() {
@@ -117,13 +118,13 @@ function openHistoryPanel() {
     el('span', { class: 'ap-hist__meta', text: [timeAgo(h.at), i === savedCursor ? 'saved' : null, i === cursor ? 'current' : null].filter(Boolean).join(' · ') }),
   ]));
   openDrawer({
-    title: 'History',
+    title: tr('History'),
     body: [
       el('p', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '12px' },
-        text: 'Every change since you opened the editor, newest first. Click a step to go back to it; the steps after it stay here until you make a new change. Undo is Ctrl+Z, redo Ctrl+Y. The list is cleared when you leave the editor.' }),
+        text: tr('Every change since you opened the editor, newest first. Click a step to go back to it; the steps after it stay here until you make a new change. Undo is Ctrl+Z, redo Ctrl+Y. The list is cleared when you leave the editor.') }),
       el('div', { class: 'ap-histlist' }, rows),
     ],
-    footer: [ghostBtn('Close', () => closeDrawer())],
+    footer: [ghostBtn(tr('Close'), () => closeDrawer())],
   });
 }
 const findTab = (id) => (working.tabs || []).find((t) => t.id === id);
@@ -148,7 +149,7 @@ function rerender() {
     onToggleTheme: () => {
       const next = (root.getAttribute('data-mode') === 'dark') ? 'light' : 'dark';
       working.theme = { ...(working.theme || {}), mode: next };
-      applyTheme(working.theme, root); mark('Switched light and dark'); rerender();
+      applyTheme(working.theme, root); mark(tr('Switched light and dark')); rerender();
     },
     edit: {
       active: true,
@@ -174,11 +175,11 @@ function setupDnd() {
     makeBlocksSortable(grid, (orderIds) => {
       const tab = findTab(tabId); if (!tab) return;
       tab.blocks.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id));
-      mark('Reordered blocks');
+      mark(tr('Reordered blocks'));
     });
   });
   const nav = root.querySelector('#ap-nav');
-  makeTabsSortable(nav, (orderIds) => { working.tabs.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id)); mark('Reordered pages'); });
+  makeTabsSortable(nav, (orderIds) => { working.tabs.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id)); mark(tr('Reordered pages')); });
 }
 
 // Everything that configures the SITE lives behind one button; the bar keeps only the two actions
@@ -191,14 +192,14 @@ function buildEditBar() {
     onClick: kind === 'undo' ? undo : redo,
   }, [icon(kind)]);
   return el('div', { class: 'ap-editbar' }, [
-    el('div', { class: 'ap-editbar__brand' }, [ brandLogo(24), el('span', { class: 'ap-editbar__tag', text: 'EDITING' }) ]),
+    el('div', { class: 'ap-editbar__brand' }, [ brandLogo(24), el('span', { class: 'ap-editbar__tag', text: tr('EDITING') }) ]),
     el('div', { class: 'ap-row' }, [
-      hist('undo', 'Undo (Ctrl+Z)'),
-      hist('redo', 'Redo (Ctrl+Y)'),
-      barBtn('history', 'History', openHistoryPanel),
-      barBtn('settings', 'Settings', openSettingsPanel),
-      ghostBtnWhite('Done', finish),
-      primaryWhite('Save & Publish', save),
+      hist('undo', tr('Undo (Ctrl+Z)')),
+      hist('redo', tr('Redo (Ctrl+Y)')),
+      barBtn('history', tr('History'), openHistoryPanel),
+      barBtn('settings', tr('Settings'), openSettingsPanel),
+      ghostBtnWhite(tr('Done'), finish),
+      primaryWhite(tr('Save & Publish'), save),
     ]),
   ]);
 }
@@ -206,21 +207,21 @@ function buildEditBar() {
 // The settings menu. Each row opens the panel that used to sit on the bar; every one of them
 // replaces the drawer it was opened from, so Back is not needed to get between them.
 const SETTINGS_ITEMS = [
-  { ic: 'palette', title: 'Theme & colors', desc: 'Palette, font pairing, light or dark', open: () => openThemePanel() },
-  { ic: 'sliders', title: 'Design', desc: 'Corners, spacing, shadows and card style', open: () => openDesignPanel() },
-  { ic: 'layout', title: 'Pages', desc: 'Add, rename, reorder or remove pages', open: () => openTabsPanel() },
-  { ic: 'type', title: 'Header', desc: 'Site name, logo and the navigation menu', open: () => openHeaderPanel() },
-  { ic: 'menu', title: 'Footer', desc: 'Footer text, links and the credit line', open: () => openFooterPanel() },
-  { ic: 'copy', title: 'Templates', desc: 'Install a starting point, or start from scratch', open: () => openTemplatesPanel() },
-  { ic: 'dashboards', title: 'Dashboards', desc: 'Several dashboards in one document, one per widget', open: () => openDashboardsPanel() },
+  { ic: 'palette', title: tr('Theme & colors'), desc: tr('Palette, font pairing, light or dark'), open: () => openThemePanel() },
+  { ic: 'sliders', title: tr('Design'), desc: tr('Corners, spacing, shadows and card style'), open: () => openDesignPanel() },
+  { ic: 'layout', title: tr('Pages'), desc: tr('Add, rename, reorder or remove pages'), open: () => openTabsPanel() },
+  { ic: 'type', title: tr('Header'), desc: tr('Site name, logo and the navigation menu'), open: () => openHeaderPanel() },
+  { ic: 'menu', title: tr('Footer'), desc: tr('Footer text, links and the credit line'), open: () => openFooterPanel() },
+  { ic: 'copy', title: tr('Templates'), desc: tr('Install a starting point, or start from scratch'), open: () => openTemplatesPanel() },
+  { ic: 'dashboards', title: tr('Dashboards'), desc: tr('Several dashboards in one document, one per widget'), open: () => openDashboardsPanel() },
 ];
 
 function openSettingsPanel() {
   openDrawer({
-    title: 'Settings',
+    title: tr('Settings'),
     body: [
       el('p', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '12px' },
-        text: 'Everything that applies to the whole site. Blocks are edited on the page itself.' }),
+        text: tr('Everything that applies to the whole site. Blocks are edited on the page itself.') }),
       el('div', { style: { display: 'grid', gap: '10px' } }, SETTINGS_ITEMS.map((s) => {
         const tile = el('button', { class: 'ap-addtile' }, [
           el('span', { class: 'ap-addtile__icon' }, [icon(s.ic)]),
@@ -235,15 +236,15 @@ function openSettingsPanel() {
       // The build in use, where a person answering "which version do you see?" can find it.
       el('p', { class: 'ap-muted ap-version', style: { fontSize: '12px', marginTop: '16px' }, text: `Advanced Charts v${VERSION}` }),
     ],
-    footer: [ghostBtn('Close', () => closeDrawer())],
+    footer: [ghostBtn(tr('Close'), () => closeDrawer())],
   });
 }
 // Every settings panel is now reached THROUGH the settings menu, so each one offers the way back
 // as well as the way out. Without it, changing a colour and then wanting to change a corner meant
 // closing the drawer and reopening Settings from the bar.
 const settingsFooter = () => [
-  ghostBtn('Back', () => openSettingsPanel()),
-  primaryBtn('Done', 'check', () => { closeDrawer(); rerender(); }),
+  ghostBtn(tr('Back'), () => openSettingsPanel()),
+  primaryBtn(tr('Done'), 'check', () => { closeDrawer(); rerender(); }),
 ];
 
 // ---------------- Dashboards ----------------
@@ -251,7 +252,7 @@ const settingsFooter = () => [
 // Switching changes what THIS widget shows and nothing else: other widgets keep theirs, and the
 // design being left is kept first — published on a live document, remembered for the session in
 // the demo — so a switch never costs work.
-const dashLabel = (d) => (d.id === 'site' ? 'The main dashboard' : `id ${d.id}`);
+const dashLabel = (d) => (d.id === 'site' ? tr('The main dashboard') : `id ${d.id}`);
 const blankSite = () => { const s = emptySite(); if (working?.theme) s.theme = clone(working.theme); return s; };
 
 async function keepCurrentDesign() {
@@ -262,7 +263,7 @@ async function keepCurrentDesign() {
 async function switchDashboard(id) {
   const list = await bridge.listDashboards();
   const target = list.find((d) => d.id === id);
-  if (!target) { toast('That dashboard no longer exists.', 'err'); return openDashboardsPanel(); }
+  if (!target) { toast(tr('That dashboard no longer exists.'), 'err'); return openDashboardsPanel(); }
   await keepCurrentDesign();
   await bridge.setDashboard(id);
   const cfg = (await bridge.loadConfig(id)) || blankSite();
@@ -270,12 +271,12 @@ async function switchDashboard(id) {
   working = clone(cfg);
   activeTabId = working.tabs?.[0]?.id || null;
   // A fresh session: undo cannot lead back into another dashboard's design.
-  history = [{ label: `Switched to ${target.name}`, at: Date.now(), json: JSON.stringify(working) }];
+  history = [{ label: tr('Switched to {name}', { name: target.name }), at: Date.now(), json: JSON.stringify(working) }];
   cursor = 0; savedCursor = 0; dirty = false;
   applyTheme(working.theme, root);
   applyDesign(working.design, root);
   rerender();
-  toast(`This widget now shows "${target.name}".`, 'ok');
+  toast(tr('This widget now shows "{name}".', { name: target.name }), 'ok');
   openDashboardsPanel();
 }
 
@@ -289,60 +290,60 @@ async function openDashboardsPanel() {
     el('div', { class: 'ap-row ap-dash__actions', style: { gap: '6px' } }, actions),
   ]);
   const deleteBtn = (d) => {
-    const b = el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button', title: `Delete ${d.name}`, 'aria-label': `Delete ${d.name}` }, [icon('trash')]);
+    const b = el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button', title: tr('Delete {name}', { name: d.name }), 'aria-label': tr('Delete {name}', { name: d.name }) }, [icon('trash')]);
     let armed = false;
     // Two clicks, four seconds apart at most: deleting a dashboard is not undoable.
     b.addEventListener('click', async () => {
       if (!armed) {
-        armed = true; b.replaceChildren('Delete?'); b.classList.add('ap-btn--danger'); b.classList.remove('ap-btn--icon');
+        armed = true; b.replaceChildren(tr('Delete?')); b.classList.add('ap-btn--danger'); b.classList.remove('ap-btn--icon');
         setTimeout(() => { if (armed) { armed = false; b.replaceChildren(icon('trash')); b.classList.remove('ap-btn--danger'); b.classList.add('ap-btn--icon'); } }, 4000);
         return;
       }
       const ok = await bridge.deleteDashboard(d.id);
-      toast(ok ? `Deleted "${d.name}". Any widget that showed it now shows the main dashboard.` : 'Could not delete that dashboard.', ok ? 'ok' : 'err');
+      toast(ok ? tr('Deleted "{name}". Any widget that showed it now shows the main dashboard.', { name: d.name }) : tr('Could not delete that dashboard.'), ok ? 'ok' : 'err');
       openDashboardsPanel();
     });
     return b;
   };
 
   const nameInput = textInput(me.name, () => {});
-  const rename = ghostBtn('Rename', async () => {
+  const rename = ghostBtn(tr('Rename'), async () => {
     const ok = await bridge.renameDashboard(cur, nameInput.value);
-    toast(ok ? 'Renamed.' : 'Could not rename.', ok ? 'ok' : 'err');
+    toast(ok ? tr('Renamed.') : tr('Could not rename.'), ok ? 'ok' : 'err');
     openDashboardsPanel();
   });
   rename.classList.add('ap-btn--sm');
 
   const others = list.filter((d) => d.id !== cur);
-  const newName = textInput('', () => {}, { placeholder: 'e.g. Operations' });
+  const newName = textInput('', () => {}, { placeholder: tr('e.g. Operations') });
   let from = 'copy';
-  const create = primaryBtn('Create and show it here', 'plus', async () => {
+  const create = primaryBtn(tr('Create and show it here'), 'plus', async () => {
     const name = newName.value.trim();
-    if (!name) { toast('Give the new dashboard a name first.', 'err'); newName.focus(); return; }
+    if (!name) { toast(tr('Give the new dashboard a name first.'), 'err'); newName.focus(); return; }
     create.disabled = true;
     await keepCurrentDesign();
     const id = await bridge.createDashboard(name, from === 'copy' ? cleanConfig() : blankSite());
-    if (!id) { create.disabled = false; toast('Could not create the dashboard.', 'err'); return; }
+    if (!id) { create.disabled = false; toast(tr('Could not create the dashboard.'), 'err'); return; }
     await switchDashboard(id);
   });
 
   openDrawer({
-    title: 'Dashboards',
+    title: tr('Dashboards'),
     body: [
       el('p', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '12px' },
-        text: 'Each widget on a page shows one dashboard, and a document can hold several: Operations on one page, Finance on another, a project of its own on a third. Everything stays in this document. Switching here changes what this widget shows; other widgets keep theirs.' }),
-      subhead('This widget shows'),
+        text: tr('Each widget on a page shows one dashboard, and a document can hold several: Operations on one page, Finance on another, a project of its own on a third. Everything stays in this document. Switching here changes what this widget shows; other widgets keep theirs.') }),
+      subhead(tr('This widget shows')),
       row(me, []),
-      field('Name', el('div', { class: 'ap-row', style: { gap: '8px' } }, [nameInput, rename])),
-      subhead('Other dashboards in this document'),
+      field(tr('Name'), el('div', { class: 'ap-row', style: { gap: '8px' } }, [nameInput, rename])),
+      subhead(tr('Other dashboards in this document')),
       ...(others.length ? others.map((d) => {
-        const show = ghostBtn('Show here', () => switchDashboard(d.id));
+        const show = ghostBtn(tr('Show here'), () => switchDashboard(d.id));
         show.classList.add('ap-btn--sm');
         return row(d, [show, d.id !== 'site' ? deleteBtn(d) : null]);
-      }) : [el('div', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '12px' }, text: 'None yet. Make one below; it opens here, and any other widget can be pointed at it from its own Settings.' })]),
-      subhead('New dashboard'),
-      field('Name', newName),
-      field('Start from', segmented([{ value: 'copy', label: 'A copy of this one' }, { value: 'blank', label: 'A blank page' }], from, (v) => { from = v; })),
+      }) : [el('div', { class: 'ap-muted', style: { fontSize: '13px', marginBottom: '12px' }, text: tr('None yet. Make one below; it opens here, and any other widget can be pointed at it from its own Settings.') })]),
+      subhead(tr('New dashboard')),
+      field(tr('Name'), newName),
+      field(tr('Start from'), segmented([{ value: 'copy', label: tr('A copy of this one') }, { value: 'blank', label: tr('A blank page') }], from, (v) => { from = v; })),
       el('div', { style: { marginBottom: '14px' } }, [create]),
     ],
     footer: settingsFooter(),
@@ -361,7 +362,7 @@ function chooseNewBlock(tabId) {
   openBlockChooser({
     onPick: (type) => { closeDrawer(); addBlock(tabId, type); },
     onLayout: (cols, rows) => { closeDrawer(); addLayout(tabId, cols, rows); },
-    onGuided: () => { closeDrawer(); openGuidedWizard({ provider, onCreate: (block) => { const tab = findTab(tabId); (tab.blocks ||= []).push(block); joinChosenSlicers(block, tab, provider); mark('Added chart'); rerender(); } }); },
+    onGuided: () => { closeDrawer(); openGuidedWizard({ provider, onCreate: (block) => { const tab = findTab(tabId); (tab.blocks ||= []).push(block); joinChosenSlicers(block, tab, provider); mark(tr('Added chart')); rerender(); } }); },
     onTemplates: () => { closeDrawer(); openTemplatesPanel(); },
   });
 }
@@ -373,14 +374,14 @@ function addLayout(tabId, cols, rows) {
   if (!cols) {
     openBlockEditor(grid, { provider, site: working, tabId, onApply: (nb) => {
       delete nb.__isNew; const tab = findTab(tabId); (tab.blocks ||= []).push(nb); joinChosenSlicers(nb, tab, provider);
-      mark(`Added a ${nb.config.cols} × ${nb.config.rows} section`); rerender();
+      mark(tr('Added a {cols} × {rows} section', { cols: nb.config.cols, rows: nb.config.rows })); rerender();
     } });
     return;
   }
   delete grid.__isNew;
   grid.config.cols = cols; grid.config.rows = rows; grid.config.cells = emptyCells(cols, rows);
   const tab = findTab(tabId); (tab.blocks ||= []).push(grid);
-  mark(`Added a ${cols} × ${rows} section`); rerender();
+  mark(tr('Added a {cols} × {rows} section', { cols: cols, rows: rows })); rerender();
   addBlockInGrid(grid.id, 0);
 }
 
@@ -397,11 +398,11 @@ function openTemplatesPanel() {
       working = newConfig;
       activeTabId = working.tabs?.[0]?.id || null;
       if (installedAs) {
-        history = [{ label: `Installed ${installedAs} as a new dashboard`, at: Date.now(), json: JSON.stringify(working) }];
+        history = [{ label: tr('Installed {installedAs} as a new dashboard', { installedAs: installedAs }), at: Date.now(), json: JSON.stringify(working) }];
         cursor = 0; savedCursor = 0; dirty = false; installedAs = null;
         syncHistoryButtons();
       } else {
-        mark('Applied a template');
+        mark(tr('Applied a template'));
       }
       rerender();
     },
@@ -418,20 +419,20 @@ function openTemplatesPanel() {
 
 function addBlock(tabId, type) {
   const block = defaultBlock(type, tabId);
-  openBlockEditor(block, { provider, site: working, tabId, onApply: (nb) => { delete nb.__isNew; const tab = findTab(tabId); (tab.blocks ||= []).push(nb); joinChosenSlicers(nb, tab, provider); mark(`Added ${nb.type}`); rerender(); } });
+  openBlockEditor(block, { provider, site: working, tabId, onApply: (nb) => { delete nb.__isNew; const tab = findTab(tabId); (tab.blocks ||= []).push(nb); joinChosenSlicers(nb, tab, provider); mark(tr('Added {type}', { type: nb.type })); rerender(); } });
 }
 function editBlock(blockId) {
   const found = findBlock(blockId); if (!found) return;
   // inGrid tells the editor's layout section how many columns and rows a cell block can span.
   const inGrid = found.parent ? { cols: found.parent.config?.cols || 1, rows: found.parent.config?.rows || 1 } : null;
-  openBlockEditor(found.block, { provider, site: working, tabId: found.tab.id, inGrid, onApply: (nb) => { delete nb.__isNew; placeBlock(found, nb); mark(`Edited ${nb.type}`); rerender(); } });
+  openBlockEditor(found.block, { provider, site: working, tabId: found.tab.id, inGrid, onApply: (nb) => { delete nb.__isNew; placeBlock(found, nb); mark(tr('Edited {type}', { type: nb.type })); rerender(); } });
 }
 function deleteBlock(blockId) {
   const found = findBlock(blockId); if (!found) return;
   // A deleted cell stays a cell: the grid keeps its shape and the cell goes back to empty.
   if (found.parent) found.parent.config.cells[found.idx] = null;
   else found.tab.blocks.splice(found.idx, 1);
-  mark(`Deleted ${found.block.type}`); rerender();
+  mark(tr('Deleted {type}', { type: found.block.type })); rerender();
 }
 // The Add button in an empty cell of a Grid block. Same chooser and same editors as the page's
 // Add Element, landing in the cell instead of at the end of the page. One level only: the chooser
@@ -439,10 +440,10 @@ function deleteBlock(blockId) {
 function addBlockInGrid(gridId, cell) {
   const found = findBlock(gridId); if (!found || found.block.type !== 'grid') return;
   const grid = found.block;
-  const put = (nb) => { delete nb.__isNew; (grid.config.cells ||= [])[cell] = nb; joinChosenSlicers(nb, found.tab, provider); mark(`Added ${nb.type} to a cell`); rerender(); };
+  const put = (nb) => { delete nb.__isNew; (grid.config.cells ||= [])[cell] = nb; joinChosenSlicers(nb, found.tab, provider); mark(tr('Added {type} to a cell', { type: nb.type })); rerender(); };
   const inGrid = { cols: grid.config?.cols || 1, rows: grid.config?.rows || 1 };
   openBlockChooser({
-    exclude: ['grid'], title: 'Add to this cell',
+    exclude: ['grid'], title: tr('Add to this cell'),
     onPick: (type) => { closeDrawer(); openBlockEditor(defaultBlock(type), { provider, site: working, tabId: found.tab.id, inGrid, onApply: put }); },
     onGuided: () => { closeDrawer(); openGuidedWizard({ provider, onCreate: put }); },
     onTemplates: () => { closeDrawer(); openTemplatesPanel(); },
@@ -451,7 +452,7 @@ function addBlockInGrid(gridId, cell) {
 
 // ---------------- Theme ----------------
 function openThemePanel() {
-  markContext = 'Changed theme';
+  markContext = tr('Changed theme');
   const t = working.theme || (working.theme = {});
   const cards = el('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
     PALETTES.map((p) => {
@@ -462,51 +463,51 @@ function openThemePanel() {
       card.addEventListener('click', () => { t.paletteId = p.id; t.primary = null; t.accent = null; if (p.mode) t.mode = p.mode; applyTheme(working.theme, root); mark(); openThemePanel(); rerenderSoon(); });
       return card;
     }));
-  openDrawer({ title: 'Theme & colors', body: [
-    subhead('Color templates'), cards, divider(),
-    field('Font pairing', selectInput(FONT_PAIRS.map((f) => ({ value: f.id, label: f.name })), t.fontId || 'system', (v) => { t.fontId = v; applyTheme(working.theme, root); mark(); rerenderSoon(); })),
-    field('Appearance', segmented([{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], t.mode || 'light', (v) => { t.mode = v; applyTheme(working.theme, root); mark(); rerenderSoon(); })),
-    divider(), subhead('Custom accent (optional)'),
-    el('div', { class: 'ap-row' }, [ el('span', { class: 'ap-label', text: 'Primary' }), colorInput(readPrimary(), (v) => { t.primary = v; applyTheme(working.theme, root); mark(); }) ]),
-    el('div', { class: 'ap-row', style: { marginTop: '8px' } }, [ el('span', { class: 'ap-label', text: 'Accent' }), colorInput(t.accent || '#16c4a6', (v) => { t.accent = v; applyTheme(working.theme, root); mark(); }) ]),
+  openDrawer({ title: tr('Theme & colors'), body: [
+    subhead(tr('Color templates')), cards, divider(),
+    field(tr('Font pairing'), selectInput(FONT_PAIRS.map((f) => ({ value: f.id, label: f.name })), t.fontId || 'system', (v) => { t.fontId = v; applyTheme(working.theme, root); mark(); rerenderSoon(); })),
+    field(tr('Appearance'), segmented([{ value: 'light', label: tr('Light') }, { value: 'dark', label: tr('Dark') }], t.mode || 'light', (v) => { t.mode = v; applyTheme(working.theme, root); mark(); rerenderSoon(); })),
+    divider(), subhead(tr('Custom accent (optional)')),
+    el('div', { class: 'ap-row' }, [ el('span', { class: 'ap-label', text: tr('Primary') }), colorInput(readPrimary(), (v) => { t.primary = v; applyTheme(working.theme, root); mark(); }) ]),
+    el('div', { class: 'ap-row', style: { marginTop: '8px' } }, [ el('span', { class: 'ap-label', text: tr('Accent') }), colorInput(t.accent || '#16c4a6', (v) => { t.accent = v; applyTheme(working.theme, root); mark(); }) ]),
   ], footer: settingsFooter() });
 }
 function readPrimary() { const p = PALETTES.find((x) => x.id === (working.theme?.paletteId)) || PALETTES[0]; return working.theme?.primary || p.primary; }
 
 // ---------------- Global design ----------------
 function openDesignPanel() {
-  markContext = 'Changed design';
+  markContext = tr('Changed design');
   const d = working.design || (working.design = {});
   const apply = () => { applyDesign(working.design, root); mark(); rerenderSoon(); };
-  openDrawer({ title: 'Design', body: [
-    field('Corners', segmented([{ value: 8, label: 'Sharp' }, { value: 14, label: 'Rounded' }, { value: 20, label: 'Soft' }, { value: 28, label: 'Round' }], d.radius ?? 14, (v) => { d.radius = Number(v); apply(); })),
-    field('Density', segmented([{ value: 12, label: 'Compact' }, { value: 18, label: 'Cozy' }, { value: 26, label: 'Roomy' }], d.gap ?? 18, (v) => { d.gap = Number(v); apply(); })),
-    field('Content width', segmented([{ value: 960, label: 'Narrow' }, { value: 1180, label: 'Medium' }, { value: 1400, label: 'Wide' }, { value: 'full', label: 'Full' }], d.maxw ?? 1180, (v) => { d.maxw = v; apply(); })),
-    field('Shadows', segmented([{ value: 'flat', label: 'Flat' }, { value: 'soft', label: 'Soft' }, { value: 'bold', label: 'Bold' }], d.shadow || 'soft', (v) => { d.shadow = v; apply(); })),
-    field('Text size', segmented([{ value: 0.92, label: 'Small' }, { value: 1, label: 'Normal' }, { value: 1.12, label: 'Large' }], d.fontScale ?? 1, (v) => { d.fontScale = Number(v); apply(); })),
-    field('Chart type labels', segmented([{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }], d.chartTypeChip === false ? 'hide' : 'show',
+  openDrawer({ title: tr('Design'), body: [
+    field(tr('Corners'), segmented([{ value: 8, label: tr('Sharp') }, { value: 14, label: tr('Rounded') }, { value: 20, label: tr('Soft') }, { value: 28, label: tr('Round') }], d.radius ?? 14, (v) => { d.radius = Number(v); apply(); })),
+    field(tr('Density'), segmented([{ value: 12, label: tr('Compact') }, { value: 18, label: tr('Cozy') }, { value: 26, label: tr('Roomy') }], d.gap ?? 18, (v) => { d.gap = Number(v); apply(); })),
+    field(tr('Content width'), segmented([{ value: 960, label: tr('Narrow') }, { value: 1180, label: tr('Medium') }, { value: 1400, label: tr('Wide') }, { value: 'full', label: tr('Full') }], d.maxw ?? 1180, (v) => { d.maxw = v; apply(); })),
+    field(tr('Shadows'), segmented([{ value: 'flat', label: tr('Flat') }, { value: 'soft', label: tr('Soft') }, { value: 'bold', label: tr('Bold') }], d.shadow || 'soft', (v) => { d.shadow = v; apply(); })),
+    field(tr('Text size'), segmented([{ value: 0.92, label: tr('Small') }, { value: 1, label: tr('Normal') }, { value: 1.12, label: tr('Large') }], d.fontScale ?? 1, (v) => { d.fontScale = Number(v); apply(); })),
+    field(tr('Chart type labels'), segmented([{ value: 'show', label: tr('Show') }, { value: 'hide', label: tr('Hide') }], d.chartTypeChip === false ? 'hide' : 'show',
       (v) => { if (v === 'hide') d.chartTypeChip = false; else delete d.chartTypeChip; apply(); }),
-      'The small “Line”, “Funnel”… tag at the top right of every chart.'),
-    el('p', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '6px' }, text: 'These apply site-wide, in both light and dark themes.' }),
+      tr('The small “Line”, “Funnel”… tag at the top right of every chart.')),
+    el('p', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '6px' }, text: tr('These apply site-wide, in both light and dark themes.') }),
   ], footer: settingsFooter() });
 }
 
 // ---------------- Header ----------------
 function openHeaderPanel() {
-  markContext = 'Edited header';
+  markContext = tr('Edited header');
   const h = working.header || (working.header = {});
   const logoPreview = el('div', { class: 'ap-row', style: { marginBottom: '10px' } }, [logoThumb(h)]);
   const fileInput = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
   fileInput.addEventListener('change', async () => { const f = fileInput.files?.[0]; if (!f) return; h.logoData = await readFileAsDataURL(f, 320); logoPreview.replaceChildren(logoThumb(h)); mark(); rerenderSoon(); });
-  openDrawer({ title: 'Header', body: [
-    subhead('Logo'), logoPreview,
+  openDrawer({ title: tr('Header'), body: [
+    subhead(tr('Logo')), logoPreview,
     el('div', { class: 'ap-row' }, [
-      el('button', { class: 'ap-btn ap-btn--soft', onClick: () => fileInput.click() }, [icon('image'), 'Upload logo']), fileInput,
-      h.logoData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--danger', onClick: () => { h.logoData = null; logoPreview.replaceChildren(logoThumb(h)); mark(); rerenderSoon(); } }, [icon('trash'), 'Remove']) : null,
+      el('button', { class: 'ap-btn ap-btn--soft', onClick: () => fileInput.click() }, [icon('image'), tr('Upload logo')]), fileInput,
+      h.logoData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--danger', onClick: () => { h.logoData = null; logoPreview.replaceChildren(logoThumb(h)); mark(); rerenderSoon(); } }, [icon('trash'), tr('Remove')]) : null,
     ]),
     divider(),
-    field('Site title', textInput(h.title || '', (v) => { h.title = v; mark(); rerenderSoon(); }, { placeholder: 'Your brand' })),
-    field('Slogan', textInput(h.slogan || '', (v) => { h.slogan = v; mark(); rerenderSoon(); }, { placeholder: 'A short tagline' })),
+    field(tr('Site title'), textInput(h.title || '', (v) => { h.title = v; mark(); rerenderSoon(); }, { placeholder: tr('Your brand') })),
+    field(tr('Slogan'), textInput(h.slogan || '', (v) => { h.slogan = v; mark(); rerenderSoon(); }, { placeholder: tr('A short tagline') })),
   ], footer: settingsFooter() });
 }
 function logoThumb(h) {
@@ -515,29 +516,29 @@ function logoThumb(h) {
 
 // ---------------- Footer ----------------
 function openFooterPanel() {
-  markContext = 'Edited footer';
+  markContext = tr('Edited footer');
   const f = working.footer || (working.footer = {});
   const linksHost = el('div');
   function renderLinks() {
-    linksHost.replaceChildren(subhead('Footer menu (right side)'));
+    linksHost.replaceChildren(subhead(tr('Footer menu (right side)')));
     (f.links || []).forEach((lnk, i) => {
       const row = el('div', { class: 'ap-tabedit' }, [
-        textInput(lnk.label || '', (v) => { lnk.label = v; mark(); rerenderSoon(); }, { placeholder: 'Label' }),
-        selectInput([{ value: '', label: 'Custom URL…' }].concat((working.tabs || []).map((t) => ({ value: 'tab:' + t.id, label: 'Page: ' + t.title }))), lnk.tab ? 'tab:' + lnk.tab : '', (v) => { pointLinkAt(lnk, working.tabs, v); renderLinks(); mark(); rerenderSoon(); }),
+        textInput(lnk.label || '', (v) => { lnk.label = v; mark(); rerenderSoon(); }, { placeholder: tr('Label') }),
+        selectInput([{ value: '', label: tr('Custom URL…') }].concat((working.tabs || []).map((t) => ({ value: 'tab:' + t.id, label: tr('Page: {title}', { title: t.title }) }))), lnk.tab ? 'tab:' + lnk.tab : '', (v) => { pointLinkAt(lnk, working.tabs, v); renderLinks(); mark(); rerenderSoon(); }),
         el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', onClick: () => { f.links.splice(i, 1); renderLinks(); mark(); rerenderSoon(); } }, [icon('trash')]),
       ]);
       linksHost.append(row);
     });
     const t0 = working.tabs?.[0];
     linksHost.append(el('div', { class: 'ap-row', style: { gap: '8px', flexWrap: 'wrap' } }, [
-      el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => { (f.links ||= []).push(t0 ? { label: t0.title, tab: t0.id } : { label: 'New link', href: '#' }); renderLinks(); mark(); rerenderSoon(); } }, [icon('plus'), 'Add page to menu']),
-      el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', onClick: () => { (f.links ||= []).push({ label: 'New link', href: '#' }); renderLinks(); mark(); rerenderSoon(); } }, [icon('plus'), 'Add URL']),
+      el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => { (f.links ||= []).push(t0 ? { label: t0.title, tab: t0.id } : { label: tr('New link'), href: '#' }); renderLinks(); mark(); rerenderSoon(); } }, [icon('plus'), tr('Add page to menu')]),
+      el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', onClick: () => { (f.links ||= []).push({ label: tr('New link'), href: '#' }); renderLinks(); mark(); rerenderSoon(); } }, [icon('plus'), tr('Add URL')]),
     ]));
   }
   renderLinks();
-  openDrawer({ title: 'Footer', body: [
-    field('Footer text', textInput(f.text || '', (v) => { f.text = v; mark(); rerenderSoon(); }, { placeholder: '© 2026 Your Company' })),
-    el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '10px' }, text: 'The “Built with ANUPRESS” credit always appears on the right.' }),
+  openDrawer({ title: tr('Footer'), body: [
+    field(tr('Footer text'), textInput(f.text || '', (v) => { f.text = v; mark(); rerenderSoon(); }, { placeholder: tr('© 2026 Your Company') })),
+    el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '10px' }, text: tr('The “Built with ANUPRESS” credit always appears on the right.') }),
     divider(), linksHost,
   ], footer: settingsFooter() });
 }
@@ -584,24 +585,24 @@ export function pointLinkAt(lnk, tabs, value) {
 // on with no headline typed, the banner shows the page title (render/hero.js), so it follows a
 // rename anyway until the author writes one.
 export function newPage(id) {
-  return { id, title: 'New Page', hero: { enabled: false }, blocks: [] };
+  return { id, title: tr('New Page'), hero: { enabled: false }, blocks: [] };
 }
 
 function openTabsPanel() {
-  markContext = 'Edited pages';
+  markContext = tr('Edited pages');
   const host = el('div');
   function render() {
-    host.replaceChildren(subhead('Pages (tabs)'));
+    host.replaceChildren(subhead(tr('Pages (tabs)')));
     (working.tabs || []).forEach((tab, i) => {
       const row = el('div', { class: 'ap-tabedit', dataset: { tabId: tab.id } }, [
-        el('span', { class: 'ap-tab-grip', title: 'Drag to reorder' }, [icon('grip')]),
-        textInput(tab.title || '', (v) => { renameTab(working, tab, v); mark(); rerenderSoon(); }, { placeholder: 'Tab name' }),
-        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', title: 'Edit hero / slider', onClick: () => openHeroEditor(tab) }, [icon('sparkles')]),
+        el('span', { class: 'ap-tab-grip', title: tr('Drag to reorder') }, [icon('grip')]),
+        textInput(tab.title || '', (v) => { renameTab(working, tab, v); mark(); rerenderSoon(); }, { placeholder: tr('Tab name') }),
+        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', title: tr('Edit hero / slider'), onClick: () => openHeroEditor(tab) }, [icon('sparkles')]),
         working.tabs.length > 1 ? el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', onClick: () => { working.tabs.splice(i, 1); if (activeTabId === tab.id) activeTabId = working.tabs[0]?.id; render(); mark(); rerenderSoon(); } }, [icon('trash')]) : null,
       ]);
       host.append(row);
     });
-    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: addTab }, [icon('plus'), 'Add page']));
+    host.append(el('button', { class: 'ap-btn ap-btn--soft', onClick: addTab }, [icon('plus'), tr('Add page')]));
   }
   function addTab() { const id = uid('tab'); working.tabs.push(newPage(id)); activeTabId = id; render(); mark(); rerenderSoon(); }
 
@@ -610,32 +611,32 @@ function openTabsPanel() {
   function renderMenu() {
     const m = working.header || (working.header = {});
     m.menuLinks = m.menuLinks || [];
-    menuHost.replaceChildren(subhead('Menu links (external URLs)'));
+    menuHost.replaceChildren(subhead(tr('Menu links (external URLs)')));
     m.menuLinks.forEach((lnk, i) => {
       menuHost.append(el('div', { class: 'ap-tabedit' }, [
-        textInput(lnk.label || '', (v) => { lnk.label = v; mark(); rerenderSoon(); }, { placeholder: 'Label' }),
+        textInput(lnk.label || '', (v) => { lnk.label = v; mark(); rerenderSoon(); }, { placeholder: tr('Label') }),
         textInput(lnk.href || '', (v) => { lnk.href = v; mark(); rerenderSoon(); }, { placeholder: 'https://example.com' }),
-        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', title: 'Remove', onClick: () => { m.menuLinks.splice(i, 1); renderMenu(); mark(); rerenderSoon(); } }, [icon('trash')]),
+        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', title: tr('Remove'), onClick: () => { m.menuLinks.splice(i, 1); renderMenu(); mark(); rerenderSoon(); } }, [icon('trash')]),
       ]));
     });
-    menuHost.append(el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => { m.menuLinks.push({ label: 'New link', href: 'https://', newTab: true }); renderMenu(); mark(); rerenderSoon(); } }, [icon('plus'), 'Add URL link']));
+    menuHost.append(el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => { m.menuLinks.push({ label: tr('New link'), href: 'https://', newTab: true }); renderMenu(); mark(); rerenderSoon(); } }, [icon('plus'), tr('Add URL link')]));
   }
 
   render();
   renderMenu();
-  openDrawer({ title: 'Pages & menu', body: [host, divider(), menuHost], footer: settingsFooter() });
+  openDrawer({ title: tr('Pages & menu'), body: [host, divider(), menuHost], footer: settingsFooter() });
   makePagesSortable(host, (orderIds) => { working.tabs.sort((a, b) => orderIds.indexOf(a.id) - orderIds.indexOf(b.id)); mark(); rerenderSoon(); });
 }
 
 function openHeroEditor(tabOrId) {
-  markContext = 'Edited hero';
+  markContext = tr('Edited hero');
   const tab = typeof tabOrId === 'string' ? findTab(tabOrId) : tabOrId;
   if (!tab) return;
   openDrawer({
-    title: 'Hero / slider',
+    title: tr('Hero / slider'),
     // A hero belongs to one page and is opened by clicking it, not from Settings — so no Back.
     body: heroEditorBody(tab, { onChange: () => { mark(); rerenderSoon(); } }),
-    footer: [primaryBtn('Done', 'check', () => { closeDrawer(); rerender(); })],
+    footer: [primaryBtn(tr('Done'), 'check', () => { closeDrawer(); rerender(); })],
   });
 }
 
@@ -652,16 +653,16 @@ function cleanConfig() {
 async function save() {
   const cfg = cleanConfig();
   if (live) {
-    toast('Publishing…');
+    toast(tr('Publishing…'));
     const size = bridge.measureConfig(cfg);
     const ok = await bridge.saveConfig(cfg);
     // Size no longer decides whether a save succeeds — a large design is written across several
     // requests. It is still worth mentioning once it is heavy, because it counts against the
     // document's data allowance, which does vary by plan.
     if (ok && size.overSoft) {
-      toast(`Published (${Math.round(size.bytes / 1024)} KB, saved in parts). Uploaded images are what make a design heavy.`, 'ok');
+      toast(tr('Published ({value} KB, saved in parts). Uploaded images are what make a design heavy.', { value: Math.round(size.bytes / 1024) }), 'ok');
     } else {
-      toast(ok ? 'Published to your Grist document' : 'Saved locally (could not write to Grist)', ok ? 'ok' : 'err');
+      toast(ok ? tr('Published to your Grist document') : tr('Saved locally (could not write to Grist)'), ok ? 'ok' : 'err');
     }
     // This used to call provider.invalidate() with no argument, which empties the ENTIRE row
     // cache. Saving a design does not change a single row, but the next render then had nothing
@@ -674,7 +675,7 @@ async function save() {
     // a different table during the edit gets its rows before the page is drawn again.
     if (ok) { try { await provider.prime?.(tablesInConfig(cfg)); } catch (e) { console.warn('[ANUPRESS] post-save prime failed', e); } }
   } else {
-    toast('Demo mode — connect inside Grist to save', '');
+    toast(tr('Demo mode — connect inside Grist to save'), '');
   }
   dirty = false;
   savedCursor = cursor;

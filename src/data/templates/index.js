@@ -8,6 +8,7 @@ import { TEMPLATE as financeAccounting } from './finance-accounting.js';
 import { TEMPLATE as developers } from './developers.js';
 import { TEMPLATE as smallBusiness } from './small-business.js';
 import { TEMPLATE as sportsFacility } from './sports-facility.js';
+import { localizeTemplate } from '../../i18n.js';
 
 // The industry templates cover the sectors that keep their operational data in a table and then
 // have to show it to somebody else. The demo dashboard leads the list because it is the design
@@ -24,4 +25,4 @@ export const TEMPLATES = [
   developers,
   smallBusiness,
   sportsFacility,
-];
+].map(localizeTemplate);   // names, taglines and page copy in the interface language

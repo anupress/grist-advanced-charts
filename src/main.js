@@ -4,7 +4,7 @@
 //   Edit  : triggered by the Edit button        -> consent -> full access -> builder
 
 import { clone, toast } from './util.js';
-import { t, uiLanguage } from './i18n.js';
+import { tr, trn, uiLanguage } from './i18n.js';
 import * as bridge from './grist/bridge.js';
 import { DummyProvider, GristProvider, tablesInConfig, adaptConfigToTable, adaptTemplateToTable } from './data/provider.js';
 import { DEFAULT_SITE, emptySite } from './data/default-site.js';
@@ -159,15 +159,15 @@ function drawView() {
     onSaveLayout: bridge.isLive() ? async (tab) => {
       try {
         const ok = await bridge.escalateToFull();
-        if (!ok) { toast(t('access.canStillPrint', { help: t('access.help') }), 'err'); return; }
+        if (!ok) { toast(bridge.ACCESS_HELP + ' ' + tr('You can still print the layout.'), 'err'); return; }
         app.config = { ...app.config, tabs: [...(app.config.tabs || []), tab] };
         const saved = await bridge.saveConfig(app.config);
-        if (!saved) { toast(t('layout.writeFailed'), 'err'); return; }
+        if (!saved) { toast(tr('Could not write the page to your document.'), 'err'); return; }
         renderView();
         app.siteApi?.showTab(tab.id);
       } catch (e) {
         console.warn('[ANUPRESS] could not save the printable layout', e);
-        toast(t('layout.saveFailed', { error: e?.message || t('error.unknown') }), 'err');
+        toast(tr('Could not save the layout — {error}', { error: e?.message || tr('unknown error') }), 'err');
       }
     } : null,
     // Re-read every table this page uses, then draw again. Edits to the linked table arrive by
@@ -182,10 +182,10 @@ function drawView() {
         // answer "what does the document say now", so it re-reads schema and the table list too.
         const { reloaded } = await app.provider.reload(tables);
         renderView();
-        toast(t('refresh.done', { count: reloaded }), 'ok');
+        toast(trn('Refreshed {count} table from your document', 'Refreshed {count} tables from your document', reloaded), 'ok');
       } catch (e) {
         console.warn('[ANUPRESS] refresh failed', e);
-        toast(t('refresh.failed', { error: e?.message || t('error.unknown') }), 'err');
+        toast(tr('Could not refresh — {error}', { error: e?.message || tr('unknown error') }), 'err');
       }
     } : null,
     onToggleTheme: () => {
@@ -228,17 +228,17 @@ async function startEdit() {
           await gp.prime(tablesInConfig(app.config));
           provider = gp; live = true;
         } else {
-          toast(t('edit.noTables'), 'err');
+          toast(tr('No data tables found — add a table in Grist, then reopen Edit.'), 'err');
         }
       } else {
-        toast(t('access.editorPreviewOnly', { help: t('access.help') }), 'err');
+        toast(bridge.ACCESS_HELP + ' ' + tr('Until then the editor is a preview and cannot save.'), 'err');
       }
     } else {
-      toast(t('edit.demoNotSaved'), '');
+      toast(tr('Demo editor — changes are not saved outside Grist.'), '');
     }
   } catch (e) {
     console.error('[ANUPRESS] startEdit: failed to load your Grist data', e);
-    toast(t('edit.loadFailed', { error: e?.message || t('error.unknown') }), 'err');
+    toast(tr('Could not load your Grist data ({error}). Opening the editor anyway.', { error: e?.message || tr('unknown error') }), 'err');
   }
 
   app.provider = provider; app.live = live;
@@ -260,7 +260,7 @@ async function startEdit() {
         } else {
           const cfg = choice.mode === 'copy' ? clone(app.config) : { ...emptySite(), theme: clone(app.config.theme || {}) };
           const id = await bridge.createDashboard(choice.name, cfg);
-          if (!id) { toast(t('dashboard.createFailed'), 'err'); }
+          if (!id) { toast(tr('Could not create the dashboard. Opening the current one instead.'), 'err'); }
           else { await bridge.setDashboard(id); app.config = cfg; }
         }
         try { await provider.prime?.(tablesInConfig(app.config)); } catch (e) { console.warn('[ANUPRESS] could not load the dashboard\'s tables', e); }
@@ -288,7 +288,7 @@ async function startEdit() {
   } catch (e) {
     editing = false;
     console.error('[ANUPRESS] startEdit: failed to open the editor', e);
-    toast(t('edit.openFailed', { error: e?.message || t('error.unknown') }), 'err');
+    toast(tr('Could not open the editor ({error}).', { error: e?.message || tr('unknown error') }), 'err');
   }
 }
 

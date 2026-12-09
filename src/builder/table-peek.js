@@ -11,6 +11,7 @@
 
 import { el, formatCellValue } from '../util.js';
 
+import { tr, trn } from '../i18n.js';
 export const PEEK_ROWS = 6;
 export const PEEK_COLS = 8;
 
@@ -18,18 +19,18 @@ export const PEEK_COLS = 8;
 export function friendlyType(type) {
   const t = String(type || '');
   const ref = t.match(/^Ref(List)?:(.+)$/i);
-  if (ref) return (ref[1] ? 'Refs → ' : 'Ref → ') + ref[2];
-  if (/^Ref(List)?$/i.test(t)) return t.startsWith('RefList') ? 'Refs' : 'Ref';
-  if (/^(Int|Numeric|Number)/i.test(t)) return 'Number';
-  if (/^Currency/i.test(t)) return 'Currency';
-  if (/^DateTime/i.test(t)) return 'Date & time';
-  if (/^Date/i.test(t)) return 'Date';
+  if (ref) return (ref[1] ? tr('Refs → ') : tr('Ref → ')) + ref[2];
+  if (/^Ref(List)?$/i.test(t)) return t.startsWith('RefList') ? tr('Refs') : tr('Ref');
+  if (/^(Int|Numeric|Number)/i.test(t)) return tr('Number');
+  if (/^Currency/i.test(t)) return tr('Currency');
+  if (/^DateTime/i.test(t)) return tr('Date & time');
+  if (/^Date/i.test(t)) return tr('Date');
   if (/^Bool/i.test(t)) return 'Yes/no';
-  if (/^ChoiceList/i.test(t)) return 'Choices';
-  if (/^Choice/i.test(t)) return 'Choice';
-  if (/^Attachments/i.test(t)) return 'Files';
-  if (/^Text/i.test(t)) return 'Text';
-  return t || 'Any';
+  if (/^ChoiceList/i.test(t)) return tr('Choices');
+  if (/^Choice/i.test(t)) return tr('Choice');
+  if (/^Attachments/i.test(t)) return tr('Files');
+  if (/^Text/i.test(t)) return tr('Text');
+  return t || tr('Any');
 }
 
 /**
@@ -88,7 +89,7 @@ function place(node) {
 function render(node, m, note) {
   const head = el('div', { class: 'ap-peek__head' }, [
     el('div', { class: 'ap-peek__name', text: m.label }),
-    el('div', { class: 'ap-peek__meta', text: `${m.rowCount} row${m.rowCount === 1 ? '' : 's'} · ${m.colCount} column${m.colCount === 1 ? '' : 's'}` }),
+    el('div', { class: 'ap-peek__meta', text: trn('{count} row', '{count} rows', m.rowCount) + ' · ' + trn('{count} column', '{count} columns', m.colCount) }),
   ]);
   const table = el('table', { class: 'ap-peek__table' }, [
     el('thead', {}, [el('tr', {}, m.columns.map((c) => el('th', {}, [el('span', { text: c.label }), el('span', { class: 'ap-peek__type', text: c.type })])))]),
@@ -96,9 +97,9 @@ function render(node, m, note) {
   ]);
   const foot = [];
   if (note) foot.push(note);
-  else if (!m.rowCount) foot.push('No rows in this table yet.');
-  else if (m.rowCount > m.rows.length) foot.push(`Showing the first ${m.rows.length} of ${m.rowCount} rows.`);
-  if (m.moreCols > 0) foot.push(`${m.moreCols} more column${m.moreCols === 1 ? '' : 's'} not shown.`);
+  else if (!m.rowCount) foot.push(tr('No rows in this table yet.'));
+  else if (m.rowCount > m.rows.length) foot.push(tr('Showing the first {rows} of {rowCount} rows.', { rows: m.rows.length, rowCount: m.rowCount }));
+  if (m.moreCols > 0) foot.push(trn('{count} more column not shown.', '{count} more columns not shown.', m.moreCols));
   // replaceChildren(null) writes the text "null"; a table whose rows all fit has no footer at all.
   const parts = [head, el('div', { class: 'ap-peek__scroll' }, [table])];
   if (foot.length) parts.push(el('div', { class: 'ap-peek__foot', text: foot.join(' ') }));
@@ -116,7 +117,7 @@ export function peekTable(provider, tableId) {
   // A live table that has not been read yet has no rows to show. Ask for them and redraw if the
   // hover is still on the same table when they arrive.
   const pending = provider.isLive && !m.rowCount && typeof provider.prime === 'function';
-  render(node, m, pending ? 'Loading rows…' : null);
+  render(node, m, pending ? tr('Loading rows…') : null);
   node.classList.add('is-open');
   if (pending) {
     Promise.resolve(provider.prime([tableId])).then(() => {

@@ -19,6 +19,7 @@ import {
   calcEmbed, placeholderImage,
 } from './templates/_helpers.js';
 import { designSignature } from '../util.js';
+import { tr, localizeTemplate } from '../i18n.js';
 
 export const SITE_VERSION = 1;
 
@@ -32,9 +33,9 @@ export function emptySite() {
     version: SITE_VERSION,
     theme: { paletteId: 'aurora', fontId: 'system', mode: 'auto' },
     dataTable: null,
-    header: { logoData: null, title: 'My dashboard', slogan: '', menu: [{ label: 'Page 1', tab: 'tab-1' }] },
+    header: { logoData: null, title: tr('My dashboard'), slogan: '', menu: [{ label: tr('Page 1'), tab: 'tab-1' }] },
     footer: { text: '', links: [], showCredit: true },
-    tabs: [{ id: 'tab-1', title: 'Page 1', hero: { enabled: false }, blocks: [] }],
+    tabs: [{ id: 'tab-1', title: tr('Page 1'), hero: { enabled: false }, blocks: [] }],
   };
 }
 
@@ -52,7 +53,7 @@ const stat = (id, label, column, agg, icon, fmt, span = 3) =>
 const chart = (id, title, chartType, dims, measures, extra = {}, span = 6) =>
   ({ id, type: 'chart', span, config: { table: 'Sales', title, chartType, dims, measures, agg: 'sum', ...extra } });
 
-export const DEFAULT_SITE = {
+const BASE_SITE = {
   version: SITE_VERSION,
   theme: { paletteId: 'aurora', fontId: 'system', mode: 'auto' },
   dataTable: 'Sales',
@@ -316,5 +317,7 @@ export const DEFAULT_SITE = {
 // template picker could only infer the template from the block ids, and an inference cannot say
 // whether the design was changed since, so every fresh demo was badged "Active · edited" and its
 // row offered a reset of a design nobody had touched. (The signature ignores these two fields.)
+// In the interface language (i18n.js): its titles, labels and prose, never its table or column names.
+export const DEFAULT_SITE = localizeTemplate(BASE_SITE);
 DEFAULT_SITE.templateId = 'demo-dashboard';
 DEFAULT_SITE.templateSig = designSignature(DEFAULT_SITE);
