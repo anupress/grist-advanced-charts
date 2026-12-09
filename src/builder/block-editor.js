@@ -413,6 +413,10 @@ function openStatEditor(block, ctx) {
             refreshPreview();
           }),
         'The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. Automatic uses the table\'s date column.'),
+      field('Number shown',
+        selectInput([{ value: '', label: 'Whole range' }, { value: 'latest', label: 'Latest period only' }],
+          wb.config.value || '', (v) => { if (v) wb.config.value = v; else delete wb.config.value; refreshPreview(); }),
+        'Latest period only: the number is the last period of the trend column, and "vs prev. period" compares it with the one before. For running totals, where the whole range would hide a drop.'),
       splitFields(wb, provider, () => { buildDyn(); refreshPreview(); }),
     );
   }

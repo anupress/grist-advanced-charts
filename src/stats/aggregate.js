@@ -270,20 +270,35 @@ function pt(r, x, y, size) {
 // whose orders doubled showed about 0% on a summed revenue, because only the average order could
 // move it (found building the Glutbohne case study, 3.10.4). One period alone has nothing before it,
 // so no figure is shown rather than a made-up one.
-export function computeKpi(rows, { column, agg = 'sum', deltaBy }) {
+export function computeKpi(rows, { column, agg = 'sum', deltaBy, value: shown }) {
+  const key = (r) => (r[deltaBy] == null ? '' : String(r[deltaBy]));
+  const num = (k) => k.trim() !== '' && Number.isFinite(Number(k));
+  const periods = deltaBy
+    ? [...new Set(rows.map(key))].filter((k) => k !== '')
+      .sort((a, b) => (num(a) && num(b) ? Number(a) - Number(b) : a.localeCompare(b)))
+    : [];
+  const over = (set) => round(aggregate(rows.filter((r) => set.has(key(r))).map((r) => r[column]), agg));
+
+  // value: 'latest' shows the last period alone, against the one before it. For a table that
+  // holds a running total per week, the whole range summed or maxed is not "where we are now":
+  // a week that went down was hidden behind an earlier, higher one.
+  if (shown === 'latest' && periods.length) {
+    const value = over(new Set(periods.slice(-1)));
+    let delta = null;
+    if (periods.length > 1) {
+      const prev = over(new Set(periods.slice(-2, -1)));
+      if (prev) delta = round(((value - prev) / Math.abs(prev)) * 100);
+    }
+    return { value, delta };
+  }
+
   const value = round(aggregate(rows.map((r) => r[column]), agg));
   let delta = null;
   if (deltaBy && rows.length > 3) {
-    const key = (r) => (r[deltaBy] == null ? '' : String(r[deltaBy]));
-    const num = (k) => k.trim() !== '' && Number.isFinite(Number(k));
-    const periods = [...new Set(rows.map(key))].filter((k) => k !== '')
-      .sort((a, b) => (num(a) && num(b) ? Number(a) - Number(b) : a.localeCompare(b)));
     const half = Math.floor(periods.length / 2);
     if (half >= 1) {
-      const early = new Set(periods.slice(0, half));
-      const late = new Set(periods.slice(periods.length - half));
-      const prev = round(aggregate(rows.filter((r) => early.has(key(r))).map((r) => r[column]), agg));
-      const curr = round(aggregate(rows.filter((r) => late.has(key(r))).map((r) => r[column]), agg));
+      const prev = over(new Set(periods.slice(0, half)));
+      const curr = over(new Set(periods.slice(periods.length - half)));
       if (prev !== 0) delta = round(((curr - prev) / Math.abs(prev)) * 100);
     }
   }
