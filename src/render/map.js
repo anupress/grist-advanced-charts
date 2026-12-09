@@ -154,7 +154,7 @@ function mountOne(container) {
     const topo = Lf.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       { attribution: `${OSM_ATTR}, rendering &copy; <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)`, maxZoom: 17 });
     // An area map can go without a background (3.14.0): shapes alone, e.g. a France whose overseas
-    // départements sit beside it in the sea, where tiles would show them on the wrong land.
+    // territories sit beside it in the sea, where tiles would show them on the wrong land.
     const bare = c.mode === 'areas' && c.basemap === false;
     if (bare) container.classList.add('ap-map--bare');
     const map = Lf.map(container, { layers: bare ? [] : [street], worldCopyJump: true, attributionControl: false }).setView([20, 0], 2);
@@ -271,7 +271,7 @@ function mountOne(container) {
 // same key is filled by the row's value, aggregated when several rows share a key. Areas with no
 // row stay grey, so a gap in the data shows as a gap on the map.
 
-// "01", " 1" and 1 are the same département: Grist turns codes into numbers, GeoJSON keeps text.
+// "01", " 1" and 1 are the same code: Grist turns codes into numbers, GeoJSON keeps text.
 export function areaKey(v) {
   return String(v ?? '').trim().toUpperCase().replace(/^0+(?=\d)/, '');
 }

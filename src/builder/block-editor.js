@@ -553,7 +553,7 @@ function openMapEditor(block, ctx) {
       wb.config.mode === 'areas' ? 'areas' : 'points', (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); }),
       'Points place each row by latitude and longitude. Areas fill the shapes of a GeoJSON file by a column\'s value.');
     if (wb.config.mode === 'areas') {
-      // The property list comes from the file itself, so nobody has to guess "code" vs "INSEE_DEP".
+      // The property list comes from the file itself, so nobody has to guess "name" vs "ISO_A3".
       const propHost = el('div');
       const fillProps = () => {
         const url = wb.config.geojsonUrl || '';
