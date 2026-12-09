@@ -3,6 +3,24 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.13.0 — chart type labels can hide, and every Widget block gets its data
+
+Both sent in by Romain Thoyer, with tests. The Widget block fix first came from the copy of this
+widget that the French government's DITP data team runs.
+
+- **Every Widget block gets its data.** A dashboard is built off the page and goes on it in one
+  go. Each Widget block registers its frame as it is built, and each new one dropped the frames
+  registered before it, because those were not on the page yet. So only the last Widget block in
+  the whole dashboard got its rows. The others waited for good, and a map widget kept asking for
+  its columns. A frame is now dropped only once it has been on the page and has left it. A Custom
+  embed block with access to Grist registers its frame the same way and gets the same fix.
+- **Chart type labels can hide.** Every chart card shows its type at the top right, like "Line"
+  or "Funnel". That helps while building and tells a reader little. Settings → Design has a new
+  setting, Chart type labels: Show or Hide. Hide takes them off the page, off the page while you
+  edit it, and off the page when it is printed. The Printable layout hides them on screen too. Its
+  paper already left them out.
+- **Everything else is as before.** A dashboard keeps its labels until someone picks Hide.
+
 ## 3.12.0 — a column's value on the map
 
 Asked for through our contact form by a reader who wanted a column's content on the map instead of

@@ -24,6 +24,9 @@ const blocks = readFileSync(resolve(ROOT, 'src/render/blocks.js'), 'utf8');
 ok(blocks.includes("class: 'ap-chip ap-chartcard__type'"), 'the chart card chip carries the class the rule targets');
 const editor = readFileSync(resolve(ROOT, 'src/builder/index.js'), 'utf8');
 ok(editor.includes("field('Chart type labels'"), 'the Design panel offers the setting');
+// The Printable layout is built on document.body, outside the root that carries the attribute.
+const printout = readFileSync(resolve(ROOT, 'src/print/printout.js'), 'utf8');
+ok(printout.includes("if (config?.design?.chartTypeChip === false) overlay.dataset.apChartType = 'hidden';"), 'the Printable layout hides the labels too');
 
 console.log(`chart-type-chip: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

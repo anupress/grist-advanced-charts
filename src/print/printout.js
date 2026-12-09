@@ -908,6 +908,10 @@ export function openLayout(opts) {
     el('div', { class: 'ap-layout__scroll' }, [paperEl]),
     el('div', { class: 'ap-layout__foot' }, footerBtns),
   ]);
+  // The layout sits on document.body, outside #anupress-root, so "Chart type labels: Hide" has to
+  // come along, or the layout would show labels the page hides (3.13.0). Its paper leaves every
+  // label out anyway (site.css, print rules).
+  if (config?.design?.chartTypeChip === false) overlay.dataset.apChartType = 'hidden';
 
   document.head.appendChild(pageStyle);
   document.body.appendChild(overlay);
