@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document = { getElementById: () => null, documentElement: {} };
 globalThis.window = {};
-const { areaKey, classBreaks, classOf, mixHex, areaColors, areaSteps, equalBreaks } = await import(pathToFileURL(resolve(ROOT, 'src/render/map.js')).href);
+const { areaKey, classBreaks, classOf, mixHex, areaColors, areaSteps, equalBreaks, areaScale, gradientAt } = await import(pathToFileURL(resolve(ROOT, 'src/render/map.js')).href);
 
 let pass = 0, fail = 0;
 const eq = (name, got, want) => {
@@ -27,6 +27,22 @@ eq('three steps', classBreaks([1, 2, 3, 4, 5, 6, 7, 8, 9], 3), [4, 7]);
 eq('steps default to 5', areaSteps({}), 5);
 eq('steps clamp to 2..9', [areaSteps({ steps: 1 }), areaSteps({ steps: 12 }), areaSteps({ steps: '3' })], [2, 9, 3]);
 eq('0 to 100 in 4 equal steps', equalBreaks(0, 100, 4), [25, 50, 75]);
+// The scale as drawAreas builds it, fixed range included.
+const vals = [10, 20, 30, 40, 50];
+eq('no range: quantiles over the data', areaScale(vals, {}), { lo: 10, hi: 50, breaks: [20, 30, 40, 50] });
+eq('fixed 0..100, 4 steps: equal intervals', areaScale(vals, { rangeMin: '0', rangeMax: '100', steps: 4 }), { lo: 0, hi: 100, breaks: [25, 50, 75] });
+eq('only a min: max from the data', areaScale(vals, { rangeMin: '0', steps: 5 }), { lo: 0, hi: 50, breaks: [10, 20, 30, 40] });
+eq('blank inputs mean "from the data"', areaScale(vals, { rangeMin: '', rangeMax: '' }), areaScale(vals, {}));
+eq('ends typed backwards are swapped', areaScale(vals, { rangeMin: '100', rangeMax: '0', steps: 4 }), { lo: 0, hi: 100, breaks: [25, 50, 75] });
+eq('min = max: one step', areaScale(vals, { rangeMin: '5', rangeMax: '5' }).breaks, []);
+{
+  const { breaks } = areaScale(vals, { rangeMin: '20', rangeMax: '40', steps: 2 });
+  eq('below the range: first step', classOf(-5, breaks), 0);
+  eq('above the range: last step', classOf(999, breaks), 1);
+}
+eq('gradient below the range: low colour', gradientAt(-5, 0, 100), 0);
+eq('gradient above the range: high colour', gradientAt(150, 0, 100), 1);
+eq('gradient midpoint', gradientAt(25, 0, 100), 0.25);
 eq('lowest value in class 0', classOf(1, [3, 5, 7, 9]), 0);
 eq('a break opens its class', classOf(3, [3, 5, 7, 9]), 1);
 eq('highest value in last class', classOf(10, [3, 5, 7, 9]), 4);

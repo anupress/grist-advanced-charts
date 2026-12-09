@@ -153,7 +153,7 @@ function mountOne(container) {
     const street = Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: OSM_ATTR, maxZoom: 19 });
     const topo = Lf.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
       { attribution: `${OSM_ATTR}, rendering &copy; <a href="https://opentopomap.org/" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)`, maxZoom: 17 });
-    // An area map can go without a background (3.14.0): shapes alone, e.g. a France whose overseas
+    // An area map can go without a background (3.14.0): shapes alone, e.g. a country whose overseas
     // territories sit beside it in the sea, where tiles would show them on the wrong land.
     const bare = c.mode === 'areas' && c.basemap === false;
     if (bare) container.classList.add('ap-map--bare');
@@ -290,6 +290,18 @@ export function classBreaks(values, k = 5) {
 export function equalBreaks(lo, hi, k) {
   return Array.from({ length: k - 1 }, (_, i) => lo + ((hi - lo) * (i + 1)) / k);
 }
+// The scale's ends and step thresholds. A fixed min or max (e.g. 0 and 100 for a rate) makes the
+// scale the author's, not the data's: steps become equal intervals over it, and values outside it
+// take the end colours. Ends typed the wrong way round are swapped rather than collapsing the scale.
+export function areaScale(vals, c) {
+  let lo = num(c.rangeMin) ?? Math.min(...vals), hi = num(c.rangeMax) ?? Math.max(...vals);
+  if (lo > hi) [lo, hi] = [hi, lo];
+  const fixed = num(c.rangeMin) != null || num(c.rangeMax) != null;
+  const k = areaSteps(c);
+  return { lo, hi, breaks: fixed ? (hi > lo ? equalBreaks(lo, hi, k) : []) : classBreaks(vals, k) };
+}
+// Where v sits between lo and hi, 0 to 1, clamped.
+export const gradientAt = (v, lo, hi) => (hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 1);
 export const classOf = (x, breaks) => { let i = 0; while (i < breaks.length && x >= breaks[i]) i++; return i; };
 
 // How many steps the colours go in: 2 to 9, 5 when unset.
@@ -356,16 +368,11 @@ async function drawAreas(container, entry, Lf) {
   const { low, high } = areaColors(c, currentSeriesColors()[0]);
   const gradient = c.scale === 'gradient';
   const vals = [...values.values()].filter(Number.isFinite);
-  // A fixed min or max (e.g. 0 and 100 for a rate) makes the scale the author's, not the data's:
-  // steps become equal intervals, and values outside the range take the end colours.
-  const fixLo = num(c.rangeMin), fixHi = num(c.rangeMax);
-  const fixed = fixLo != null || fixHi != null;
-  const lo = fixLo ?? Math.min(...vals), hi = fixHi ?? Math.max(...vals);
-  const breaks = fixed ? (hi > lo ? equalBreaks(lo, hi, areaSteps(c)) : []) : classBreaks(vals, areaSteps(c));
+  const { lo, hi, breaks } = areaScale(vals, c);
   const n = breaks.length + 1;
   // Classes: n steps from low to high. Gradient: each value placed by where it sits between min and max.
   const shade = (i) => mixHex(low, high, n > 1 ? i / (n - 1) : 1);
-  const fill = (v) => (gradient ? mixHex(low, high, hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 1) : shade(classOf(v, breaks)));
+  const fill = (v) => (gradient ? mixHex(low, high, gradientAt(v, lo, hi)) : shade(classOf(v, breaks)));
   const valCol = col(valC);
   const fmt = (v) => (valCol && !/^count/.test(c.agg || 'sum') ? formatCellValue(v, valCol) : fmtNumber(v));
   // Says how the number was made: "Salary (average)" rather than a bare "Salary" over a mean.
