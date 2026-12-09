@@ -572,7 +572,7 @@ function openMapEditor(block, ctx) {
       dynHost.replaceChildren(
         modeField,
         field('GeoJSON URL', textInput(wb.config.geojsonUrl || '', debounce((v) => { wb.config.geojsonUrl = v.trim(); fillProps(); refreshPreview(); }, 400),
-          { placeholder: 'https://…/departements.geojson' }), 'A public https:// link to a GeoJSON FeatureCollection. It is fetched by the viewer\'s browser.'),
+          { placeholder: 'https://…/departements.geojson' }), 'A public https:// link to a GeoJSON FeatureCollection. It is fetched by the viewer\'s browser, so its server must allow other sites to read it (CORS): GitHub raw files and gists do.'),
         propHost,
         field('Column holding the same key', selectInput(opts, wb.config.keyColumn || '', (v) => { wb.config.keyColumn = v; refreshPreview(); }),
           'Matched as text, ignoring case and leading zeros: 1 matches "01".'),

@@ -183,7 +183,7 @@ function mountOne(container) {
   }
 
   if (c.mode === 'areas') {
-    drawAreas(container, entry, Lf).catch((e) => console.warn('[ANUPRESS] an area map failed to draw', e));
+    container._apAreas = drawAreas(container, entry, Lf).catch((e) => console.warn('[ANUPRESS] an area map failed to draw', e));
     return;
   }
   if (entry.areas) { entry.map.removeLayer(entry.areas); entry.areas = null; }
@@ -308,7 +308,8 @@ export function areaColors(c, base) {
   return { low: c.colorLow || mixHex(base, '#ffffff', 0.85), high: c.colorHigh || base };
 }
 
-const NO_DATA = '#d9d9d9';
+// No data is told apart by its dashed edge, not by its grey alone: a low colour can be grey too.
+const NO_DATA = '#d9d9d9', NO_DATA_EDGE = '#8a9099';
 // ponytail: in-memory per URL, refetched on reload; a GeoJSON that changes under a session needs a reload.
 const _geo = new Map();
 function loadGeo(url) {
@@ -332,7 +333,12 @@ async function drawAreas(container, entry, Lf) {
   if (!c.featureProperty || !c.keyColumn) return say(escapeHtml('Pick the GeoJSON property and the column that hold the same key.'));
   let geo;
   try { geo = await loadGeo(c.geojsonUrl); }
-  catch (e) { return say(escapeHtml(`Could not load the GeoJSON: ${e.message}`)); }
+  catch (e) {
+    // fetch rejects with a bare TypeError ("Failed to fetch") when the server does not allow other
+    // sites to read the file, which is by far the usual cause here.
+    const why = e instanceof TypeError ? 'its server may not allow other sites to read it (CORS)' : e.message;
+    return say(escapeHtml(`Could not load the GeoJSON: ${why}`));
+  }
   if (seq !== container._apAreaSeq) return; // drawn again while this one was loading
 
   const prop = c.featureProperty, keyC = c.keyColumn, valC = c.valueColumn, labelC = c.labelColumn;
@@ -371,7 +377,8 @@ async function drawAreas(container, entry, Lf) {
     style: (f) => {
       const v = values.get(areaKey(f.properties?.[prop]));
       const has = Number.isFinite(v);
-      return { fillColor: has ? fill(v) : NO_DATA, fillOpacity: has ? 0.85 : 0.5, color: '#fff', weight: 1 };
+      return has ? { fillColor: fill(v), fillOpacity: 0.85, color: '#fff', weight: 1 }
+        : { fillColor: NO_DATA, fillOpacity: 0.35, color: NO_DATA_EDGE, weight: 1, dashArray: '3 3' };
     },
     onEachFeature: (f, lyr) => {
       features++;
@@ -389,13 +396,13 @@ async function drawAreas(container, entry, Lf) {
   try { const b = layer.getBounds(); if (b.isValid()) entry.map.fitBounds(b, { padding: [10, 10] }); } catch {}
 
   const unmatched = [...groups.keys()].filter((k) => !seen.has(k)).length;
-  const dot = (color, text) => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${color}"></span>${escapeHtml(text)}</span>`;
+  const dot = (color, text, edge = '') => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${color}${edge}"></span>${escapeHtml(text)}</span>`;
   const f = (v) => escapeHtml(fmtNumber(v, { compact: true }));
   const legend = !vals.length ? ''
     : (gradient
       ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
       : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
-    + (filled < features ? dot(NO_DATA, 'No data') : '');
+    + (filled < features ? dot(NO_DATA, 'No data', `;border:1px dashed ${NO_DATA_EDGE}`) : '');
   const text = interpolate(c.subtitle || '%count of %total areas with data · %missing keys not found',
     { count: filled, total: features, missing: unmatched });
   say(`<span>${escapeHtml(text)}</span>` + (legend ? ` &nbsp; ${legend}` : ''));
@@ -424,24 +431,32 @@ export function resizeMapsIn(scope) {
  * their document. A missing tile costs a grey square; a hang costs them the page.
  */
 export function settleMapsForPrint(scope, timeoutMs = 3000) {
-  const containers = [...(scope || document).querySelectorAll('.ap-map')].filter((c) => registry.has(c) && !c.classList?.contains('ap-map--bare'));
-  if (!containers.length) return Promise.resolve(0);
+  const all = [...(scope || document).querySelectorAll('.ap-map')].filter((c) => registry.has(c));
+  if (!all.length) return Promise.resolve(0);
 
-  for (const container of containers) {
+  for (const container of all) {
     try { registry.get(container).map.invalidateSize({ animate: false, pan: false }); } catch {}
   }
 
+  // An area map is blank until its GeoJSON has arrived, tiles or not, so that is waited on too.
+  const areas = all.map((c) => c._apAreas).filter(Boolean);
+  const areasDone = areas.length
+    ? Promise.race([Promise.all(areas), new Promise((r) => setTimeout(r, timeoutMs))]) : null;
+
+  // A map with no background has no tiles to wait for.
+  const tiled = all.filter((c) => !c.classList?.contains('ap-map--bare'));
   const started = Date.now();
-  return new Promise((resolve) => {
+  const tilesDone = !tiled.length ? null : new Promise((resolve) => {
     const check = () => {
-      const imgs = containers.flatMap((c) => [...c.querySelectorAll('img.leaflet-tile')]);
+      const imgs = tiled.flatMap((c) => [...c.querySelectorAll('img.leaflet-tile')]);
       const pending = imgs.filter((im) => !im.complete).length;
-      if ((imgs.length && !pending) || Date.now() - started > timeoutMs) return resolve(containers.length);
+      if ((imgs.length && !pending) || Date.now() - started > timeoutMs) return resolve();
       setTimeout(check, 90);
     };
     // One tick first, so tiles requested by invalidateSize exist as elements before they are counted.
     setTimeout(check, 90);
   });
+  return Promise.all([areasDone, tilesDone]).then(() => all.length);
 }
 
 // Heuristic: find likely lat/lon columns by name.
