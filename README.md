@@ -125,7 +125,7 @@ Repo map: `src/` widget code (entry: `main.js`) · `src/data/templates/` the 10 
 sample data · `src/render/` block renderers · `src/builder/` the editor · `vendor/` vendored libs ·
 `scripts/serve.ps1` dev server · `examples/` a CSV to import for testing with real tables.
 
-### Translations
+## Translations
 
 The interface, the templates and the demo site are available in English, French and German. The
 language is chosen from the first of these that has a translation:
