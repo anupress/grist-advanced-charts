@@ -419,8 +419,9 @@ async function drawAreas(container, entry, Lf) {
       ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
       : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
     + (filled < features ? dot(NO_DATA, tr('No data'), `;border:1px dashed ${NO_DATA_EDGE}`) : '');
-  const notOnMap = unmatched.length
-    ? ` · Not on the map: ${unmatched.slice(0, 3).join(', ')}${unmatched.length > 3 ? ` and ${unmatched.length - 3} more` : ''}` : '';
+  const keys = unmatched.slice(0, 3).join(', ');
+  const keyList = unmatched.length > 3 ? tr('{keys} and {more} more', { keys, more: unmatched.length - 3 }) : keys;
+  const notOnMap = unmatched.length ? ' · ' + tr('Not on the map: {keys}', { keys: keyList }) : '';
   const text = c.subtitle
     ? interpolate(c.subtitle, { count: filled, total: features, missing: unmatched.length })
     : tr('{filled} of {features} areas with data', { filled, features }) + notOnMap;

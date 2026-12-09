@@ -982,8 +982,6 @@
   "with <b>full document access</b>, so you can chart any column from any table.": "avec l’<b>accès complet au document</b>, pour représenter n’importe quelle colonne de n’importe quelle table.",
   "Save your design": "Enregistrer votre mise en page",
   "back into that table, so it reloads next time.": "dans cette même table, pour qu’elle se recharge la prochaine fois.",
-  "Nothing leaves Grist": "Rien ne quitte Grist",
-  "there is no ANUPRESS server, no analytics, and no third-party calls.": "il n’y a ni serveur ANUPRESS, ni statistiques, ni appels à des tiers.",
   "Grist asked you to allow <b>full document access</b> when this widget was added; creating the table above needs it. If that was declined, set <b>Access level</b> to “Full document access” in the widget panel. You can revoke it any time from the same place.": "Grist vous a demandé d’autoriser l’<b>accès complet au document</b> à l’ajout de ce widget ; créer la table ci-dessus en a besoin. Si vous l’avez refusé, réglez le <b>niveau d’accès</b> sur « Accès complet au document » dans le panneau du widget. Vous pouvez le retirer à tout moment au même endroit.",
   "Accept & continue": "Accepter et continuer",
   "My dashboard": "Mon tableau de bord",
@@ -1320,5 +1318,9 @@
   "Pick the GeoJSON property and the column that hold the same key.": "Choisissez la propriété GeoJSON et la colonne contenant la même clé.",
   "its server may not allow other sites to read it (CORS)": "son serveur peut bloquer les requêtes interorigines (CORS)",
   "Could not load the GeoJSON: {why}": "Impossible de charger le fichier GeoJSON : {why}",
-  "{filled} of {features} areas with data": "Zones avec données : {filled} sur {features}"
+  "{filled} of {features} areas with data": "Zones avec données : {filled} sur {features}",
+  "Map downloads": "Téléchargement des cartes",
+  "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Votre navigateur télécharge les tuiles et le fichier GeoJSON configuré auprès de leurs hébergeurs. L’association des valeurs aux zones et leur coloration se font localement.",
+  "{keys} and {more} more": "{keys} et {more} autres",
+  "Not on the map: {keys}": "Absents de la carte : {keys}"
 }

@@ -148,7 +148,6 @@
   "Minutes to first chart": "Minuten bis zum ersten Diagramm",
   "Frequently asked questions": "Häufige Fragen",
   "Does my data ever leave my browser?": "Verlassen meine Daten jemals meinen Browser?",
-  "No. Every chart, table and calculation runs client-side against your own Grist document. There is no ANUPRESS server, no analytics and no third-party calls. The single exception is map tiles, fetched from a public tile service that sees the map area and your IP address — never your data. If you use no map block, nothing is fetched at all.": "Nein. Jedes Diagramm, jede Tabelle und jede Berechnung läuft clientseitig gegen Ihr eigenes Grist-Dokument. Es gibt keinen ANUPRESS-Server, keine Analysen und keine Aufrufe von Drittanbietern. Einzige Ausnahme sind Kartenkacheln von einem öffentlichen Kacheldienst, der den Kartenausschnitt und Ihre IP-Adresse sieht – nie Ihre Daten. Ohne Kartenblock wird gar nichts geladen.",
   "Why does it ask for full document access?": "Warum fragt es nach vollem Dokumentzugriff?",
   "Read-only access is limited to the one table the widget was added to. Full access is what lets blocks on a single page read different tables — as the Team page here does — and what lets the calendar write a rescheduled date back. You are asked once, and you can decline and still use everything read-only.": "Lesezugriff ist auf die eine Tabelle beschränkt, zu der das Widget hinzugefügt wurde. Voller Zugriff lässt Blöcke auf einer Seite verschiedene Tabellen lesen – wie hier die Team-Seite – und den Kalender ein umgeplantes Datum zurückschreiben. Sie werden einmal gefragt und können ablehnen und trotzdem alles schreibgeschützt nutzen.",
   "Where is my dashboard saved?": "Wo wird mein Dashboard gespeichert?",
@@ -1111,5 +1110,6 @@
   "League entry included": "Ligateilnahme inklusive",
   "Priority tournament booking": "Bevorzugte Turnierbuchung",
   "Enquire": "Anfragen",
-  "Book a facility": "Anlage buchen"
+  "Book a facility": "Anlage buchen",
+  "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Ihr Browser lädt Kartenkacheln und die konfigurierte GeoJSON-Datei von den jeweiligen Anbietern. Die Zuordnung und Einfärbung der Gebiete erfolgt lokal."
 }

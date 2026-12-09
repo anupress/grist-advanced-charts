@@ -76,9 +76,9 @@ list of its own.
 ## Privacy, stated plainly
 
 ANUPRESS has no server. The widget is a static page; every chart, table, invoice and QR code is
-computed in the viewer's browser, and nothing is ever transmitted to us or anyone else. The one
-exception: a **Map** block loads its background tiles from a public tile provider (OpenStreetMap /
-Esri / OpenTopo), so that provider sees the viewer's IP and the viewed area — never any table data.
+computed in the viewer’s browser. A Map block can request background tiles from a tile provider
+and boundaries from a configured GeoJSON host. Each host sees the viewer’s IP address, and tile
+requests also identify the viewed area. The widget joins table values to boundaries locally.
 The HTML/CSS/JS block runs in a sandboxed frame that cannot reach your document unless you
 switch on its Grist access, and a nested Widget block gets this widget's access, so only add one
 you trust. Each time you click **Edit**, a consent screen states all of this before anything

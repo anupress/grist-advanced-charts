@@ -296,7 +296,7 @@ const BASE_SITE = {
         counter('x6', 'Minutes to first chart', 0, 2, {}, 3),
         { id: 'x7', type: 'divider', span: 12, config: { style: 'solid', thickness: 1, color: null } },
         accordion('x8', 'Frequently asked questions', [
-          { q: 'Does my data ever leave my browser?', a: 'No. Every chart, table and calculation runs client-side against your own Grist document. There is no ANUPRESS server, no analytics and no third-party calls. The single exception is map tiles, fetched from a public tile service that sees the map area and your IP address — never your data. If you use no map block, nothing is fetched at all.' },
+          { q: 'Does my data ever leave my browser?', a: 'Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.' },
           { q: 'Why does it ask for full document access?', a: 'Read-only access is limited to the one table the widget was added to. Full access is what lets blocks on a single page read different tables — as the Team page here does — and what lets the calendar write a rescheduled date back. You are asked once, and you can decline and still use everything read-only.' },
           { q: 'Where is my dashboard saved?', a: 'In the widget options of your own document, as plain configuration. There is nothing to back up separately, and copying the document copies the dashboard with it.' },
           { q: 'Does it work with self-hosted Grist?', a: 'Yes. The widget is a static page with no backend of its own, so it behaves the same against hosted Grist, a self-hosted instance, or grist-core running on your laptop.' },

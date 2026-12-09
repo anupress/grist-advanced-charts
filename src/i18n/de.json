@@ -982,8 +982,6 @@
   "with <b>full document access</b>, so you can chart any column from any table.": "mit <b>vollem Dokumentzugriff</b>, damit Sie jede Spalte jeder Tabelle darstellen können.",
   "Save your design": "Ihr Design zu speichern",
   "back into that table, so it reloads next time.": "zurück in diese Tabelle, damit es beim nächsten Mal wieder geladen wird.",
-  "Nothing leaves Grist": "Nichts verlässt Grist",
-  "there is no ANUPRESS server, no analytics, and no third-party calls.": "Es gibt keinen ANUPRESS-Server, keine Analysen und keine Aufrufe von Drittanbietern.",
   "Grist asked you to allow <b>full document access</b> when this widget was added; creating the table above needs it. If that was declined, set <b>Access level</b> to “Full document access” in the widget panel. You can revoke it any time from the same place.": "Grist hat Sie beim Hinzufügen dieses Widgets gebeten, <b>vollen Dokumentzugriff</b> zu erlauben; das Anlegen der Tabelle oben braucht ihn. Falls Sie abgelehnt haben, stellen Sie im Widget-Bereich die <b>Zugriffsstufe</b> auf „Voller Dokumentzugriff“. Sie können ihn dort jederzeit widerrufen.",
   "Accept & continue": "Akzeptieren & fortfahren",
   "My dashboard": "Mein Dashboard",
@@ -1320,5 +1318,9 @@
   "Pick the GeoJSON property and the column that hold the same key.": "Die GeoJSON-Eigenschaft und die Spalte mit demselben Schlüssel auswählen.",
   "its server may not allow other sites to read it (CORS)": "der Server erlaubt möglicherweise keine ursprungsübergreifenden Anfragen (CORS)",
   "Could not load the GeoJSON: {why}": "GeoJSON konnte nicht geladen werden: {why}",
-  "{filled} of {features} areas with data": "Gebiete mit Daten: {filled} von {features}"
+  "{filled} of {features} areas with data": "Gebiete mit Daten: {filled} von {features}",
+  "Map downloads": "Kartendownloads",
+  "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Ihr Browser lädt Kartenkacheln und die konfigurierte GeoJSON-Datei von den jeweiligen Anbietern. Die Zuordnung und Einfärbung der Gebiete erfolgt lokal.",
+  "{keys} and {more} more": "{keys} und {more} weitere",
+  "Not on the map: {keys}": "Nicht auf der Karte: {keys}"
 }

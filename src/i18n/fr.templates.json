@@ -148,7 +148,6 @@
   "Minutes to first chart": "Minutes jusqu’au premier graphique",
   "Frequently asked questions": "Questions fréquentes",
   "Does my data ever leave my browser?": "Mes données quittent-elles mon navigateur ?",
-  "No. Every chart, table and calculation runs client-side against your own Grist document. There is no ANUPRESS server, no analytics and no third-party calls. The single exception is map tiles, fetched from a public tile service that sees the map area and your IP address — never your data. If you use no map block, nothing is fetched at all.": "Non. Chaque graphique, tableau et calcul s’exécute côté client sur votre propre document Grist. Il n’y a ni serveur ANUPRESS, ni statistiques, ni appels à des tiers. Seule exception : les tuiles de carte, récupérées auprès d’un service public qui voit la zone de la carte et votre adresse IP — jamais vos données. Sans bloc carte, rien n’est récupéré.",
   "Why does it ask for full document access?": "Pourquoi demande-t-il l’accès complet au document ?",
   "Read-only access is limited to the one table the widget was added to. Full access is what lets blocks on a single page read different tables — as the Team page here does — and what lets the calendar write a rescheduled date back. You are asked once, and you can decline and still use everything read-only.": "L’accès en lecture seule se limite à la table à laquelle le widget a été ajouté. L’accès complet permet aux blocs d’une même page de lire des tables différentes — comme la page Équipe ici — et au calendrier d’enregistrer une date replanifiée. La question n’est posée qu’une fois, et vous pouvez refuser tout en utilisant tout en lecture seule.",
   "Where is my dashboard saved?": "Où mon tableau de bord est-il enregistré ?",
@@ -1111,5 +1110,6 @@
   "League entry included": "Inscription au championnat incluse",
   "Priority tournament booking": "Réservation prioritaire pour les tournois",
   "Enquire": "Se renseigner",
-  "Book a facility": "Réserver un équipement"
+  "Book a facility": "Réserver un équipement",
+  "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Votre navigateur télécharge les tuiles et le fichier GeoJSON configuré auprès de leurs hébergeurs. L’association des valeurs aux zones et leur coloration se font localement."
 }
