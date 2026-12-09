@@ -125,6 +125,32 @@ Repo map: `src/` widget code (entry: `main.js`) · `src/data/templates/` the 10 
 sample data · `src/render/` block renderers · `src/builder/` the editor · `vendor/` vendored libs ·
 `scripts/serve.ps1` dev server · `examples/` a CSV to import for testing with real tables.
 
+### Translations
+
+The interface, the templates and the demo site are available in English, French and German. The
+language is chosen from the first of these that has a translation:
+
+1. `?language=` — the reader's Grist interface language, passed by Grist to every custom widget
+2. `?culture=` — the document's locale (Document settings → Locale), reduced to its language
+3. the browser's preferred languages
+4. otherwise English
+
+Add `?demo=1&language=fr` to the URL to check a translation locally. Numbers, dates and currencies
+are separate: they always follow the document's locale, whatever the interface language.
+
+The English text in the code is the key (`tr('Add chart')`, `trn('{count} row', '{count} rows', n)`
+for plurals, chosen with `Intl.PluralRules`), so English needs no dictionary. Translations live in
+[`src/i18n/`](src/i18n/): `<lang>.json` for the interface, `<lang>.templates.json` for the visible
+text of the templates and demo site (table and column names are never translated). A missing entry
+falls back to English. `npm run i18n` reports what each language is missing, unused or has with the
+wrong `{placeholders}`; `npm run i18n -- --write` adds every missing message with an empty value.
+
+**Adding a language is a welcome pull request.** Create empty `<lang>.json` and
+`<lang>.templates.json` files (`{}`), import both in [`src/i18n.js`](src/i18n.js) and add them to
+`DICTIONARIES` and `TEMPLATE_DICTIONARIES`, run `npm run i18n -- --write` to list every message,
+fill in the values, check the result with `?demo=1&language=<lang>`, then open a PR. Corrections
+to an existing translation are just as welcome.
+
 ## Feedback & feature requests
 
 Open a [GitHub issue](https://github.com/anupress/grist-advanced-charts/issues), or use the
