@@ -12,6 +12,7 @@ const ROOT = _resolve(dirname(fileURLToPath(import.meta.url)), '..');
 import { pathToFileURL } from 'node:url';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 let fails = 0;
 const fail = (m) => { fails++; console.log('  FAIL ' + m); };
@@ -26,10 +27,9 @@ const walk = (d, out = []) => {
 
 // ---- 1. parse ----
 const files = walk(join(ROOT, 'src'));
-let parsed = 0;
-for (const f of files) {
-  try { new Function('return 0'); await import(pathToFileURL(f).href).then(() => parsed++, () => parsed++); }
-  catch (e) { fail(`${f} — ${e.message}`); }
+for (const file of files) {
+  const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  if (result.status !== 0) fail(result.error?.message || result.stderr || file);
 }
 console.log(`parse: ${files.length} files scanned`);
 
