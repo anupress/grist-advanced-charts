@@ -99,6 +99,12 @@ eq('numbers sort as numbers (a Year column)', agg.computeKpi(years, { column: 'R
 const days = [1767225600, 1767225600, 1767312000, 1767312000].map((d, i) => ({ D: d, R: i < 2 ? 5 : 15 }));
 eq('raw Grist dates (seconds) too', agg.computeKpi(days, { column: 'R', agg: 'sum', deltaBy: 'D' }).delta, 200);
 eq('an average compares averages of the two halves', agg.computeKpi(growing.map((r, i) => ({ ...r, Revenue: i < 20 ? 10 : 12 })), { column: 'Revenue', agg: 'avg', deltaBy: 'Month' }).delta, 20);
+// value: 'latest' — the last period alone, against the one before it (a running total that went down)
+const weekly = [{ W: 1, T: 500 }, { W: 2, T: 824 }, { W: 3, T: 700 }, { W: 3, T: 0 }];
+eq('latest: the last period, not the highest', agg.computeKpi(weekly, { column: 'T', agg: 'sum', deltaBy: 'W', value: 'latest' }).value, 700);
+eq('latest: compared with the period before', agg.computeKpi(weekly, { column: 'T', agg: 'sum', deltaBy: 'W', value: 'latest' }).delta, -15.05);
+eq('latest: one period, no comparison', agg.computeKpi([{ W: 1, T: 5 }], { column: 'T', agg: 'sum', deltaBy: 'W', value: 'latest' }).delta, null);
+eq('latest without a trend column: the whole range', agg.computeKpi(weekly, { column: 'T', agg: 'sum', value: 'latest' }).value, 2024);
 
 // 3.10.7: a monthly invoice from a summary table of orders, guessed right
 const invm = await import(pathToFileURL(_resolve(ROOT, 'src/render/invoice.js')).href);

@@ -223,7 +223,7 @@ function renderStat(block, ctx) {
   // column automatically, and one left pointing at a table the block no longer uses falls back
   // instead of quietly producing no trend at all.
   const deltaBy = resolveDeltaBy(c.deltaBy, columns);
-  const { value, delta } = computeKpi(rows, { column: c.column, agg: c.agg || 'sum', deltaBy });
+  const { value, delta } = computeKpi(rows, { column: c.column, agg: c.agg || 'sum', deltaBy, value: c.value });
   const spark = sparkSeries(rows, { column: c.column, deltaBy, agg: c.agg || 'sum' });
   const card = el('div', { class: 'ap-card ap-stat', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-stat__head' }, [

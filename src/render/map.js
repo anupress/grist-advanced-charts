@@ -342,15 +342,15 @@ async function drawAreas(container, entry, Lf) {
   const say = (html) => { if (countEl) countEl.innerHTML = html; };
   if (entry.layer) { entry.map.removeLayer(entry.layer); entry.layer = null; entry.labelled = null; }
 
-  if (!/^https:\/\//i.test(c.geojsonUrl || '')) return say(escapeHtml('Add a GeoJSON URL (https://…) in this block\'s settings.'));
-  if (!c.featureProperty || !c.keyColumn) return say(escapeHtml('Pick the GeoJSON property and the column that hold the same key.'));
+  if (!/^https:\/\//i.test(c.geojsonUrl || '')) return say(escapeHtml(tr('Add a GeoJSON URL (https://…) in this block\'s settings.')));
+  if (!c.featureProperty || !c.keyColumn) return say(escapeHtml(tr('Pick the GeoJSON property and the column that hold the same key.')));
   let geo;
   try { geo = await loadGeo(c.geojsonUrl); }
   catch (e) {
     // fetch rejects with a bare TypeError ("Failed to fetch") when the server does not allow other
     // sites to read the file, which is by far the usual cause here.
-    const why = e instanceof TypeError ? 'its server may not allow other sites to read it (CORS)' : e.message;
-    return say(escapeHtml(`Could not load the GeoJSON: ${why}`));
+    const why = e instanceof TypeError ? tr('its server may not allow other sites to read it (CORS)') : e.message;
+    return say(escapeHtml(tr('Could not load the GeoJSON: {why}', { why })));
   }
   if (seq !== container._apAreaSeq) return; // drawn again while this one was loading
 
@@ -378,7 +378,7 @@ async function drawAreas(container, entry, Lf) {
   const fmt = (v) => (valCol && !/^count/.test(c.agg || 'sum') ? formatCellValue(v, valCol) : fmtNumber(v));
   // Says how the number was made: "Salary (average)" rather than a bare "Salary" over a mean.
   const aggName = (AGGREGATIONS.find((a) => a.id === (c.agg || 'sum'))?.label || '').toLowerCase();
-  const valLabel = valC ? `${valCol?.label || valC} (${aggName})` : 'Count';
+  const valLabel = valC ? `${valCol?.label || valC} (${aggName})` : tr('Count');
 
   const seen = new Set();
   let filled = 0, features = 0;
@@ -400,7 +400,7 @@ async function drawAreas(container, entry, Lf) {
       const r = groups.get(k)?.[0];
       const lc = col(labelC);
       const name = r && labelC && r[labelC] != null && r[labelC] !== '' ? (lc ? formatCellValue(r[labelC], lc) : String(r[labelC])) : String(f.properties?.[prop] ?? '');
-      lyr.bindTooltip(`<strong>${escapeHtml(name)}</strong><br/>${escapeHtml(valLabel)}: ${Number.isFinite(v) ? escapeHtml(fmt(v)) : 'no data'}`, { sticky: true });
+      lyr.bindTooltip(`<strong>${escapeHtml(name)}</strong><br/>${escapeHtml(valLabel)}: ${Number.isFinite(v) ? escapeHtml(fmt(v)) : tr('No data')}`, { sticky: true });
     },
   });
   entry.areas = layer.addTo(entry.map);
@@ -418,12 +418,12 @@ async function drawAreas(container, entry, Lf) {
     : (gradient
       ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
       : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
-    + (filled < features ? dot(NO_DATA, 'No data', `;border:1px dashed ${NO_DATA_EDGE}`) : '');
+    + (filled < features ? dot(NO_DATA, tr('No data'), `;border:1px dashed ${NO_DATA_EDGE}`) : '');
   const notOnMap = unmatched.length
     ? ` · Not on the map: ${unmatched.slice(0, 3).join(', ')}${unmatched.length > 3 ? ` and ${unmatched.length - 3} more` : ''}` : '';
   const text = c.subtitle
     ? interpolate(c.subtitle, { count: filled, total: features, missing: unmatched.length })
-    : `${filled} of ${features} areas with data${notOnMap}`;
+    : tr('{filled} of {features} areas with data', { filled, features }) + notOnMap;
   say(`<span>${escapeHtml(text)}</span>` + (legend ? ` &nbsp; ${legend}` : ''));
   setTimeout(() => { try { entry.map.invalidateSize(); } catch {} }, 0);
 }
