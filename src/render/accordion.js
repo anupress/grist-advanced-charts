@@ -3,6 +3,7 @@
 
 import { el } from '../util.js';
 
+import { tr, trn } from '../i18n.js';
 export function renderAccordion(block, ctx) {
   const c = block.config || {};
   // renderBlock() only wires a "click card to open editor" listener when ctx.edit.active is
@@ -12,11 +13,11 @@ export function renderAccordion(block, ctx) {
   // to work normally — including in the preview, where it's a harmless, useful way to check
   // what each answer looks like without setting openFirst on every item.
   const suppressToggle = !!ctx.edit?.active;
-  const items = c.items?.length ? c.items : [{ q: 'Question', a: 'Answer' }];
+  const items = c.items?.length ? c.items : [{ q: tr('Question'), a: tr('Answer') }];
   const openFirst = c.openFirst !== false;
 
   const rows = items.map((it, i) => {
-    const summary = el('summary', { class: 'ap-accordion__q', text: it.q || 'Question' });
+    const summary = el('summary', { class: 'ap-accordion__q', text: it.q || tr('Question') });
     if (suppressToggle) summary.addEventListener('click', (e) => e.preventDefault());
     return el('details', { class: 'ap-accordion__item', open: openFirst && i === 0 }, [
       summary,

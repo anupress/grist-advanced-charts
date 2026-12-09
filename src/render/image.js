@@ -7,8 +7,9 @@ import { el, fromHTML } from '../util.js';
 import { EMPTY_ART } from '../assets/icons.js';
 import { markAttachmentImg } from './media-mount.js';
 
+import { tr, trn } from '../i18n.js';
 function emptyState() {
-  return el('div', { class: 'ap-empty ap-image__empty' }, [fromHTML(EMPTY_ART), el('div', { text: 'No image set yet.' })]);
+  return el('div', { class: 'ap-empty ap-image__empty' }, [fromHTML(EMPTY_ART), el('div', { text: tr('No image set yet.') })]);
 }
 
 // See blocks.js's clickTarget for why ctx.edit === null is the "genuinely live page" signal:

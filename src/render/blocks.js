@@ -30,11 +30,12 @@ import { normalizeGrid } from '../data/grid.js';
 import { applyBlockStyle } from './block-style.js';
 import { splitOf, splitCopies, rootProvider } from '../data/split.js';
 
+import { tr, trn } from '../i18n.js';
 function blockData(block, ctx) {
   const table = block.config?.table || ctx.config?.dataTable;
   return { table, columns: ctx.provider.columns(table), rows: ctx.provider.records(table) };
 }
-const aggLabel = (id) => AGGREGATIONS.find((a) => a.id === id)?.label || 'Sum';
+const aggLabel = (id) => AGGREGATIONS.find((a) => a.id === id)?.label || tr('Sum');
 const colLabel = (cols, id) => cols.find((c) => c.id === id)?.label || id;
 
 // A breakdown shown as a chart = a count-by-category chart over its column.
@@ -71,10 +72,10 @@ function missingTableNotice(block, ctx) {
     el('div', { class: 'ap-needstable__row' }, [
       icon('database'),
       el('div', {}, [
-        el('div', { class: 'ap-needstable__lead', text: `Needs a table named “${wanted}”` }),
+        el('div', { class: 'ap-needstable__lead', text: tr('Needs a table named “{wanted}”', { wanted: wanted }) }),
         el('div', { class: 'ap-needstable__hint', text: ctx.edit?.active
-          ? 'This document doesn\'t have that table. Click to point this block at one of yours.'
-          : 'This block hasn\'t been pointed at a table in this document yet.' }),
+          ? tr('This document doesn\'t have that table. Click to point this block at one of yours.')
+          : tr('This block hasn\'t been pointed at a table in this document yet.') }),
       ]),
     ]),
   ]);
@@ -105,7 +106,7 @@ function renderSplit(block, ctx) {
       ? el('div', { class: 'ap-split__grid' }, copies.map((cp) =>
         el('div', { class: 'ap-split__cell', dataset: { span: String(s.span) } }, [renderInner(cp.block, cp.ctx)])))
       : el('div', { class: 'ap-card ap-split__empty' }, [
-        el('div', { class: 'ap-empty' }, [fromHTML(EMPTY_ART), el('div', { text: 'Nothing to split into yet.' })]),
+        el('div', { class: 'ap-empty' }, [fromHTML(EMPTY_ART), el('div', { text: tr('Nothing to split into yet.') })]),
       ]),
   ]);
 }
@@ -163,7 +164,7 @@ function renderGridBlock(block, ctx) {
       applyBlockStyle(child.style, { cell: cellEl, nested: true });
       grid.append(cellEl);
     } else if (ctx.edit?.active) {
-      const add = el('button', { class: 'ap-gridblock__add', type: 'button', 'aria-label': `Add a block to cell ${i + 1}` }, [icon('plus'), el('span', { text: 'Add' })]);
+      const add = el('button', { class: 'ap-gridblock__add', type: 'button', 'aria-label': tr('Add a block to cell {value}', { value: i + 1 }) }, [icon('plus'), el('span', { text: tr('Add') })]);
       add.addEventListener('click', (e) => { e.stopPropagation(); ctx.edit.onAddInGrid?.(block.id, i); });
       grid.append(el('div', { class: 'ap-gridblock__cell ap-gridblock__cell--empty' }, [add]));
     } else {
@@ -189,9 +190,9 @@ function finishBlock(block, ctx, inner) {
     wrap.append(el('div', { class: 'ap-block__tools' }, [
       // A block inside a Grid block lives in its cell; the page-level drag handle has nothing to
       // offer it, and dragging one out of a cell is not a thing the page grid could mean.
-      ctx.nested ? null : btn('grip', 'Drag to reorder', 'ap-drag-handle', null),
-      btn('edit', 'Edit', '', (e) => { e.stopPropagation(); ctx.edit.onEditBlock?.(block.id); }),
-      btn('trash', 'Delete', 'ap-btn--danger', (e) => { e.stopPropagation(); ctx.edit.onDeleteBlock?.(block.id); }),
+      ctx.nested ? null : btn('grip', tr('Drag to reorder'), 'ap-drag-handle', null),
+      btn('edit', tr('Edit'), '', (e) => { e.stopPropagation(); ctx.edit.onEditBlock?.(block.id); }),
+      btn('trash', tr('Delete'), 'ap-btn--danger', (e) => { e.stopPropagation(); ctx.edit.onDeleteBlock?.(block.id); }),
     ]));
     // A click anywhere in the block opens its editor — unless it landed in a block nested inside
     // this one, whose own handler has already opened the right editor and must not be overruled
@@ -227,7 +228,7 @@ function renderStat(block, ctx) {
   const card = el('div', { class: 'ap-card ap-stat', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-stat__head' }, [
       el('div', {}, [
-        el('div', { class: 'ap-stat__label', text: c.label || c.column || 'Metric' }),
+        el('div', { class: 'ap-stat__label', text: c.label || c.column || tr('Metric') }),
         // A unit after the number, "1,680 kg" (3.10.0): the label said what was counted, never in what.
         el('div', { class: 'ap-stat__value', text: fmtFigure(value, c.format || { compact: true }) + (c.format?.suffix ? ' ' + String(c.format.suffix).trim() : '') }),
       ]),
@@ -239,7 +240,7 @@ function renderStat(block, ctx) {
   if (delta != null) {
     const up = delta >= 0;
     card.append(el('div', { class: 'ap-stat__delta ' + (up ? 'ap-stat__delta--up' : 'ap-stat__delta--down') }, [
-      icon(up ? 'arrowUp' : 'arrowDown'), `${up ? '+' : ''}${pctText(delta)}`, el('span', { class: 'ap-muted', text: ' vs prev. period' }),
+      icon(up ? 'arrowUp' : 'arrowDown'), `${up ? '+' : ''}${pctText(delta)}`, el('span', { class: 'ap-muted', text: tr(' vs prev. period') }),
     ]));
   }
   if (spark.length > 1) card.append(sparkline(spark));
@@ -268,14 +269,14 @@ function renderChartCard(block, ctx) {
   // "Count rows" already names what it counts, so it takes no "of" clause. Pasting one on anyway
   // produced "Count rows of — by Status" on every counting chart, where the dash is a placeholder
   // standing in for a measure that correctly does not exist.
-  const measurePart = meaNames ? ` of ${meaNames}` : '';
+  const measurePart = meaNames ? tr(' of {measures}', { measures: meaNames }) : '';
   // A staged funnel is a sequence, so it says so. "Sum of Impressions, Clicks, Leads, Customers"
   // is technically what happened and tells the reader nothing about the order that gives the chart
   // its meaning; an arrow between the stages does.
   const auto = isMeasureFunnel(c)
     ? (c.measures || []).map((m) => colLabel(columns, m)).join(' → ')
     : c.chartType === 'scatter'
-      ? `${meaNames}` : `${aggLabel(c.agg)}${measurePart}${dimNames ? ' by ' + dimNames : ''}`;
+      ? `${meaNames}` : `${aggLabel(c.agg)}${measurePart}${dimNames ? tr(' by {dims}', { dims: dimNames }) : ''}`;
   const dim0 = (c.dims || [])[0];
   const groups = dim0 ? new Set(rows.map((r) => (r[dim0] == null ? '' : String(r[dim0])))).size : 0;
   const m0 = (c.measures || [])[0];
@@ -283,7 +284,7 @@ function renderChartCard(block, ctx) {
   const sub = c.subtitle ? interpolate(c.subtitle, { count: rows.length, groups, total }) : auto;
 
   const head = el('div', { class: 'ap-chartcard__head' }, [
-    el('div', {}, [ el('div', { class: 'ap-chartcard__title', text: c.title || 'Chart' }),
+    el('div', {}, [ el('div', { class: 'ap-chartcard__title', text: c.title || tr('Chart') }),
       el('div', { class: 'ap-chartcard__sub', text: sub }) ]),
     el('span', { class: 'ap-chip ap-chartcard__type' }, [ chartIcon(c.chartType || 'column'),
       el('span', { text: getChartType(c.chartType).label }) ]),
@@ -291,7 +292,7 @@ function renderChartCard(block, ctx) {
   const chartEl = el('div', { class: 'ap-chart' });
 
   const card = el('div', { class: 'ap-card ap-chartcard', dataset: { blockId: block.id } }, [head]);
-  if (!rows.length) card.append(el('div', { class: 'ap-empty' }, [ fromHTML(EMPTY_ART), el('div', { text: 'No data to display yet.' }) ]));
+  if (!rows.length) card.append(el('div', { class: 'ap-empty' }, [ fromHTML(EMPTY_ART), el('div', { text: tr('No data to display yet.') }) ]));
   else { card.append(chartEl); chartEl._apChart = { block, ctx: { rows, columns, table } }; }
   return card;
 }
@@ -364,7 +365,7 @@ function renderButton(block, ctx) {
   const c = block.config || {};
   const cls = 'ap-btn' + (c.style === 'primary' ? ' ap-btn--primary' : c.style === 'soft' ? ' ap-btn--soft' : '');
   const node = clickTarget(c.target, ctx, cls) || el('span', { class: cls });
-  node.textContent = c.label || 'Button';
+  node.textContent = c.label || tr('Button');
   return el('div', { class: 'ap-card ap-buttonblock', dataset: { blockId: block.id }, style: { justifyContent: alignJustify(c.align) } }, [node]);
 }
 
@@ -409,7 +410,7 @@ function renderProgressBlock(block, ctx) {
   const amount = (n) => fmtProgress(n, target, { prefix: c.prefix || '', suffix: c.suffix || '' });
   return el('div', { class: 'ap-card ap-progressblock', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-progressblock__head' }, [
-      el('span', { class: 'ap-progressblock__title', text: c.title || 'Progress' }),
+      el('span', { class: 'ap-progressblock__title', text: c.title || tr('Progress') }),
       el('span', { class: 'ap-progressblock__val', text: `${amount(value)} / ${amount(target)}` }),
     ]),
     el('div', { class: 'ap-progressblock__track' }, [

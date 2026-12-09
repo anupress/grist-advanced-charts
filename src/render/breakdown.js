@@ -5,6 +5,7 @@ import { el, interpolate, formatCellValue, isStructuredType, docLocale, pctText 
 import { currentSeriesColors, readVar } from '../theme/apply.js';
 import { shapeGroups } from '../stats/aggregate.js';
 
+import { tr, trn } from '../i18n.js';
 export function computeBreakdown(rows, column, opts = {}) {
   const limit = opts.limit || 12;
   const counts = new Map();
@@ -54,10 +55,10 @@ export function renderBreakdown(block, ctx) {
 
   const head = el('div', { class: 'ap-bd-head' }, [
     el('div', { style: { minWidth: '0' } }, [
-      el('div', { class: 'ap-chartcard__title', text: c.title || c.column || 'Breakdown' }),
+      el('div', { class: 'ap-chartcard__title', text: c.title || c.column || tr('Breakdown') }),
       c.subtitle ? el('div', { class: 'ap-chartcard__sub', text: interpolate(c.subtitle, { total, groups, top, topcount, empty }) }) : null,
     ]),
-    el('span', { class: 'ap-bd-total', text: `${Number(total).toLocaleString(docLocale())} total` }),
+    el('span', { class: 'ap-bd-total', text: tr('{value} total', { value: Number(total).toLocaleString(docLocale()) }) }),
   ]);
 
   const list = el('div', { class: 'ap-bd-rows' },
@@ -66,7 +67,7 @@ export function renderBreakdown(block, ctx) {
       el('span', { class: 'ap-bd-name', text: r.name }),
       el('span', { class: 'ap-bd-count', text: Number(r.count).toLocaleString(docLocale()) }),
       el('span', { class: 'ap-bd-pct', text: pctText(total ? Math.round((r.count / total) * 100) : 0) }),
-    ])) : [el('div', { class: 'ap-muted', style: { padding: '8px 2px' }, text: 'No data for this column.' })]);
+    ])) : [el('div', { class: 'ap-muted', style: { padding: '8px 2px' }, text: tr('No data for this column.') })]);
 
   return el('div', { class: 'ap-card ap-breakdown', dataset: { blockId: block.id } }, [head, list]);
 }

@@ -4,6 +4,7 @@
 import { el } from '../util.js';
 import { brandLogo, icon } from '../assets/icons.js';
 
+import { tr, trn } from '../i18n.js';
 export function buildHeader(config, opts = {}) {
   const h = config.header || {};
   const logo = h.logoData
@@ -41,10 +42,10 @@ export function buildHeader(config, opts = {}) {
     // the document next door, short of reloading the whole widget.
     opts.onRefresh && !opts.editing ? refreshButton(opts) : null,
     opts.onToggleTheme
-      ? el('button', { class: 'ap-btn ap-btn--icon', 'aria-label': 'Toggle dark / light', title: 'Toggle dark / light',
+      ? el('button', { class: 'ap-btn ap-btn--icon', 'aria-label': tr('Toggle dark / light'), title: tr('Toggle dark / light'),
           onClick: () => opts.onToggleTheme() }, [icon(opts.mode === 'dark' ? 'sun' : 'moon')])
       : null,
-    el('button', { class: 'ap-btn ap-btn--icon ap-burger', 'aria-label': 'Menu',
+    el('button', { class: 'ap-btn ap-btn--icon ap-burger', 'aria-label': tr('Menu'),
       onClick: () => nav.classList.toggle('is-open') }, [icon('menu')]),
     !opts.editing ? editButton(opts) : null,
   ]);
@@ -60,7 +61,7 @@ export function buildHeader(config, opts = {}) {
 // Spins while the fetch is in flight and reports the outcome, because a button that re-reads data
 // and then draws exactly the same numbers is indistinguishable from one that did nothing.
 function refreshButton(opts) {
-  const btn = el('button', { class: 'ap-btn ap-btn--icon ap-refresh', 'aria-label': 'Refresh data', title: 'Refresh data from your tables' }, [icon('refresh')]);
+  const btn = el('button', { class: 'ap-btn ap-btn--icon ap-refresh', 'aria-label': tr('Refresh data'), title: tr('Refresh data from your tables') }, [icon('refresh')]);
   btn.addEventListener('click', async () => {
     if (btn.disabled) return;
     btn.disabled = true;
@@ -75,18 +76,18 @@ function refreshButton(opts) {
 }
 
 function editButton(opts) {
-  const btn = el('button', { class: 'ap-btn ap-btn--primary' }, [icon('edit'), 'Edit']);
+  const btn = el('button', { class: 'ap-btn ap-btn--primary' }, [icon('edit'), tr('Edit')]);
   btn.addEventListener('click', async () => {
     if (btn.disabled || !opts.onEdit) return;
     btn.disabled = true;
-    btn.textContent = 'Opening…';
+    btn.textContent = tr('Opening…');
     try {
       await opts.onEdit();
     } finally {
       // If onEdit succeeded, this header is torn down by the switch into the builder UI and
       // the button is no longer in the document — only reset it when we're still showing it
       // (consent declined, access denied, etc.).
-      if (btn.isConnected) { btn.disabled = false; btn.replaceChildren(icon('edit'), 'Edit'); }
+      if (btn.isConnected) { btn.disabled = false; btn.replaceChildren(icon('edit'), tr('Edit')); }
     }
   });
   return btn;

@@ -13,6 +13,7 @@ import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
 import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection } from '../data/slicer.js';
 
+import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
 
 export function renderSlicer(block, ctx) {
@@ -28,13 +29,13 @@ export function renderSlicer(block, ctx) {
   const card = el('div', { class: 'ap-card ap-slicer', dataset: { blockId: block.id } });
 
   const col = column ? (base.columns(table) || []).find((x) => x.id === column) : null;
-  const title = c.label || col?.label || column || 'Filter';
+  const title = c.label || col?.label || column || tr('Filter');
   const selected = getSelection(block.id);
 
   if (!table || !column) {
     card.append(
       el('div', { class: 'ap-slicer__head' }, [el('div', { class: 'ap-slicer__title', text: title })]),
-      el('div', { class: 'ap-qr__empty', text: 'Choose a table and a column to filter by.' }),
+      el('div', { class: 'ap-qr__empty', text: tr('Choose a table and a column to filter by.') }),
     );
     return card;
   }
@@ -64,19 +65,19 @@ export function renderSlicer(block, ctx) {
   const tail = el('div', { class: 'ap-slicer__tail' }, [
     el('div', { class: 'ap-slicer__status', role: 'status', 'aria-live': 'polite' },
       selected.size
-        ? [el('strong', { text: String(shown) }), el('span', { text: ` of ${allRows.length} rows` })]
-        : [el('span', { text: `All ${allRows.length} rows` })]),
+        ? [el('strong', { text: String(shown) }), el('span', { text: ' ' + trn('of {count} row', 'of {count} rows', allRows.length) })]
+        : [el('span', { text: trn('All {count} row', 'All {count} rows', allRows.length) })]),
     selected.size
       ? el('button', {
           class: 'ap-slicer__clear', type: 'button',
-          'aria-label': `Clear the ${title} filter`,
+          'aria-label': tr('Clear the {title} filter', { title: title }),
           onClick: () => { clearSelection(block.id); apply(); },
         }, [icon('close', 'ap-slicer__icon'), el('span', { text: `Clear${selected.size > 1 ? ` (${selected.size})` : ''}` })])
       : null,
   ]);
 
   if (!options.length) {
-    card.append(el('div', { class: 'ap-qr__empty', text: 'No values in this column yet.' }));
+    card.append(el('div', { class: 'ap-qr__empty', text: tr('No values in this column yet.') }));
     return card;
   }
 
@@ -87,7 +88,7 @@ export function renderSlicer(block, ctx) {
       row.append(el('button', {
         class: 'ap-chip ap-slicer__chip' + (on ? ' is-active' : '') + (o.missing ? ' is-missing' : ''), type: 'button',
         'aria-pressed': on ? 'true' : 'false', disabled: !live,
-        title: o.missing ? 'No rows have this value now' : null,
+        title: o.missing ? tr('No rows have this value now') : null,
         dataset: { value: o.key },
         onClick: () => { toggleValue(block.id, o.key, { multi }); apply(); },
       }, [
@@ -103,10 +104,10 @@ export function renderSlicer(block, ctx) {
       class: 'ap-slicer__select', multiple: multi, size: multi ? String(Math.min(8, options.length)) : null,
       'aria-label': title, disabled: !live,
     }, [
-      !multi ? el('option', { value: '', text: `All (${options.length})`, selected: !selected.size }) : null,
+      !multi ? el('option', { value: '', text: tr('All ({options})', { options: options.length }), selected: !selected.size }) : null,
       ...options.map((o) => el('option', {
         value: o.key, selected: selected.has(o.key),
-        text: o.missing ? `${o.label} (not in the data now)` : (c.showCounts !== false ? `${o.label} (${o.count})` : o.label),
+        text: o.missing ? tr('{label} (not in the data now)', { label: o.label }) : (c.showCounts !== false ? tr('{label} ({count})', { label: o.label, count: o.count }) : o.label),
       })),
     ]);
     sel.addEventListener('change', () => {

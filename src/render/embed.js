@@ -13,6 +13,7 @@
 import { el } from '../util.js';
 import { attachNestedFrame, pluginApiUrl } from '../grist/widget-host.js';
 
+import { tr, trn } from '../i18n.js';
 // <script>/<style> are parsed in RAWTEXT mode — a literal "</script"/"</style" substring inside
 // user content would prematurely close the tag when the browser parses the srcdoc string as
 // HTML, breaking the user's own code into stray text. Escaping it is a correctness fix, not a
@@ -102,7 +103,7 @@ export function renderEmbed(block) {
     sandbox: 'allow-scripts',
     srcdoc: composeDoc(c.html, c.css, c.js, readHostTheme(), withGrist ? pluginApiUrl() : null),
     style: { height: height + 'px' },
-    title: 'Custom embed',
+    title: tr('Custom embed'),
     loading: 'lazy',
   });
   if (withGrist) attachNestedFrame(iframe, { blockId: block.id, table: c.table || null, mappings: c.mappings || {} });

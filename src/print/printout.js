@@ -29,6 +29,7 @@ import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
 import { splitOf } from '../data/split.js';
+import { tr, trn } from '../i18n.js';
 // Sortable is used directly rather than through builder/dnd.js: the sheet's items are
 // .ap-sheet__item, not .ap-block, and reordering here rewrites the selection rather than a tab.
 
@@ -41,9 +42,9 @@ import { splitOf } from '../data/split.js';
 // tray; "210mm 297mm" is only a rectangle that happens to be A4-shaped.
 export const PAPERS = {
   a4: { id: 'a4', label: 'A4', w: 210, h: 297, css: 'A4' },
-  letter: { id: 'letter', label: 'US Letter', w: 216, h: 279, css: 'letter' },
+  letter: { id: 'letter', label: tr('US Letter'), w: 216, h: 279, css: 'letter' },
   a5: { id: 'a5', label: 'A5', w: 148, h: 210, css: 'A5' },
-  legal: { id: 'legal', label: 'US Legal', w: 216, h: 356, css: 'legal' },
+  legal: { id: 'legal', label: tr('US Legal'), w: 216, h: 356, css: 'legal' },
 };
 
 // Anything that is not a sheet of office paper. A label, a card, a till roll: the page IS the
@@ -51,10 +52,10 @@ export const PAPERS = {
 // these separate from PAPERS is deliberate — asking someone to find a 54mm business card under a
 // heading called "paper size" is how a feature gets missed.
 export const STOCKS = {
-  card: { id: 'card', label: 'Business card', w: 85, h: 55, margin: 0 },
-  label_l: { id: 'label_l', label: 'Shipping 100×150', w: 100, h: 150, margin: 0 },
-  label_m: { id: 'label_m', label: 'Address 89×36', w: 89, h: 36, margin: 0 },
-  label_s: { id: 'label_s', label: 'Small 57×32', w: 57, h: 32, margin: 0 },
+  card: { id: 'card', label: tr('Business card'), w: 85, h: 55, margin: 0 },
+  label_l: { id: 'label_l', label: tr('Shipping 100×150'), w: 100, h: 150, margin: 0 },
+  label_m: { id: 'label_m', label: tr('Address 89×36'), w: 89, h: 36, margin: 0 },
+  label_s: { id: 'label_s', label: tr('Small 57×32'), w: 57, h: 32, margin: 0 },
 };
 
 const DEFAULT_MARGIN_MM = 12;
@@ -74,7 +75,7 @@ const clampPage = (v, fallback) => {
 // rather than in a second vocabulary nobody asked to learn.
 export const SPANS = [
   { value: 3, label: 'XS' }, { value: 4, label: 'S' }, { value: 6, label: 'M' },
-  { value: 8, label: 'L' }, { value: 12, label: 'Full' },
+  { value: 8, label: 'L' }, { value: 12, label: tr('Full') },
 ];
 
 const state = {
@@ -252,8 +253,8 @@ export function selectButton(block, onToggled) {
     const on = isSelected(block.id);
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.setAttribute('aria-label', on ? 'Remove from printout' : 'Add to printout');
-    btn.title = on ? 'In your printout — click to remove' : 'Add this to a printout';
+    btn.setAttribute('aria-label', on ? tr('Remove from printout') : tr('Add to printout'));
+    btn.title = on ? tr('In your printout — click to remove') : tr('Add this to a printout');
     btn.replaceChildren(icon(on ? 'check' : 'plus'));
   };
   sync();
@@ -328,11 +329,11 @@ export function mountTray(root, config, provider, onSaveLayout) {
         onClick: () => openLayout({ root, config, provider, onSaveLayout }) }, [
         icon('layout'),
         el('span', { class: 'ap-tray__count', text: String(n) }),
-        el('span', { class: 'ap-tray__label', 'aria-live': 'polite', text: n === 1 ? '1 selected' : `${n} selected` }),
-        el('span', { class: 'ap-tray__cta', text: 'Arrange & print' }),
+        el('span', { class: 'ap-tray__label', 'aria-live': 'polite', text: trn('{count} selected', '{count} selected', n) }),
+        el('span', { class: 'ap-tray__cta', text: tr('Arrange & print') }),
       ]),
       el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-tray__clear', type: 'button',
-        title: 'Clear the selection', 'aria-label': 'Clear the selection',
+        title: tr('Clear the selection'), 'aria-label': tr('Clear the selection'),
         onClick: () => clear() }, [icon('close')]),
     );
   };
@@ -419,7 +420,7 @@ function paginate(sheet, paper) {
     }
   }
   for (const m of marks) {
-    sheet.insertBefore(el('div', { class: 'ap-sheet__break' }, [el('span', { text: `page ${m.page}` })]), m.before);
+    sheet.insertBefore(el('div', { class: 'ap-sheet__break' }, [el('span', { text: tr('page {page}', { page: m.page }) })]), m.before);
   }
   return pages;
 }
@@ -436,7 +437,7 @@ export function openLayout(opts) {
   // empty card, which is what a reader took for a bug.
   const leftOutNote = () => {
     const n = selection().filter((id) => { const f = findBlock(config, id); return f && !isPrintable(f.block); }).length;
-    return n ? ` · ${n} embedded frame${n === 1 ? '' : 's'} left out (cannot be printed)` : '';
+    return n ? ' · ' + trn('{count} embedded frame left out (cannot be printed)', '{count} embedded frames left out (cannot be printed)', n) : '';
   };
   // Which block has its options open, and what its overrides were when it opened. Survives the
   // redraw that every option change triggers; see toggleOptions.
@@ -462,7 +463,7 @@ export function openLayout(opts) {
     sheet.replaceChildren();
 
     if (!count()) {
-      sheet.append(el('div', { class: 'ap-empty', text: 'Nothing selected yet. Close this, then use the + on any block to add it.' }));
+      sheet.append(el('div', { class: 'ap-empty', text: tr('Nothing selected yet. Close this, then use the + on any block to add it.') }));
       pageInfo.textContent = '';
       return;
     }
@@ -529,12 +530,12 @@ export function openLayout(opts) {
       wrap.append(
         el('div', { class: 'ap-sheet__tools' }, [
           el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-drag-handle', type: 'button',
-            title: 'Drag to reorder', 'aria-label': 'Drag to reorder' }, [icon('grip')]),
+            title: tr('Drag to reorder'), 'aria-label': tr('Drag to reorder') }, [icon('grip')]),
           el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button',
-            title: 'Size and contents on the page', 'aria-label': 'Options for this block',
+            title: tr('Size and contents on the page'), 'aria-label': tr('Options for this block'),
             onClick: (e) => { e.stopPropagation(); toggleOptions(wrap, id, found.block); } }, [icon('sliders')]),
           el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', type: 'button',
-            title: 'Take out of the printout', 'aria-label': 'Take out of the printout',
+            title: tr('Take out of the printout'), 'aria-label': tr('Take out of the printout'),
             onClick: () => { remove(id); draw(); } }, [icon('trash')]),
         ]),
         renderBlock(found.block, ctxFor(found)),
@@ -580,7 +581,7 @@ export function openLayout(opts) {
           : paginate(sheet, paperOf());
         const blocks = `${count()} block${count() === 1 ? '' : 's'}`;
         const per = records
-          ? ` × ${records} record${records === 1 ? '' : 's'}${across > 1 ? `, ${across} across` : ''}`
+          ? ' × ' + trn('{count} record', '{count} records', records) + (across > 1 ? ', ' + tr('{n} across', { n: across }) : '')
           : '';
         pageInfo.textContent = `${blocks}${per} · ${pages} page${pages === 1 ? '' : 's'} of ${paperOf().label}` + leftOutNote();
       }, 140);
@@ -639,7 +640,7 @@ export function openLayout(opts) {
   function buildOptionsPanel(wrap, id, blockOnSheet) {
     const o = optsFor(id);
     const head = el('div', { class: 'ap-sheet__optbar' }, [
-      el('span', { class: 'ap-sheet__optlabel', text: 'Width on the page' }),
+      el('span', { class: 'ap-sheet__optlabel', text: tr('Width on the page') }),
       el('div', { class: 'ap-row' }, SPANS.map((s) => el('button', {
         class: 'ap-chip' + ((o.span || blockOnSheet.span || 12) === s.value ? ' is-active' : ''),
         type: 'button', text: s.label, 'aria-pressed': (o.span || blockOnSheet.span || 12) === s.value ? 'true' : 'false',
@@ -647,14 +648,14 @@ export function openLayout(opts) {
       }))),
       el('div', { class: 'ap-sheet__optdone' }, [
         el('button', {
-          class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: 'Cancel',
-          title: 'Put this block back the way it was', onClick: () => closeOptions({ keep: false }),
+          class: 'ap-btn ap-btn--ghost ap-btn--sm', type: 'button', text: tr('Cancel'),
+          title: tr('Put this block back the way it was'), onClick: () => closeOptions({ keep: false }),
         }),
         el('button', {
           class: 'ap-btn ap-btn--primary ap-btn--sm', type: 'button',
-          title: 'Keep this and close', 'aria-label': 'Keep this width',
+          title: tr('Keep this and close'), 'aria-label': tr('Keep this width'),
           onClick: () => closeOptions({ keep: true }),
-        }, [icon('check'), el('span', { text: 'Keep' })]),
+        }, [icon('check'), el('span', { text: tr('Keep') })]),
       ]),
     ]);
     const body = [head];
@@ -664,7 +665,7 @@ export function openLayout(opts) {
       const all = provider.columns(table) || [];
       const chosen = new Set(o.columns && o.columns.length ? o.columns : (blockOnSheet.config.columns || all.map((x) => x.id)));
       body.push(
-        el('div', { class: 'ap-sheet__optlabel', text: 'Columns' }),
+        el('div', { class: 'ap-sheet__optlabel', text: tr('Columns') }),
         el('div', { class: 'ap-sheet__optcols' }, all.map((col) => {
           const on = chosen.has(col.id);
           return el('button', {
@@ -681,16 +682,16 @@ export function openLayout(opts) {
             },
           });
         })),
-        el('div', { class: 'ap-sheet__optlabel', text: 'Rows' }),
+        el('div', { class: 'ap-sheet__optlabel', text: tr('Rows') }),
         el('div', { class: 'ap-row' }, [10, 20, 50, 0].map((n) => el('button', {
           class: 'ap-chip' + ((o.maxRows || 0) === n ? ' is-active' : ''), type: 'button',
-          text: n ? `First ${n}` : 'All rows', 'aria-pressed': (o.maxRows || 0) === n ? 'true' : 'false',
+          text: n ? tr('First {n}', { n: n }) : tr('All rows'), 'aria-pressed': (o.maxRows || 0) === n ? 'true' : 'false',
           onClick: () => { setOpt(id, { maxRows: n }); draw(); },
         }))),
       );
     }
 
-    const panel = el('div', { class: 'ap-sheet__opts', role: 'group', 'aria-label': 'Options for this block' }, body);
+    const panel = el('div', { class: 'ap-sheet__opts', role: 'group', 'aria-label': tr('Options for this block') }, body);
     panel.addEventListener('click', (e) => e.stopPropagation());
     // Above the block, not after it. The tools are absolutely positioned, so flow order is free.
     wrap.prepend(panel);
@@ -767,7 +768,7 @@ export function openLayout(opts) {
     mmField('W', () => clampPage(state.custom.w, 100), (v) => { state.custom.w = clampPage(v, state.custom.w); }, { min: MIN_PAGE_MM }),
     mmField('H', () => clampPage(state.custom.h, 150), (v) => { state.custom.h = clampPage(v, state.custom.h); }, { min: MIN_PAGE_MM }),
   ]);
-  const marginField = mmField('Margin', () => marginMm(), (v) => {
+  const marginField = mmField(tr('Margin'), () => marginMm(), (v) => {
     const n = Number(v);
     state.margin = Number.isFinite(n) ? Math.min(MAX_MARGIN_MM, Math.max(0, n)) : DEFAULT_MARGIN_MM;
   }, { max: MAX_MARGIN_MM });
@@ -802,7 +803,7 @@ export function openLayout(opts) {
     ...Object.values(PAPERS).map((p) => chip(p.id, p.label)),
     el('span', { class: 'ap-paper__sep', 'aria-hidden': 'true' }),
     ...Object.values(STOCKS).map((s) => chip(s.id, s.label)),
-    chip('custom', 'Custom'),
+    chip('custom', tr('Custom')),
     customFields,
     marginField,
   ]);
@@ -812,23 +813,23 @@ export function openLayout(opts) {
   //
   // The control that turns one document into a run of them. An Invoice block bound to a table
   // becomes every invoice in it; a QR block whose text reads %AssetTag becomes the asset tags.
-  const tableSelect = el('select', { class: 'ap-mm__input ap-repeat__table', 'aria-label': 'Repeat for every row of' }, [
-    el('option', { value: '', text: 'No repeat' }),
+  const tableSelect = el('select', { class: 'ap-mm__input ap-repeat__table', 'aria-label': tr('Repeat for every row of') }, [
+    el('option', { value: '', text: tr('No repeat') }),
     ...(provider?.tables?.() || []).map((t) =>
       el('option', { value: t.id, text: t.label || t.id, selected: state.repeat.table === t.id })),
   ]);
   const repeatOpts = el('div', { class: 'ap-row ap-repeat__opts', hidden: !state.repeat.table });
 
-  const limitField = mmField('First', () => Math.min(REPEAT_MAX, Math.max(1, Number(state.repeat.limit) || 1)),
+  const limitField = mmField(tr('First'), () => Math.min(REPEAT_MAX, Math.max(1, Number(state.repeat.limit) || 1)),
     (v) => { const n = Number(v); state.repeat.limit = Math.min(REPEAT_MAX, Math.max(1, Number.isFinite(n) ? n : 1)); },
     { min: 1, max: REPEAT_MAX });
   limitField.querySelector('.ap-mm__unit').textContent = 'rows';
 
-  const acrossSelect = el('select', { class: 'ap-mm__input', 'aria-label': 'Records across the page' },
-    ACROSS.map((n) => el('option', { value: String(n), text: n === 1 ? '1 across' : `${n} across`, selected: state.repeat.across === n })));
+  const acrossSelect = el('select', { class: 'ap-mm__input', 'aria-label': tr('Records across the page') },
+    ACROSS.map((n) => el('option', { value: String(n), text: tr('{n} across', { n }), selected: state.repeat.across === n })));
   acrossSelect.addEventListener('change', () => { state.repeat.across = Number(acrossSelect.value) || 1; draw(); });
 
-  const pageEach = el('input', { type: 'checkbox', checked: !!state.repeat.pageEach, 'aria-label': 'Start each record on its own page' });
+  const pageEach = el('input', { type: 'checkbox', checked: !!state.repeat.pageEach, 'aria-label': tr('Start each record on its own page') });
   // Giving every record its own page settles how many fit across it: one. Leaving the choice live
   // would let the toolbar claim "3 across" over a preview showing nothing of the kind.
   const syncAcross = () => { acrossSelect.disabled = pageEach.checked; };
@@ -836,7 +837,7 @@ export function openLayout(opts) {
   syncAcross();
 
   repeatOpts.append(limitField, acrossSelect,
-    el('label', { class: 'ap-mm' }, [pageEach, el('span', { text: 'Own page' })]));
+    el('label', { class: 'ap-mm' }, [pageEach, el('span', { text: tr('Own page') })]));
 
   tableSelect.addEventListener('change', () => {
     state.repeat.table = tableSelect.value || null;
@@ -846,7 +847,7 @@ export function openLayout(opts) {
 
   const repeatPicker = el('div', { class: 'ap-row ap-repeat' }, [
     el('span', { class: 'ap-paper__sep', 'aria-hidden': 'true' }),
-    el('span', { class: 'ap-mm', text: 'Repeat' }),
+    el('span', { class: 'ap-mm', text: tr('Repeat') }),
     tableSelect,
     repeatOpts,
   ]);
@@ -854,9 +855,9 @@ export function openLayout(opts) {
   const close = () => { overlay.remove(); pageStyle.remove(); };
 
   const footerBtns = [
-    el('button', { class: 'ap-btn ap-btn--ghost', type: 'button', text: 'Keep browsing', onClick: close }),
-    canSave ? el('button', { class: 'ap-btn ap-btn--soft', type: 'button' }, [icon('save'), el('span', { text: 'Save as a page' })]) : null,
-    el('button', { class: 'ap-btn ap-btn--primary', type: 'button' }, [icon('download'), el('span', { text: 'Print' })]),
+    el('button', { class: 'ap-btn ap-btn--ghost', type: 'button', text: tr('Keep browsing'), onClick: close }),
+    canSave ? el('button', { class: 'ap-btn ap-btn--soft', type: 'button' }, [icon('save'), el('span', { text: tr('Save as a page') })]) : null,
+    el('button', { class: 'ap-btn ap-btn--primary', type: 'button' }, [icon('download'), el('span', { text: tr('Print') })]),
   ].filter(Boolean);
 
   // Print: the overlay is already the only thing that should appear, so it marks itself and the
@@ -869,7 +870,7 @@ export function openLayout(opts) {
     const label = printBtn.querySelector('span');
     const wasLabel = label?.textContent;
     printBtn.disabled = true;
-    if (label) label.textContent = 'Preparing…';
+    if (label) label.textContent = tr('Preparing…');
     try { await settleMapsForPrint(sheet); } catch { /* print anyway; a grey tile beats no print */ }
     printBtn.disabled = false;
     if (label && wasLabel) label.textContent = wasLabel;
@@ -885,25 +886,25 @@ export function openLayout(opts) {
     footerBtns[1].addEventListener('click', () => {
       const blocks = selection().map((id) => findBlock(config, id)).filter((f) => f && isPrintable(f.block))
         .map((f) => ({ ...clone(f.block), id: uid('blk') })); // new ids: the originals still live on their own pages
-      if (!blocks.length) { toast('Nothing selected to save.', 'err'); return; }
+      if (!blocks.length) { toast(tr('Nothing selected to save.'), 'err'); return; }
       onSaveLayout({
         id: uid('tab'),
-        title: 'Printout',
+        title: tr('Printout'),
         hero: { enabled: false },
         blocks,
       });
       close();
-      toast('Saved as a new page. It behaves like any other — rename it, or hide it from the menu.', 'ok');
+      toast(tr('Saved as a new page. It behaves like any other — rename it, or hide it from the menu.'), 'ok');
     });
   }
 
-  overlay = el('div', { class: 'ap-layout', role: 'dialog', 'aria-label': 'Printable layout' }, [
+  overlay = el('div', { class: 'ap-layout', role: 'dialog', 'aria-label': tr('Printable layout') }, [
     el('div', { class: 'ap-layout__bar' }, [
-      el('div', { class: 'ap-layout__title' }, [icon('layout'), el('span', { text: 'Printable layout' })]),
+      el('div', { class: 'ap-layout__title' }, [icon('layout'), el('span', { text: tr('Printable layout') })]),
       paperPicker,
       repeatPicker,
       pageInfo,
-      el('button', { class: 'ap-btn ap-btn--icon ap-layout__x', type: 'button', 'aria-label': 'Close', onClick: close }, [icon('close')]),
+      el('button', { class: 'ap-btn ap-btn--icon ap-layout__x', type: 'button', 'aria-label': tr('Close'), onClick: close }, [icon('close')]),
     ]),
     el('div', { class: 'ap-layout__scroll' }, [paperEl]),
     el('div', { class: 'ap-layout__foot' }, footerBtns),

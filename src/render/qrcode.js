@@ -6,6 +6,7 @@
 import { el, fromHTML } from '../util.js';
 import { encodeQR } from '../qr/encoder.js';
 
+import { tr, trn } from '../i18n.js';
 function buildSvg(modCount, modules, pixelSize, fg, bg, label) {
   const quiet = 4; // standard 4-module quiet zone, required for reliable scanning
   const total = modCount + quiet * 2;
@@ -33,11 +34,11 @@ export function renderQRCode(block) {
 
   let content;
   if (!text.trim()) {
-    content = el('div', { class: 'ap-qr__empty', text: 'Add a link or text to generate a code.' });
+    content = el('div', { class: 'ap-qr__empty', text: tr('Add a link or text to generate a code.') });
   } else {
     try {
       const { size: modCount, modules } = encodeQR(text, level);
-      const label = c.caption ? `QR code: ${c.caption} (${text})` : `QR code for ${text}`;
+      const label = c.caption ? tr('QR code: {caption} ({text})', { caption: c.caption, text: text }) : tr('QR code for {text}', { text: text });
       content = buildSvg(modCount, modules, size, c.fg || '#000000', c.bg || '#ffffff', label);
     } catch (e) {
       content = el('div', { class: 'ap-qr__empty', text: e.message });

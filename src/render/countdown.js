@@ -6,6 +6,7 @@
 
 import { el } from '../util.js';
 
+import { tr, trn } from '../i18n.js';
 function remaining(targetMs) {
   const diff = targetMs - Date.now();
   if (diff <= 0) return null;
@@ -21,8 +22,8 @@ function unit(value, label, color) {
 // Returns false once expired (caller stops ticking).
 function renderUnits(host, targetMs, expiredText, color) {
   const r = remaining(targetMs);
-  if (!r) { host.replaceChildren(el('div', { class: 'ap-countdown__expired', text: expiredText || 'This has ended.' })); return false; }
-  host.replaceChildren(unit(r.days, 'Days', color), unit(r.hours, 'Hours', color), unit(r.minutes, 'Min', color), unit(r.seconds, 'Sec', color));
+  if (!r) { host.replaceChildren(el('div', { class: 'ap-countdown__expired', text: expiredText || tr('This has ended.') })); return false; }
+  host.replaceChildren(unit(r.days, tr('Days'), color), unit(r.hours, tr('Hours'), color), unit(r.minutes, tr('Min'), color), unit(r.seconds, tr('Sec'), color));
   return true;
 }
 

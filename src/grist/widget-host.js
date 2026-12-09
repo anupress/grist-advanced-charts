@@ -24,6 +24,8 @@
 // iface, meth, args}, answers {mtype:2, reqId, data} or {mtype:3, reqId, mesg, code}, custom
 // notes {mtype:4, data}, and the bare ready {mtype:5}.
 
+import { tr, trn } from '../i18n.js';
+
 const RPC_CALL = 1, RPC_DATA = 2, RPC_ERR = 3, CUSTOM = 4, READY = 5;
 // Our own client numbers its requests from 1; relayed ones start here and can never meet it.
 const ID_BASE = 2 ** 31;
@@ -196,7 +198,7 @@ function fromNested(entry, msg) {
     return reply(null);
   }
   if (iface === 'WidgetAPI') { handleOptions(entry, meth, args, reply, fail); return; }
-  if (!live()) return fail('This page is not inside a Grist document, so there is no data to read.', 'AP_NO_GRIST');
+  if (!live()) return fail(tr('This page is not inside a Grist document, so there is no data to read.'), 'AP_NO_GRIST');
   if (iface === 'GristView' && entry.table) { ownTableCall(entry, meth, args, reply, fail); return; }
   relay(entry, msg);
 }
@@ -212,7 +214,7 @@ function relay(entry, msg, after) {
 // this widget's document API and trimmed the way a section view would trim it.
 function ownTableCall(entry, meth, args, reply, fail) {
   const docApi = typeof window !== 'undefined' ? window.grist?.docApi : null;
-  if (!docApi?.fetchTable) return fail('The document API is not available.', 'AP_NO_API');
+  if (!docApi?.fetchTable) return fail(tr('The document API is not available.'), 'AP_NO_API');
   const onErr = (e) => fail(String(e?.message || e), 'AP_FETCH');
   if (meth === 'fetchSelectedTable') { ownTable(entry, args[0], docApi).then(reply).catch(onErr); return; }
   if (meth === 'fetchSelectedRecord') { ownTable(entry, args[1], docApi).then((data) => reply(pickRow(data, args[0]))).catch(onErr); return; }

@@ -7,6 +7,7 @@ import { el, debounce, formatCellValue, isStructuredType } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
 
+import { tr, trn } from '../i18n.js';
 // Tolerates the separators people actually have in their data — "1,200", "$1,200", "45%", "(300)"
 // for a negative in accounting style. parseFloat stopped at the first comma and read "1,200" as 1.
 function toNumber(v) {
@@ -223,15 +224,15 @@ export function renderLiveTable(block, ctx) {
               text: shown, title: shown, style });
           }));
         })
-      : [el('tr', {}, [el('td', { class: 'ap-muted', colspan: String(cols.length || 1), text: 'No matching rows.' })])]));
+      : [el('tr', {}, [el('td', { class: 'ap-muted', colspan: String(cols.length || 1), text: tr('No matching rows.') })])]));
 
     pager.replaceChildren(
       el('span', { class: 'ap-muted', text: `${rows.length} row${rows.length === 1 ? '' : 's'}` }),
       el('div', { class: 'ap-row' }, [
-        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__prev', 'aria-label': 'Previous page', disabled: state.page <= 0,
+        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__prev', 'aria-label': tr('Previous page'), disabled: state.page <= 0,
           onClick: () => { state.page--; redraw(); } }, [icon('chevron')]),
         el('span', { class: 'ap-livetable__pageno', text: `${state.page + 1} / ${totalPages}` }),
-        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__next', 'aria-label': 'Next page', disabled: state.page >= totalPages - 1,
+        el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__next', 'aria-label': tr('Next page'), disabled: state.page >= totalPages - 1,
           onClick: () => { state.page++; redraw(); } }, [icon('chevron')]),
       ]),
     );
@@ -246,7 +247,7 @@ export function renderLiveTable(block, ctx) {
     });
   }
 
-  const searchInput = searchable ? el('input', { class: 'ap-input ap-livetable__search', type: 'search', placeholder: 'Search…' }) : null;
+  const searchInput = searchable ? el('input', { class: 'ap-input ap-livetable__search', type: 'search', placeholder: tr('Search…') }) : null;
   if (searchInput) {
     // Debounced: redrawing on every keystroke re-filtered and re-sorted the whole table per
     // character, which is felt on any table big enough to want a search box in the first place.
@@ -273,24 +274,24 @@ export function renderLiveTable(block, ctx) {
       el('span', { class: 'ap-livetable__reportname', text: brand.title || '' }),
     ]),
     el('div', { class: 'ap-livetable__reportmeta' }, [
-      el('div', { class: 'ap-livetable__reporttitle', text: c.title || c.table || 'Report' }),
+      el('div', { class: 'ap-livetable__reporttitle', text: c.title || c.table || tr('Report') }),
       el('div', { class: 'ap-livetable__reportdate' }),
     ]),
   ]);
   const stampReport = () => {
     const d = new Date();
-    const when = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}`;
+    const when = `${d.getDate()} ${[tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')][d.getMonth()]} ${d.getFullYear()}`;
     const shown = visibleRows().length;
-    const filtered = state.query ? ` · filtered on “${state.query}”` : '';
+    const filtered = state.query ? ' · ' + tr('filtered on “{query}”', { query: state.query }) : '';
     reportHead.querySelector('.ap-livetable__reportdate').textContent =
-      `${shown} row${shown === 1 ? '' : 's'}${filtered} · ${when}`;
+      `${trn('{count} row', '{count} rows', shown)}${filtered} · ${when}`;
   };
 
   const printBtn = isLivePage
     ? el('button', {
         class: 'ap-btn ap-btn--soft ap-btn--sm ap-livetable__print', type: 'button',
-        title: 'Prints this table on its own — every row, without the rest of the page',
-      }, [icon('download'), el('span', { text: 'Print table' })])
+        title: tr('Prints this table on its own — every row, without the rest of the page'),
+      }, [icon('download'), el('span', { text: tr('Print table') })])
     : null;
 
   const table = el('table', { class: 'ap-livetable__table' }, [el('thead', {}, [theadRow]), tbody]);

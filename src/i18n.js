@@ -47,11 +47,14 @@ export function uiLanguage() {
   if (LANG) return LANG;
   let params = null;
   try { params = new URLSearchParams(globalThis.location?.search || ''); } catch {}
+  // The browser's languages only in a browser: Node (the tests, the i18n script) has a navigator too,
+  // and following the developer's system locale there would make the suite pass or fail by machine.
+  const nav = globalThis.process?.versions?.node ? null : globalThis.navigator;
   const candidates = [
     params?.get('language'),
     params?.get('culture'),
-    ...(globalThis.navigator?.languages || []),
-    globalThis.navigator?.language,
+    ...(nav?.languages || []),
+    nav?.language,
   ];
   for (const c of candidates) { const l = supported(c); if (l) return (LANG = l); }
   return (LANG = DEFAULT_LANG);
@@ -107,6 +110,7 @@ export function mapTemplateText(value, fn, key = null) {
   if (Array.isArray(value)) return value.map((v) => mapTemplateText(v, fn, key));
   if (value && typeof value === 'object') {
     if (value.type === 'embed') return value;   // the author's own HTML/CSS/JS: code, not copy
+    if (key === 'requested' || key === 'mappings') return value;   // a nested widget's column contract
     const out = {};
     for (const [k, v] of Object.entries(value)) out[k] = mapTemplateText(v, fn, k);
     return out;

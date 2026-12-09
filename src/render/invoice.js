@@ -24,6 +24,7 @@ import { el, fmtNumber, clone, formatCellValue } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { sanitizeToFragment } from '../security/sanitize.js';
 
+import { tr, trn } from '../i18n.js';
 // Four masthead treatments. They share one document body — only the top of the page changes,
 // because that is the part that carries a brand.
 //   classic     split masthead, accent rule, the default
@@ -31,13 +32,13 @@ import { sanitizeToFragment } from '../security/sanitize.js';
 //   letterhead  tinted strip, business left and mark right, like printed stationery
 //   minimal     hairline rules and no colour, for the most conservative recipient
 export const STYLES = ['classic', 'banded', 'letterhead', 'minimal'];
-export const STYLE_LABELS = { classic: 'Classic', banded: 'Banded', letterhead: 'Letterhead', minimal: 'Minimal' };
+export const STYLE_LABELS = { classic: tr('Classic'), banded: tr('Banded'), letterhead: tr('Letterhead'), minimal: 'Minimal' };
 
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^0-9.eE+-]/g, '')); return isFinite(n) ? n : 0; };
 const money = (v, cur) => fmtNumber(v, { currency: cur || '$', decimals: 2 });
 
 // A date for a document, not a dashboard: "28 Aug 2026" rather than "2026-08-28".
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
 function docDate(v) {
   if (v == null || v === '') return '—';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
@@ -86,9 +87,9 @@ function resolveLines(row, c, ctx) {
       const itemCols = ctx.provider.columns(c.itemsTable) || [];
       const describe = (r) => {
         const v = r[c.itemDescColumn];
-        if (v == null || v === '') return 'Item';
+        if (v == null || v === '') return tr('Item');
         const col = itemCols.find((x) => x.id === c.itemDescColumn);
-        return (col ? formatCellValue(v, col) : String(v)) || 'Item';
+        return (col ? formatCellValue(v, col) : String(v)) || tr('Item');
       };
       return mine.map((r) => {
         const qty = c.itemQtyColumn ? num(r[c.itemQtyColumn]) : 1;
@@ -102,7 +103,7 @@ function resolveLines(row, c, ctx) {
     }
   }
   const amount = num(row[c.amountColumn]);
-  return [{ desc: c.singleLineLabel || 'Services rendered', qty: 1, price: amount, amount, itemised: false }];
+  return [{ desc: c.singleLineLabel || tr('Services rendered'), qty: 1, price: amount, amount, itemised: false }];
 }
 
 function totalsFor(lines, c) {
@@ -144,7 +145,7 @@ function brandFor(c, ctx) {
   const footer = ctx.config?.footer || {};
   return {
     ...from,
-    name: from.name || header.title || 'Your business',
+    name: from.name || header.title || tr('Your business'),
     logoData: from.logoData || header.logoData || null,
     // An explicit empty string in the block means "no footer line"; undefined means "use the site's".
     footerText: c.footerText != null ? c.footerText : (footer.text || ''),
@@ -175,7 +176,7 @@ function buildDocument(row, c, ctx) {
       : brandLogo(46);
     return el('span', { class: cls || 'ap-invoice__logo' }, [node]);
   };
-  const word = c.documentTitle || 'Invoice';
+  const word = c.documentTitle || tr('Invoice');
   const number = String(row[c.numberColumn] ?? `#${row.id}`);
   const statusPill = status
     ? el('span', { class: 'ap-invoice__status', dataset: { status: status.toLowerCase() }, text: status })
@@ -226,26 +227,26 @@ function buildDocument(row, c, ctx) {
     ? el('div', { class: 'ap-invoice__statusrow' }, [statusPill]) : null;
 
   const parties = el('div', { class: 'ap-invoice__parties' }, [
-    party('From', from.name, String(from.address || '').split('\n').map((s) => s.trim()).filter(Boolean),
-      [from.email, from.phone, from.taxId ? `${c.taxIdLabel || 'Tax ID'}: ${from.taxId}` : ''].filter(Boolean)),
-    party('Bill to', client.name, client.lines),
+    party(tr('From'), from.name, String(from.address || '').split('\n').map((s) => s.trim()).filter(Boolean),
+      [from.email, from.phone, from.taxId ? `${c.taxIdLabel || tr('Tax ID')}: ${from.taxId}` : ''].filter(Boolean)),
+    party(tr('Bill to'), client.name, client.lines),
     el('div', { class: 'ap-invoice__metas' }, [
-      metaField('Issued', docDate(row[c.dateColumn])),
-      c.dueColumn ? metaField('Due', docDate(row[c.dueColumn]), 'is-due') : null,
+      metaField(tr('Issued'), docDate(row[c.dateColumn])),
+      c.dueColumn ? metaField(tr('Due'), docDate(row[c.dueColumn]), 'is-due') : null,
       // The client's own reference. Accounts payable departments match on this, not on our
       // number, so an invoice without it can sit unpaid while nobody is doing anything wrong.
       c.referenceColumn && row[c.referenceColumn]
-        ? metaField(c.referenceLabel || 'Your reference', String(row[c.referenceColumn])) : null,
-      metaField(c.totalLabel || 'Amount due', money(t.total, cur), 'is-total'),
+        ? metaField(c.referenceLabel || tr('Your reference'), String(row[c.referenceColumn])) : null,
+      metaField(c.totalLabel || tr('Amount due'), money(t.total, cur), 'is-total'),
     ]),
   ]);
 
   const table = el('table', { class: 'ap-invoice__table' }, [
     el('thead', {}, [el('tr', {}, [
-      el('th', { scope: 'col', text: 'Description' }),
-      itemised ? el('th', { scope: 'col', class: 'is-num', text: 'Qty' }) : null,
-      itemised ? el('th', { scope: 'col', class: 'is-num', text: 'Unit price' }) : null,
-      el('th', { scope: 'col', class: 'is-num', text: 'Amount' }),
+      el('th', { scope: 'col', text: tr('Description') }),
+      itemised ? el('th', { scope: 'col', class: 'is-num', text: tr('Qty') }) : null,
+      itemised ? el('th', { scope: 'col', class: 'is-num', text: tr('Unit price') }) : null,
+      el('th', { scope: 'col', class: 'is-num', text: tr('Amount') }),
     ])]),
     el('tbody', {}, lines.map((l) => el('tr', {}, [
       el('td', { text: l.desc }),
@@ -259,9 +260,9 @@ function buildDocument(row, c, ctx) {
     el('span', { text: label }), el('span', { class: 'is-num', text: value }),
   ]);
   const totals = el('div', { class: 'ap-invoice__totals' }, [
-    totalRow('Subtotal', money(t.subtotal, cur)),
-    t.rate ? totalRow(`${c.taxLabel || 'Tax'} ${t.rate}%`, money(t.tax, cur)) : null,
-    totalRow('Total', money(t.total, cur), 'is-grand'),
+    totalRow(tr('Subtotal'), money(t.subtotal, cur)),
+    t.rate ? totalRow(`${c.taxLabel || tr('Tax')} ${t.rate}%`, money(t.tax, cur)) : null,
+    totalRow(tr('Total'), money(t.total, cur), 'is-grand'),
   ]);
 
   // A labelled block of prose. Used for the four optional sections below, all of which are just
@@ -277,10 +278,10 @@ function buildDocument(row, c, ctx) {
   // How to actually pay. The single most common reason an invoice comes back with a question
   // attached, and the one thing the table itself never holds — it is the same on every invoice.
   const footItems = [
-    noteText ? richBlock('Note', noteText) : null,
-    c.terms ? richBlock('Payment terms', c.terms) : null,
-    c.paymentDetails ? richBlock(c.paymentDetailsLabel || 'Payment details', c.paymentDetails, 'is-payment') : null,
-    c.preparedBy ? richBlock('Prepared by', c.preparedBy) : null,
+    noteText ? richBlock(tr('Note'), noteText) : null,
+    c.terms ? richBlock(tr('Payment terms'), c.terms) : null,
+    c.paymentDetails ? richBlock(c.paymentDetailsLabel || tr('Payment details'), c.paymentDetails, 'is-payment') : null,
+    c.preparedBy ? richBlock(tr('Prepared by'), c.preparedBy) : null,
   ].filter(Boolean);
   const foot = footItems.length ? el('div', { class: 'ap-invoice__foot' }, footItems) : null;
 
@@ -314,7 +315,7 @@ export function renderInvoice(block, ctx) {
 
   if (!rows.length) {
     return el('div', { class: 'ap-card ap-invoice', dataset: { blockId: block.id } }, [
-      el('div', { class: 'ap-empty', text: 'No invoices to show yet — point this block at a table with some rows.' }),
+      el('div', { class: 'ap-empty', text: tr('No invoices to show yet — point this block at a table with some rows.') }),
     ]);
   }
 
@@ -332,7 +333,7 @@ export function renderInvoice(block, ctx) {
   const draw = () => docHost.replaceChildren(buildDocument(current, c, ctx));
   draw();
 
-  const select = el('select', { class: 'ap-input ap-invoice__picker', 'aria-label': 'Choose an invoice' },
+  const select = el('select', { class: 'ap-input ap-invoice__picker', 'aria-label': tr('Choose an invoice') },
     rows.map((r) => el('option', { value: String(r.id), selected: r.id === current.id ? true : null, text: labelFor(r) })));
   select.addEventListener('change', () => {
     current = rows.find((r) => String(r.id) === select.value) || rows[0];
@@ -347,12 +348,12 @@ export function renderInvoice(block, ctx) {
   // label now says which of the two this is.
   const printBtn = el('button', {
     class: 'ap-btn ap-btn--primary ap-btn--sm ap-invoice__print', type: 'button',
-    title: 'Prints only this invoice — the rest of the page is left out',
-  }, [icon('download'), el('span', { text: 'Print this ' + (c.documentTitle || 'invoice').toLowerCase() })]);
+    title: tr('Prints only this invoice — the rest of the page is left out'),
+  }, [icon('download'), el('span', { text: tr('Print this {document}', { document: (c.documentTitle || tr('invoice')).toLowerCase() }) })]);
 
   const card = el('div', { class: 'ap-card ap-invoice', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-invoice__bar' }, [
-      el('div', { class: 'ap-invoice__barlabel', text: c.title || 'Invoice' }),
+      el('div', { class: 'ap-invoice__barlabel', text: c.title || tr('Invoice') }),
       select,
       printBtn,
     ]),

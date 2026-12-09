@@ -14,8 +14,10 @@ function detect(search, languages = []) {
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   globalThis.location = { search };
   Object.defineProperty(globalThis, 'navigator', { value: { languages, language: languages[0] }, configurable: true });
+  const proc = globalThis.process; globalThis.process = undefined;   // as in a browser
   i.setLanguage(null);
   const l = i.uiLanguage();
+  globalThis.process = proc;
   delete globalThis.location;
   if (saved) Object.defineProperty(globalThis, 'navigator', saved); else delete globalThis.navigator;
   return l;
@@ -31,6 +33,15 @@ eq('browser languages', detect('', ['es-ES', 'de-DE']), 'de');
 eq('nothing supported → en', detect('?language=es&culture=es-ES', ['es']), 'en');
 eq('nothing at all → en', detect(''), 'en');
 eq('english asked → en', detect('?language=en&culture=fr-FR'), 'en');
+
+// ---- outside a browser the system locale is ignored, so the suite runs the same on every machine
+{
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { languages: ['fr-FR'], language: 'fr-FR' }, configurable: true });
+  i.setLanguage(null);
+  eq('node ignores navigator', i.uiLanguage(), 'en');
+  if (saved) Object.defineProperty(globalThis, 'navigator', saved); else delete globalThis.navigator;
+}
 
 // ---- tr: English is the key
 i.setLanguage('en');
@@ -73,6 +84,7 @@ delete i.DICTIONARIES.fr['{count} test items'];
 const tpl = { name: 'Legal', config: { tabs: [{ title: 'Overview', blocks: [
   { type: 'stat', config: { table: 'Overview', label: 'Overview', column: 'Overview' } },
   { type: 'embed', config: { html: 'Overview' } },
+  { type: 'widget', config: { title: 'Overview', mappings: { Overview: 'Overview' }, requested: { columns: [{ name: 'Overview', title: 'Overview' }] } } },
 ] }] } };
 i.TEMPLATE_DICTIONARIES.fr.Overview = 'Vue d’ensemble';
 i.setLanguage('fr');
@@ -82,6 +94,8 @@ eq('label translated', loc.config.tabs[0].blocks[0].config.label, 'Vue d’ensem
 eq('table name kept', loc.config.tabs[0].blocks[0].config.table, 'Overview');
 eq('column name kept', loc.config.tabs[0].blocks[0].config.column, 'Overview');
 eq('embed code kept', loc.config.tabs[0].blocks[1].config.html, 'Overview');
+eq('widget title translated', loc.config.tabs[0].blocks[2].config.title, 'Vue d’ensemble');
+eq('widget column contract kept', loc.config.tabs[0].blocks[2].config.requested.columns[0].name, 'Overview');
 eq('original untouched', tpl.config.tabs[0].title, 'Overview');
 i.setLanguage('en');
 eq('en returns as is', i.localizeTemplate(tpl), tpl);

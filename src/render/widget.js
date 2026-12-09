@@ -8,6 +8,7 @@ import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
 import { attachNestedFrame } from '../grist/widget-host.js';
 
+import { tr, trn } from '../i18n.js';
 export const WIDGET_MIN_HEIGHT = 80;
 export const WIDGET_MAX_HEIGHT = 4000;
 // Enough for a real widget to work (scripts, its own storage, forms, a popup it opens on purpose)
@@ -33,7 +34,7 @@ export function renderWidgetBlock(block, ctx) {
   if (!url) {
     return el('div', { class: 'ap-card ap-widget ap-widget--empty', dataset: { blockId: block.id }, style: { minHeight: Math.min(height, 200) + 'px' } }, [
       icon('widget'),
-      el('div', { class: 'ap-widget__hint', text: ctx?.edit?.active ? 'Add the URL of a custom widget to show it here.' : 'This widget has no URL yet.' }),
+      el('div', { class: 'ap-widget__hint', text: ctx?.edit?.active ? tr('Add the URL of a custom widget to show it here.') : tr('This widget has no URL yet.') }),
     ]);
   }
   // The address waits in data-src until the block's page is shown (mountWidgets), the way charts
@@ -44,7 +45,7 @@ export function renderWidgetBlock(block, ctx) {
     dataset: { src: url },
     sandbox: SANDBOX,
     style: { height: height + 'px' },
-    title: c.title || 'Nested widget',
+    title: c.title || tr('Nested widget'),
     allow: 'clipboard-read; clipboard-write',
   });
   attachNestedFrame(iframe, { blockId: block.id, table: c.table || null, mappings: c.mappings || {} });

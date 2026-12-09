@@ -13,8 +13,9 @@ import { icon } from '../assets/icons.js';
 import { currentSeriesColors } from '../theme/apply.js';
 import { zoneOfType, dayToEpochSeconds } from '../grist/dates.js';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+import { tr, trn } from '../i18n.js';
+const WEEKDAYS = [tr('Sun'), tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat')];
+const MONTHS = [tr('January'), tr('February'), tr('March'), tr('April'), tr('May'), tr('June'), tr('July'), tr('August'), tr('September'), tr('October'), tr('November'), tr('December')];
 
 // Grist Date/DateTime cells arrive here already turned into "YYYY-MM-DD[ HH:MM...]" strings by
 // bridge.js's getRecords() (demo data uses the same string shape natively) — parsed via explicit
@@ -98,7 +99,7 @@ export function renderCalendar(block, ctx) {
   function showPopover(anchorEl, row) {
     popover.classList.remove('is-daylist');
     popover.replaceChildren(
-      el('div', { class: 'ap-calendar__pop-title', text: cellText(row, c.titleColumn, 'Untitled') }),
+      el('div', { class: 'ap-calendar__pop-title', text: cellText(row, c.titleColumn, tr('Untitled')) }),
       ...detailRows(row),
     );
     placePopover(anchorEl);
@@ -112,7 +113,7 @@ export function renderCalendar(block, ctx) {
       el('div', { class: 'ap-calendar__pop-title',
         text: `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} · ${dayEvents.length}` }),
       ...dayEvents.map(({ r }) => el('div', { class: 'ap-calendar__pop-item' }, [
-        el('div', { class: 'ap-calendar__pop-itemtitle', text: cellText(r, c.titleColumn, 'Untitled') }),
+        el('div', { class: 'ap-calendar__pop-itemtitle', text: cellText(r, c.titleColumn, tr('Untitled')) }),
         ...detailRows(r),
       ])),
     );
@@ -145,7 +146,7 @@ export function renderCalendar(block, ctx) {
     const color = cmap ? cmap.get(cellText(row, c.colorBy)) : null;
     const pill = el('button', {
       type: 'button', class: 'ap-calendar__event', style: { '--ap-cal-dot': color || 'var(--ap-primary)' },
-      draggable: canDrag, text: cellText(row, c.titleColumn, 'Untitled'),
+      draggable: canDrag, text: cellText(row, c.titleColumn, tr('Untitled')),
     });
     pill.addEventListener('click', (e) => { e.stopPropagation(); showPopover(pill, row); });
     if (canDrag) {
@@ -203,7 +204,7 @@ export function renderCalendar(block, ctx) {
       const dayEvents = dayIndex.get(key) || [];
       const shown = dayEvents.slice(0, 3).map(({ r }) => eventPill(r, cmap));
       if (dayEvents.length > 3) {
-        const moreEl = el('button', { type: 'button', class: 'ap-calendar__more', text: `+${dayEvents.length - 3} more` });
+        const moreEl = el('button', { type: 'button', class: 'ap-calendar__more', text: tr('+{value} more', { value: dayEvents.length - 3 }) });
         moreEl.addEventListener('click', (e) => { e.stopPropagation(); showDayPopover(moreEl, d, dayEvents); });
         shown.push(moreEl);
       }
@@ -218,12 +219,12 @@ export function renderCalendar(block, ctx) {
   redraw();
 
   const nav = el('div', { class: 'ap-calendar__nav' }, [
-    el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-calendar__prev', 'aria-label': 'Previous month',
+    el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-calendar__prev', 'aria-label': tr('Previous month'),
       onClick: () => { state.view.setMonth(state.view.getMonth() - 1); closePopover(); redraw(); } }, [icon('chevron')]),
     monthLabel,
-    el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-calendar__next', 'aria-label': 'Next month',
+    el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-calendar__next', 'aria-label': tr('Next month'),
       onClick: () => { state.view.setMonth(state.view.getMonth() + 1); closePopover(); redraw(); } }, [icon('chevron')]),
-    el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', text: 'Today',
+    el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm', text: tr('Today'),
       onClick: () => { state.view = new Date(); state.view.setDate(1); closePopover(); redraw(); } }),
   ]);
 
@@ -244,7 +245,7 @@ export function renderCalendar(block, ctx) {
   });
 
   const card = el('div', { class: 'ap-card ap-calendar', dataset: { blockId: block.id } }, [
-    el('div', { class: 'ap-calendar__head' }, [el('div', { class: 'ap-calendar__title', text: c.title || 'Calendar' }), nav]),
+    el('div', { class: 'ap-calendar__head' }, [el('div', { class: 'ap-calendar__title', text: c.title || tr('Calendar') }), nav]),
     el('div', { class: 'ap-calendar__weekdays' }, WEEKDAYS.map((w) => el('span', { text: w }))),
     body,
   ]);

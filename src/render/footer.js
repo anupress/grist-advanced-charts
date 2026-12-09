@@ -4,6 +4,7 @@
 import { el } from '../util.js';
 import { brandLogo } from '../assets/icons.js';
 
+import { tr, trn } from '../i18n.js';
 export function buildFooter(config, opts = {}) {
   const f = config.footer || {};
   const links = el('div', { class: 'ap-footer__links' },
@@ -12,8 +13,8 @@ export function buildFooter(config, opts = {}) {
         onClick: (e) => { if (l.tab) { e.preventDefault(); opts.onNav?.(l.tab); } } })));
 
   const credit = el('a', { class: 'ap-footer__credit', href: 'https://anupress.com', target: '_blank', rel: 'noopener',
-    title: 'Built with ANUPRESS', onClick: (e) => e.stopPropagation() }, [
-    brandLogo(20), el('span', { html: 'Built with <b>ANUPRESS</b>' }),
+    title: tr('Built with ANUPRESS'), onClick: (e) => e.stopPropagation() }, [
+    brandLogo(20), el('span', { html: tr('Built with <b>ANUPRESS</b>') }),
   ]);
 
   const inner = el('div', { class: 'ap-footer__inner' + (opts.editing ? ' ap-editable' : '') }, [

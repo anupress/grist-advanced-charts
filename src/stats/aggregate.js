@@ -3,20 +3,21 @@
 
 import { formatCellValue, isStructuredType } from '../util.js';
 
+import { tr, trn } from '../i18n.js';
 export const AGGREGATIONS = [
-  { id: 'sum', label: 'Sum' },
-  { id: 'avg', label: 'Average' },
+  { id: 'sum', label: tr('Sum') },
+  { id: 'avg', label: tr('Average') },
   // 'count' counts every row, blanks included. That is a reasonable thing to want, but it is not
   // what "Count" on a *column* suggests, and it disagrees with Average on the same column, which
   // divides by the values that are actually there. Both are now offered under names that say which
   // is which. 'count' keeps its old behaviour so no dashboard already built changes its numbers.
-  { id: 'count', label: 'Count rows' },
-  { id: 'countv', label: 'Count values' },
-  { id: 'countd', label: 'Distinct count' },
-  { id: 'min', label: 'Minimum' },
-  { id: 'max', label: 'Maximum' },
-  { id: 'median', label: 'Median' },
-  { id: 'stdev', label: 'Std. deviation' },
+  { id: 'count', label: tr('Count rows') },
+  { id: 'countv', label: tr('Count values') },
+  { id: 'countd', label: tr('Distinct count') },
+  { id: 'min', label: tr('Minimum') },
+  { id: 'max', label: tr('Maximum') },
+  { id: 'median', label: tr('Median') },
+  { id: 'stdev', label: tr('Std. deviation') },
 ];
 
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : null; };
@@ -210,7 +211,7 @@ export function groupAggregate(rows, opts) {
     }
     const list = measures.length ? measures : ['__count'];
     series = list.map((m) => ({
-      name: m === '__count' ? 'Count' : m,
+      name: m === '__count' ? tr('Count') : m,
       data: cats.map((c) => round(aggregate((bucket.get(c) || {})[m] || [], m === '__count' ? 'count' : agg))),
     }));
   }
@@ -245,7 +246,7 @@ export function groupAggregate(rows, opts) {
 
 // Scatter / bubble: raw points, optionally grouped by a dimension.
 export function scatterPoints(rows, { x, y, size, group }) {
-  if (!group) return [{ name: y || 'Points', points: rows.map((r) => pt(r, x, y, size)) }];
+  if (!group) return [{ name: y || tr('Points'), points: rows.map((r) => pt(r, x, y, size)) }];
   const map = new Map();
   for (const r of rows) {
     const g = keyOf(r[group]);

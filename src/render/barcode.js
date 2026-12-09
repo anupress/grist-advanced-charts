@@ -13,6 +13,7 @@
 import { el, fromHTML } from '../util.js';
 import { encodeLinear, SYMBOLOGIES } from '../barcode/linear.js';
 
+import { tr, trn } from '../i18n.js';
 // The narrowest bar, in mm. 0.33 is the nominal module for EAN at 100% magnification, and a sane
 // default for Code 128 on an office printer — below about 0.25 a laser printer's toner spread
 // starts closing the gaps and hand scanners begin to struggle.
@@ -76,11 +77,11 @@ export function renderBarcode(block) {
   let content = null;
   let textParts = null;
   if (!value) {
-    content = el('div', { class: 'ap-qr__empty', text: 'Add a number or code to generate a barcode.' });
+    content = el('div', { class: 'ap-qr__empty', text: tr('Add a number or code to generate a barcode.') });
   } else {
     try {
       const result = encodeLinear(value, symbology);
-      const label = `${SYMBOLOGIES[symbology].label} barcode for ${result.displayText}`;
+      const label = tr('{label} barcode for {displayText}', { label: SYMBOLOGIES[symbology].label, displayText: result.displayText });
       content = buildSvg({
         modules: result.modules, quietZone: result.quietZone, moduleMm, heightMm,
         fg: c.fg || '#000000', bg: c.bg || '#ffffff', label,

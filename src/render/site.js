@@ -19,6 +19,7 @@ import { selectButton, mountTray } from '../print/printout.js';
 import { isPrintable } from '../print/printable.js';
 import { slicersFor, filteredProvider, applySlicerDefaults } from '../data/slicer.js';
 
+import { tr, trn } from '../i18n.js';
 export function renderSite(opts) {
   const { root, config, provider } = opts;
   const edit = opts.edit || null;
@@ -49,7 +50,7 @@ export function renderSite(opts) {
     main.append(panel);
   }
   if (!config.tabs?.length) main.append(el('div', { class: 'ap-container' }, [
-    el('div', { class: 'ap-empty', text: 'No tabs yet. Click Edit to add your first tab.' })]));
+    el('div', { class: 'ap-empty', text: tr('No tabs yet. Click Edit to add your first tab.') })]));
 
   const footer = buildFooter(config, { editing, onNav: showTab, onEditFooter: edit?.onEditFooter });
 
@@ -102,7 +103,7 @@ export function renderSite(opts) {
 
   function addBlockTile(tabId, edit) {
     const tile = el('div', { class: 'ap-block', dataset: { span: '4' } }, [
-      el('button', { class: 'ap-addblock', onClick: () => edit.onAddBlock?.(tabId) }, [icon('plus'), 'Add Section']),
+      el('button', { class: 'ap-addblock', onClick: () => edit.onAddBlock?.(tabId) }, [icon('plus'), tr('Add Section')]),
     ]);
     return tile;
   }

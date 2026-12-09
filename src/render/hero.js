@@ -5,6 +5,7 @@
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
 
+import { tr, trn } from '../i18n.js';
 const SIZE = { s: 'clamp(20px,3vw,26px)', m: 'clamp(26px,4vw,34px)', l: 'clamp(32px,5vw,44px)', xl: 'clamp(38px,6vw,56px)' };
 const FONT = {
   default: '', serif: 'Georgia, "Times New Roman", serif', sans: '"Segoe UI", system-ui, sans-serif',
@@ -46,7 +47,7 @@ export function buildHero(tab, opts = {}) {
   if (hero.enabled === false) {
     if (!editing) return null;
     const ph = el('section', { class: 'ap-hero-off ap-editable' }, [
-      icon('eye'), el('span', { text: 'Hero hidden — click to enable / edit' }), el('span', { class: 'ap-edit-tag', text: 'hero' }),
+      icon('eye'), el('span', { text: tr('Hero hidden — click to enable / edit') }), el('span', { class: 'ap-edit-tag', text: 'hero' }),
     ]);
     ph.addEventListener('click', () => opts.onEditHero?.(tab.id));
     return { el: ph, fullWidth: false };
@@ -93,7 +94,7 @@ function buildSlider(slides, hero, fullWidth) {
   ]));
   const track = el('div', { class: 'ap-slider__track' }, slideEls);
   const dots = slides.map((_, i) => el('button', { class: 'ap-slider__dot' + (i === 0 ? ' is-active' : ''),
-    'aria-label': 'Slide ' + (i + 1), onClick: (e) => { e.stopPropagation(); show(i); } }));
+    'aria-label': tr('Slide {n}', { n: i + 1 }), onClick: (e) => { e.stopPropagation(); show(i); } }));
   const dotsBar = el('div', { class: 'ap-slider__dots' }, dots);
 
   function show(i) {
@@ -101,9 +102,9 @@ function buildSlider(slides, hero, fullWidth) {
     track.style.transform = `translateX(${-idx * 100}%)`;
     dots.forEach((d, j) => d.classList.toggle('is-active', j === idx));
   }
-  const prev = el('button', { class: 'ap-slider__btn ap-slider__btn--prev', 'aria-label': 'Previous',
+  const prev = el('button', { class: 'ap-slider__btn ap-slider__btn--prev', 'aria-label': tr('Previous'),
     onClick: (e) => { e.stopPropagation(); show(idx - 1); } }, [icon('chevron')]);
-  const next = el('button', { class: 'ap-slider__btn ap-slider__btn--next', 'aria-label': 'Next',
+  const next = el('button', { class: 'ap-slider__btn ap-slider__btn--next', 'aria-label': tr('Next'),
     onClick: (e) => { e.stopPropagation(); show(idx + 1); } }, [icon('chevron')]);
 
   const root = el('section', { class: 'ap-hero-slider' + (fullWidth ? '' : ' ap-hero-slider--boxed'), style: heightStyle(hero) }, [track,

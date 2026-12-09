@@ -7,6 +7,8 @@
 // for a printout at all, and one that was picked before this rule is left out with a note rather
 // than printed empty. Kept apart from printout.js so the renderer can ask without importing it.
 
+import { tr, trn } from '../i18n.js';
+
 const UNPRINTABLE = new Set(['embed', 'widget']);
 
 export const isPrintable = (block) => !!block && !UNPRINTABLE.has(block.type);
@@ -15,6 +17,6 @@ export const isPrintable = (block) => !!block && !UNPRINTABLE.has(block.type);
 export function unprintableReason(block) {
   if (!block || isPrintable(block)) return null;
   return block.type === 'widget'
-    ? 'A nested widget lives in its own frame and cannot be printed from here.'
-    : 'An embedded frame cannot be printed from here.';
+    ? tr('A nested widget lives in its own frame and cannot be printed from here.')
+    : tr('An embedded frame cannot be printed from here.');
 }

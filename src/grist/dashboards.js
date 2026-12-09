@@ -14,8 +14,10 @@
 //
 // Pure: no Grist calls here, so a test can hold every key shape against a fake table.
 
+import { tr, trn } from '../i18n.js';
+
 export const DEFAULT_DASHBOARD = 'site';
-export const DEFAULT_NAME = 'Main dashboard';
+export const DEFAULT_NAME = tr('Main dashboard');
 export const REGISTRY_KEY = 'dashboards';
 export const POINTER_OPTION = 'anupressDashboard';
 const OPTION_BASE = 'anupressSiteConfig';

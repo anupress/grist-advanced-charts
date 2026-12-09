@@ -5,6 +5,7 @@
 import { el, escapeHtml, interpolate, formatCellValue } from '../util.js';
 import { currentSeriesColors, onColor, readableInk } from '../theme/apply.js';
 
+import { tr, trn } from '../i18n.js';
 // `__apLeaflet` is captured in index.html the instant after leaflet.js and its cluster plugin have
 // run, so it is the reference we trust. `window.L` is the fallback, and it is a fallback rather
 // than the source because a single-letter global is the easiest name on a page to lose: the
@@ -67,7 +68,7 @@ export function buildMapCard(block, ctx) {
   const card = el('div', { class: 'ap-card ap-mapcard', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-chartcard__head' }, [
       el('div', {}, [
-        el('div', { class: 'ap-chartcard__title', text: c.title || 'Map' }),
+        el('div', { class: 'ap-chartcard__title', text: c.title || tr('Map') }),
         el('div', { class: 'ap-chartcard__sub ap-map-count' }),
       ]),
     ]),
@@ -166,7 +167,7 @@ function mountOne(container) {
     // works for a widget shipped to everyone.
     const layers = { Street: street, Terrain: topo };
     if (c.tileUrl && /^https:\/\//i.test(c.tileUrl)) {
-      layers[c.tileLabel || 'Satellite'] = Lf.tileLayer(c.tileUrl, {
+      layers[c.tileLabel || tr('Satellite')] = Lf.tileLayer(c.tileUrl, {
         attribution: c.tileAttribution || '', maxZoom: 19,
         maxNativeZoom: Number(c.tileMaxZoom) || 19,
       });
@@ -247,7 +248,7 @@ function mountOne(container) {
   if (countEl) {
     const legend = Object.entries(groupColors).slice(0, 8)
       .map(([n, col]) => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${col}"></span>${escapeHtml(n)}</span>`).join('');
-    const tpl = c.subtitle || '%count mapped · %missing without coordinates';
+    const tpl = c.subtitle || tr('%count mapped · %missing without coordinates');
     const text = interpolate(tpl, { count: points.length, missing, total: rows.length });
     countEl.innerHTML = `<span>${escapeHtml(text)}</span>` + (legend ? ` &nbsp; ${legend}` : '');
   }

@@ -11,6 +11,8 @@
 // takes padding, background, border and shadow, which the page's own card styles already live on;
 // and inside a Grid block the cell is the grid item, so spans and alignment go there.
 
+import { tr, trn } from '../i18n.js';
+
 export const SHADOWS = ['default', 'none', 'soft', 'bold'];
 export const ALIGNS = ['stretch', 'start', 'center', 'end'];
 export const MAX_SPAN = 4;
@@ -25,7 +27,7 @@ const px = (v, max) => { const n = num(v, max); return n === null || n === 0 ? n
 const sides = (box, max) => {
   const out = {};
   if (!box || typeof box !== 'object') return out;
-  for (const [k, prop] of [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']]) {
+  for (const [k, prop] of [['t', tr('Top')], ['r', tr('Right')], ['b', tr('Bottom')], ['l', tr('Left')]]) {
     const v = px(box[k], max);
     if (v) out[prop] = v;
   }
@@ -80,9 +82,9 @@ export function styleFor(style, { nested = false } = {}) {
 
   const hide = s.hide && typeof s.hide === 'object' ? s.hide : {};
   const hiddenOn = [];
-  if (hide.phone) { classes.push('ap-hide-phone'); hiddenOn.push('phones'); }
-  if (hide.tablet) { classes.push('ap-hide-tablet'); hiddenOn.push('tablets'); }
-  if (hide.desktop) { classes.push('ap-hide-desktop'); hiddenOn.push('desktops'); }
+  if (hide.phone) { classes.push('ap-hide-phone'); hiddenOn.push(tr('phones')); }
+  if (hide.tablet) { classes.push('ap-hide-tablet'); hiddenOn.push(tr('tablets')); }
+  if (hide.desktop) { classes.push('ap-hide-desktop'); hiddenOn.push(tr('desktops')); }
   if (typeof s.cssClass === 'string') for (const c of s.cssClass.split(/\s+/)) if (c && !SAFE_ID.test(c)) classes.push(c);
 
   const z = num(s.zIndex, 999, -1);
@@ -100,7 +102,7 @@ export function applyBlockStyle(style, { wrap, inner, cell, nested }) {
     for (const c of r.classes) wrap.classList.add(c);
     if (r.id) wrap.id = r.id;
     // In edit mode the block stays visible and faded, with this label, so it can still be reached.
-    if (r.hiddenOn.length) wrap.dataset.apHidden = 'Hidden on ' + r.hiddenOn.join(', ');
+    if (r.hiddenOn.length) wrap.dataset.apHidden = tr('Hidden on {devices}', { devices: r.hiddenOn.join(', ') });
   }
   if (inner) Object.assign(inner.style, r.inner);
   if (cell) Object.assign(cell.style, r.cell);
