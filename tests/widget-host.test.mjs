@@ -203,5 +203,24 @@ const d = frame('blkD');
 d.send({ mtype: 5 });
 ok(!_internals.handleMessage({ data: { mtype: 5 }, source: a.win }), 'a removed frame is forgotten');
 
+// Blocks are built detached and inserted together: every one of them must still be matched, not
+// only the last (each attach used to prune the earlier, not-yet-connected ones).
+{
+  const built = ['m1', 'm2', 'm3'].map((id) => {
+    const inbox = [];
+    const win = { postMessage: (m) => inbox.push(m) };
+    const iframe = { contentWindow: win, isConnected: false };
+    attachNestedFrame(iframe, { blockId: id, table: 'People' });
+    return { win, iframe, inbox };
+  });
+  built.forEach((b) => { b.iframe.isConnected = true; });
+  for (const b of built) window.onmessage({ data: { mtype: 1, reqId: 1, iface: 'GristView', meth: 'fetchSelectedTable', args: [{}] }, source: b.win });
+  await tick(); await tick(); await tick();
+  ok(built.every((b) => b.inbox.find((m) => m.reqId === 1)?.mtype === 2), 'every block built before insertion gets its rows, not only the last');
+  built[0].iframe.isConnected = false;
+  frame('later');
+  ok(!_internals.handleMessage({ data: { mtype: 5 }, source: { postMessage() {} } }), 'an unknown window still is not matched');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

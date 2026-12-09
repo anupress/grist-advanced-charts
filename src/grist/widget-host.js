@@ -100,8 +100,15 @@ export function requestedColumns(blockId) {
 }
 
 // Frames come and go with every render; a registry keyed by their windows must not keep the dead.
+// A pending frame is dropped only once it has been seen in the document and left it: blocks are
+// built detached and inserted together, so "not connected yet" is not "gone" (dropping those kept
+// only the last widget block of a page, and every other one waited for data forever).
 function prune() {
-  for (let i = pendingFrames.length - 1; i >= 0; i--) if (!pendingFrames[i].iframe.isConnected) pendingFrames.splice(i, 1);
+  for (let i = pendingFrames.length - 1; i >= 0; i--) {
+    const p = pendingFrames[i];
+    if (p.iframe.isConnected) p.seen = true;
+    else if (p.seen) pendingFrames.splice(i, 1);
+  }
   for (const [win, en] of frames) if (!en.iframe.isConnected) frames.delete(win);
 }
 
