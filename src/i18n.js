@@ -6,14 +6,17 @@
 // forgotten string is visible rather than blank. Placeholders are written {name}. A message that
 // depends on a count has `_one` / `_other` (and `_few`, `_many`… where the language needs them)
 // variants, picked by Intl.PluralRules — the same convention i18next and Weblate use, so the
-// dictionaries can later be handed to translators as they are.
+// dictionaries can later be handed to translators as they are. One flat JSON file per language in
+// src/i18n/, keyed <area>.<message>; en.json is the reference and must hold every key.
 //
 // Which language: Grist's ?language= (the reader's Grist interface language), then the language of
 // Grist's ?culture= (the document locale), then the browser. Anything without a dictionary falls
 // back to English.
 
-import en from './i18n/en.js';
-import fr from './i18n/fr.js';
+// JSON modules (import attributes): Chrome/Edge 123+, Firefox 138+, Safari 17.2+ when src/ runs
+// unbundled; the production build inlines them, so dist/ has no such requirement.
+import en from './i18n/en.json' with { type: 'json' };
+import fr from './i18n/fr.json' with { type: 'json' };
 
 export const DICTIONARIES = { en, fr };
 export const DEFAULT_LANG = 'en';
