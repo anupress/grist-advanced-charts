@@ -184,4 +184,8 @@ export function applyDesign(design = {}, rootEl) {
   if (design.fontScale && Number(design.fontScale) !== 1) {
     FS_KEYS.forEach((k, i) => s.setProperty(k, Math.round(FS_BASE[i] * design.fontScale) + 'px'));
   } else { FS_KEYS.forEach((k) => s.removeProperty(k)); }
+  // The "Line" / "Funnel" chip at the top right of a chart card says how the chart was built, which
+  // helps while designing and is noise on a published page. Shown unless switched off (site.css).
+  if (design.chartTypeChip === false) root.dataset.apChartType = 'hidden';
+  else delete root.dataset.apChartType;
 }

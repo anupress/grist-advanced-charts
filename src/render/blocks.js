@@ -285,7 +285,7 @@ function renderChartCard(block, ctx) {
   const head = el('div', { class: 'ap-chartcard__head' }, [
     el('div', {}, [ el('div', { class: 'ap-chartcard__title', text: c.title || 'Chart' }),
       el('div', { class: 'ap-chartcard__sub', text: sub }) ]),
-    el('span', { class: 'ap-chip' }, [ chartIcon(c.chartType || 'column'),
+    el('span', { class: 'ap-chip ap-chartcard__type' }, [ chartIcon(c.chartType || 'column'),
       el('span', { text: getChartType(c.chartType).label }) ]),
   ]);
   const chartEl = el('div', { class: 'ap-chart' });

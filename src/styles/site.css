@@ -135,6 +135,7 @@
 /* ---- Chart card ---- */
 .ap-chartcard { display: flex; flex-direction: column; height: 100%; padding: 16px 18px 12px; border-radius: var(--ap-radius); }
 .ap-chartcard__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+[data-ap-chart-type="hidden"] .ap-chartcard__type { display: none; }
 .ap-chartcard__title { font-size: var(--ap-fs-md); font-weight: 700; }
 .ap-chartcard__sub { font-size: var(--ap-fs-xs); color: var(--ap-text-mute); }
 .ap-chart { width: 100%; min-height: 280px; flex: 1; }

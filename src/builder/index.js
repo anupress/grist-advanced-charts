@@ -484,6 +484,9 @@ function openDesignPanel() {
     field('Content width', segmented([{ value: 960, label: 'Narrow' }, { value: 1180, label: 'Medium' }, { value: 1400, label: 'Wide' }, { value: 'full', label: 'Full' }], d.maxw ?? 1180, (v) => { d.maxw = v; apply(); })),
     field('Shadows', segmented([{ value: 'flat', label: 'Flat' }, { value: 'soft', label: 'Soft' }, { value: 'bold', label: 'Bold' }], d.shadow || 'soft', (v) => { d.shadow = v; apply(); })),
     field('Text size', segmented([{ value: 0.92, label: 'Small' }, { value: 1, label: 'Normal' }, { value: 1.12, label: 'Large' }], d.fontScale ?? 1, (v) => { d.fontScale = Number(v); apply(); })),
+    field('Chart type labels', segmented([{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }], d.chartTypeChip === false ? 'hide' : 'show',
+      (v) => { if (v === 'hide') d.chartTypeChip = false; else delete d.chartTypeChip; apply(); }),
+      'The small “Line”, “Funnel”… tag at the top right of every chart.'),
     el('p', { class: 'ap-muted', style: { fontSize: '12px', marginTop: '6px' }, text: 'These apply site-wide, in both light and dark themes.' }),
   ], footer: settingsFooter() });
 }
