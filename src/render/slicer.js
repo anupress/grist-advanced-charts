@@ -11,7 +11,7 @@
 
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection } from '../data/slicer.js';
+import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey } from '../data/slicer.js';
 
 import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
@@ -24,13 +24,14 @@ export function renderSlicer(block, ctx) {
   const table = c.table || ctx.config?.dataTable;
   const column = c.column;
   const live = !!ctx.slicers;          // absent in the editor, where the block is a preview
-  const multi = c.multi !== false;
+  const multi = c.multi !== false && !c.required;
+  const id = slicerKey(block);
 
   const card = el('div', { class: 'ap-card ap-slicer', dataset: { blockId: block.id } });
 
   const col = column ? (base.columns(table) || []).find((x) => x.id === column) : null;
   const title = c.label || col?.label || column || tr('Filter');
-  const selected = getSelection(block.id);
+  const selected = getSelection(id);
 
   if (!table || !column) {
     card.append(
@@ -43,10 +44,12 @@ export function renderSlicer(block, ctx) {
   // The picked values are always offered, even ones the data no longer has, so whatever is
   // narrowing the page can be seen and unticked.
   const options = slicerOptions(base, table, column, { keep: selected });
+  // Always one value (a week, a year): newest first, since that is where the page opens.
+  if (c.required) options.sort((a, b) => b.label.localeCompare(a.label, undefined, { numeric: true }));
   const style = c.style === 'chips' || c.style === 'dropdown' ? c.style : (options.length > CHIP_LIMIT ? 'dropdown' : 'chips');
 
   // With `remember` on, every change (a cleared one included) is kept on this device.
-  const apply = () => { if (c.remember && live) rememberSelection(block.id); ctx.slicers?.refresh?.(); };
+  const apply = () => { if (c.remember && live) rememberSelection(id); ctx.slicers?.refresh?.(block); };
 
   // The column name as a label; the choices follow on the same row.
   card.append(el('div', { class: 'ap-slicer__head' }, [
@@ -63,16 +66,16 @@ export function renderSlicer(block, ctx) {
     if (pred) shown = allRows.filter(pred).length;
   }
   const tail = el('div', { class: 'ap-slicer__tail' }, [
-    el('div', { class: 'ap-slicer__status', role: 'status', 'aria-live': 'polite' },
+    c.showCounts === false ? null : el('div', { class: 'ap-slicer__status', role: 'status', 'aria-live': 'polite' },
       selected.size
         ? [el('strong', { text: String(shown) }), el('span', { text: ' ' + trn('of {count} row', 'of {count} rows', allRows.length) })]
         : [el('span', { text: trn('All {count} row', 'All {count} rows', allRows.length) })]),
-    selected.size
+    selected.size && !c.required
       ? el('button', {
           class: 'ap-slicer__clear', type: 'button',
           'aria-label': tr('Clear the {title} filter', { title: title }),
-          onClick: () => { clearSelection(block.id); apply(); },
-        }, [icon('close', 'ap-slicer__icon'), el('span', { text: `Clear${selected.size > 1 ? ` (${selected.size})` : ''}` })])
+          onClick: () => { clearSelection(id); apply(); },
+        }, [icon('close', 'ap-slicer__icon'), el('span', { text: tr('Clear') + (selected.size > 1 ? ` (${selected.size})` : '') })])
       : null,
   ]);
 
@@ -90,7 +93,7 @@ export function renderSlicer(block, ctx) {
         'aria-pressed': on ? 'true' : 'false', disabled: !live,
         title: o.missing ? tr('No rows have this value now') : null,
         dataset: { value: o.key },
-        onClick: () => { toggleValue(block.id, o.key, { multi }); apply(); },
+        onClick: () => { if (on && c.required) return; toggleValue(id, o.key, { multi }); apply(); },
       }, [
         el('span', { text: o.label }),
         c.showCounts !== false ? el('span', { class: 'ap-slicer__count', text: String(o.count) }) : null,
@@ -104,7 +107,7 @@ export function renderSlicer(block, ctx) {
       class: 'ap-slicer__select', multiple: multi, size: multi ? String(Math.min(8, options.length)) : null,
       'aria-label': title, disabled: !live,
     }, [
-      !multi ? el('option', { value: '', text: tr('All ({options})', { options: options.length }), selected: !selected.size }) : null,
+      !multi && !c.required ? el('option', { value: '', text: tr('All ({options})', { options: options.length }), selected: !selected.size }) : null,
       ...options.map((o) => el('option', {
         value: o.key, selected: selected.has(o.key),
         text: o.missing ? tr('{label} (not in the data now)', { label: o.label }) : (c.showCounts !== false ? tr('{label} ({count})', { label: o.label, count: o.count }) : o.label),
@@ -113,8 +116,8 @@ export function renderSlicer(block, ctx) {
     sel.addEventListener('change', () => {
       const picked = [...sel.selectedOptions].map((op) => op.value).filter((v) => v !== '');
       // setSelection semantics through the same door as chips, so single/multi behave alike.
-      clearSelection(block.id);
-      for (const v of picked) toggleValue(block.id, v, { multi: true });
+      clearSelection(id);
+      for (const v of picked) toggleValue(id, v, { multi: true });
       apply();
     });
     card.append(sel);

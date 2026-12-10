@@ -291,5 +291,29 @@ eq('a scope that fails falls back to the plain key', [...store3.m.keys()], ['ap-
 S.setRememberScope(null);
 S.clearAll(); S.resetSlicerDefaults();
 
+console.log('one choice across pages, always one value, and the values before it');
+{
+  const weeks = ['2026-S51', '2026-S52', '2026-S53', '2027-S01'];
+  const T = { Weeks: weeks.map((W, i) => ({ id: i + 1, W })), Facts: weeks.flatMap((W, i) => ['A', 'B'].map((D, j) => ({ id: i * 2 + j + 1, W, D }))), Other: [{ id: 1, X: 1 }] };
+  const base = { records: (t) => T[t] || [], columns: (t) => Object.keys(T[t]?.[0] || {}).filter((k) => k !== 'id').map((id) => ({ id, label: id, type: 'Text' })) };
+  const week = (id) => ({ id, type: 'slicer', config: { table: 'Weeks', column: 'W', shared: true, required: true } });
+  const card = { id: 'card', type: 'stat', config: { table: 'Facts' } };
+  const line = { id: 'line', type: 'chart', config: { table: 'Facts', lookback: 3 } };
+  const one = { blocks: [week('w1'), card, line] }, two = { blocks: [week('w2'), card] };
+  S.applySlicerDefaults(one, { store: null, provider: base }); S.applySlicerDefaults(two, { store: null, provider: base });
+  const read = (b, tab, t = 'Facts') => [...new Set(S.filteredProvider(base, S.slicersFor(b, tab)).records(t).map((r) => r.W))];
+  eq('opens on the newest value, the year counted before the week', read(card, one), ['2027-S01']);
+  S.setSelection(S.slicerKey(one.blocks[0]), ['2026-S53']);
+  eq('a choice on one page is the choice on the other', read(card, two), ['2026-S53']);
+  eq('lookback adds the values before, never the ones after', read(line, one), ['2026-S51', '2026-S52', '2026-S53']);
+  S.setSelection('Weeks.W', ['2027-S01']);
+  eq('lookback crosses the year end', read(line, one), ['2026-S52', '2026-S53', '2027-S01']);
+  eq('an unrelated table stays whole', S.filteredProvider(base, S.slicersFor(line, one)).records('Other').length, 1);
+  S.clearAll(); S.applySlicerDefaults(one, { store: null, provider: base });
+  eq('never left without a value', S.hasSelection('Weeks.W'), true);
+  eq('without "shared", the choice stays with the block', S.slicerKey({ id: 'z', type: 'slicer', config: { table: 'Weeks', column: 'W' } }), 'z');
+  S.clearAll(); S.resetSlicerDefaults();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

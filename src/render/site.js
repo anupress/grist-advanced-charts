@@ -17,7 +17,8 @@ import { resizeChartsIn, wireGlobalResize } from '../charts/echarts-adapter.js';
 import { icon } from '../assets/icons.js';
 import { selectButton, mountTray } from '../print/printout.js';
 import { isPrintable } from '../print/printable.js';
-import { slicersFor, filteredProvider, applySlicerDefaults } from '../data/slicer.js';
+import { slicersFor, filteredProvider, applySlicerDefaults, slicerKey } from '../data/slicer.js';
+import { flattenBlocks } from '../data/grid.js';
 
 import { tr, trn } from '../i18n.js';
 export function renderSite(opts) {
@@ -63,7 +64,7 @@ export function renderSite(opts) {
   function buildPanel(tab) {
     // Before any block reads its rows: a slicer's defaults (or the reader's remembered choice)
     // have to be in place, or the first paint would show the whole table and then jump.
-    applySlicerDefaults(tab, { readerChoice: !editing });
+    applySlicerDefaults(tab, { readerChoice: !editing, provider });
     const children = [];
     const heroInfo = tab.hero ? buildHero(tab, { editing, onEditHero: edit?.onEditHero }) : null;
     if (heroInfo?.fullWidth) children.push(heroInfo.el); // full-width slider, edge to edge
@@ -83,7 +84,7 @@ export function renderSite(opts) {
       // What a slicer calls when its selection changes. Only on a live page: in the editor the
       // slicer is a preview of a control, and redrawing the tab under the author mid-edit would be
       // the block fighting the person configuring it.
-      slicers: editing ? null : { refresh: () => refreshTab(tab.id) },
+      slicers: editing ? null : { refresh: (slicer) => refreshTabs(tab.id, slicerKey(slicer)) },
       edit: editing ? {
         active: true, onEditBlock: edit?.onEditBlock, onDeleteBlock: edit?.onDeleteBlock, onAddInGrid: edit?.onAddInGrid } : null };
     // A block inside a Grid block is narrowed by the same slicers, on its own terms: a chart of
@@ -106,6 +107,13 @@ export function renderSite(opts) {
       el('button', { class: 'ap-addblock', onClick: () => edit.onAddBlock?.(tabId) }, [icon('plus'), tr('Add Section')]),
     ]);
     return tile;
+  }
+
+  // A choice shared between pages (slicerKey) redraws every page that shows it, not only this one.
+  function refreshTabs(id, key) {
+    for (const t of config.tabs || []) {
+      if (t.id === id || flattenBlocks(t.blocks).some((b) => b.type === 'slicer' && slicerKey(b) === key)) refreshTab(t.id);
+    }
   }
 
   /**

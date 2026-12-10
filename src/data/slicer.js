@@ -58,6 +58,17 @@ export function toggleValue(blockId, value, { multi = true } = {}) {
 export function clearSelection(blockId) { selections.delete(blockId); }
 export function clearAll() { selections.clear(); }
 
+/**
+ * The name a slicer's choice is kept under: its own id, or its table and column when the author
+ * ticked "Same choice on every page" (config.shared). Two such slicers on two pages are one choice
+ * shown twice, without sharing a block id, which the editor and the printout rely on.
+ */
+export function slicerKey(block) {
+  const c = block?.config || {};
+  return c.shared && c.table && c.column ? `${c.table}.${c.column}` : block?.id;
+}
+const inOrder = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+
 // ---- what a page opens with --------------------------------------------------------------------
 //
 // Two things can set a slicer before the reader touches it: the author's defaults
@@ -100,19 +111,27 @@ export function forgetSelection(blockId, store = storage()) {
 // readerChoice: false while the author edits. The editor shows the page as it opens, with the author's defaults picked (it used to
 // show the whole table, so a Year slicer opening on 2026 sat over cards adding up every year: the Glutbohne case study, 3.10.8),
 // but not a reader's remembered choice, which belongs to the published page.
-export function applySlicerDefaults(tab, { store = storage(), force = false, readerChoice = true } = {}) {
+// provider: for a slicer that always keeps one value (config.required). With nothing chosen it
+// opens on the newest value, so a page of running totals per week never adds the weeks up.
+export function applySlicerDefaults(tab, { store = storage(), force = false, readerChoice = true, provider = null } = {}) {
   for (const b of flattenBlocks(tab?.blocks)) {
     if (b.type !== 'slicer') continue;
     const c = b.config || {};
+    const id = slicerKey(b);
     const signature = JSON.stringify([Array.isArray(c.defaults) ? c.defaults : null, !!c.remember && readerChoice]);
-    const prev = initialised.get(b.id);
+    const prev = initialised.get(id);
     if (prev === signature && !force) continue;
-    initialised.set(b.id, signature);
-    const remembered = c.remember && readerChoice ? readRemembered(b.id, store) : null;
-    if (Array.isArray(remembered)) { setSelection(b.id, remembered); continue; }
-    if (Array.isArray(c.defaults) && c.defaults.length) setSelection(b.id, c.defaults);
+    initialised.set(id, signature);
+    const remembered = c.remember && readerChoice ? readRemembered(id, store) : null;
+    if (Array.isArray(remembered)) { setSelection(id, remembered); continue; }
+    if (Array.isArray(c.defaults) && c.defaults.length) setSelection(id, c.defaults);
     // defaults taken away in the editor: the page opens whole again, rather than keeping the old pick
-    else if (prev && JSON.parse(prev)[0]?.length) setSelection(b.id, []);
+    else if (prev && JSON.parse(prev)[0]?.length) setSelection(id, []);
+  }
+  for (const b of provider ? flattenBlocks(tab?.blocks) : []) {
+    if (b.type !== 'slicer' || !b.config?.required || hasSelection(slicerKey(b))) continue;
+    const newest = slicerOptions(provider, b.config.table, b.config.column).sort((x, y) => inOrder(y.label, x.label))[0];
+    if (newest) setSelection(slicerKey(b), [newest.key]);
   }
 }
 export function resetSlicerDefaults() { initialised.clear(); }
@@ -130,6 +149,17 @@ const matcher = (wanted) => (cell) => cellValues(cell).some((x) => wanted.has(ke
 const isRef = (col) => !!col?.refTable;
 
 /**
+ * The picked value and the ones just before it in the target table, `n` in all: what a chart over
+ * time needs beside cards that show one week. Counted on values present, so a year end is no gap.
+ */
+function withPrevious(values, n, targetTable, cols, { table, column }, base) {
+  if (targetTable !== table && !cols.some((c) => c.id === column)) return values;
+  const upTo = [...values].sort(inOrder).pop();
+  const all = new Set((base?.records?.(targetTable) || []).flatMap((r) => cellValues(r[column]).map(key)));
+  return new Set([...all].filter((v) => inOrder(v, upTo) <= 0).sort(inOrder).slice(-n));
+}
+
+/**
  * The predicate that applies a slicer to one table, or null if it does not apply.
  *
  * `base` is the UNFILTERED provider: rule 4 needs the slicer's own table whole to find which of
@@ -139,7 +169,7 @@ export function resolveFilter(slicer, targetTable, targetCols, base) {
   const { table, column, values } = slicer;
   if (!table || !column || !values?.size || !targetTable) return null;
   const cols = targetCols || [];
-  const want = matcher(values);
+  const want = matcher(slicer.lookback > 1 ? withPrevious(values, slicer.lookback, targetTable, cols, slicer, base) : values);
 
   // 1. Same table.
   if (targetTable === table) return (row) => want(row[column]);
@@ -180,9 +210,10 @@ export function resolveFilter(slicer, targetTable, targetCols, base) {
  */
 export function slicersFor(block, tab) {
   return flattenBlocks(tab?.blocks)
-    .filter((b) => b.type === 'slicer' && b.id !== block.id && block.type !== 'slicer' && hasSelection(b.id))
+    .filter((b) => b.type === 'slicer' && b.id !== block.id && block.type !== 'slicer' && hasSelection(slicerKey(b)))
     .filter((b) => !Array.isArray(b.config?.targets) || b.config.targets.includes(block.id))
-    .map((b) => ({ id: b.id, table: b.config.table, column: b.config.column, values: getSelection(b.id) }));
+    .map((b) => ({ id: b.id, table: b.config.table, column: b.config.column, values: getSelection(slicerKey(b)),
+      ...(b.config.required && block.config?.lookback > 1 ? { lookback: Number(block.config.lookback) } : {}) }));
 }
 
 /**
