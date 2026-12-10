@@ -235,8 +235,10 @@ function openChartEditor(block, ctx) {
   function optionsBlock() {
     const type = wb.config.chartType;
     const box = el('div');
-    if (CARTESIAN.has(type)) {
+    if (CARTESIAN.has(type) || type === 'funnel') {
       box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; refreshPreview(); }));
+    }
+    if (CARTESIAN.has(type)) {
       box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
       if (type === 'line' || type === 'area') box.append(checkboxRow(tr('Smooth curve'), wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
 
