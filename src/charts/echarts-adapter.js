@@ -221,7 +221,9 @@ function funnelOption(data, colors, { staged = false, showValues = false } = {})
         return `${head}<br/>${tr('{rate} of {stage}', { rate: step, stage: rows[p.dataIndex - 1].name })}<br/>${tr('{rate} of {stage}', { rate: all, stage: rows[0].name })}`;
       } },
     legend: legendCfg(!showValues),
-    series: [{ type: 'funnel', ...(showValues ? { left: 8, right: '45%', top: 8 } : { left: '8%', right: '8%', top: 40 }), bottom: 8, minSize: '14%', gap: 2,
+    // ECharts spreads the widths between minSize and the full width, so 14% draws a stage worth 1% of
+    // the first at 15%. Beside its figure that reads as wrong: 4px only keeps a tiny stage visible.
+    series: [{ type: 'funnel', ...(showValues ? { left: 8, right: '45%', top: 8, minSize: 4 } : { left: '8%', right: '8%', top: 40, minSize: '14%' }), bottom: 8, gap: 2,
       sort: staged ? 'none' : 'descending',
       label, labelLine: { show: showValues, length: 48, lineStyle: { color: gridLine() } },
       itemStyle: { borderColor: readVar('--ap-surface') || '#fff', borderWidth: 1 }, data: rows }] };

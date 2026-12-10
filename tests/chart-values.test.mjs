@@ -37,6 +37,7 @@ ok('funnel: value under the first stage', said(shown, 0) === 'Received\n200');
 ok('funnel: value before the rate', /^Paid\n50 · 25\s?%$/.test(said(shown, 1)));
 ok('funnel: values replace the legend, in a readable colour', !shown.legend.show && shown.series[0].label.color !== '#fff');
 ok('funnel by category: value, no rate', /^North\n1.?500$/.test(said(opt({ chartType: 'funnel', showValues: true }), 0)));
+ok('funnel: widths follow the figures when they are shown', shown.series[0].minSize === 4 && plain.series[0].minSize === '14%');
 
 console.log(`chart-values: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
