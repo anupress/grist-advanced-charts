@@ -26,18 +26,18 @@ ok('horizontal bar: room on the right', bar.grid.right === 48);
 ok('stacked: inside each segment', opt({ chartType: 'column', showValues: true, stacked: true }).series[0].label.position === 'inside');
 ok('line: shown above the point', opt({ chartType: 'line', showValues: true }).series[0].label.position === 'top');
 
-// A funnel: as before by default; "Show values" puts each figure, then the rate, beside its stage.
+// A funnel: names and rates by default; "Show values" puts each figure, then the rate, beside its stage.
 const funnel = (extra) => buildOption({ id: 'f', type: 'chart', config: { chartType: 'funnel', dims: [], measures: ['A', 'B'], agg: 'sum', ...extra } },
   { rows: [{ A: 200, B: 50 }], columns: [{ id: 'A', label: 'Received' }, { id: 'B', label: 'Paid' }] });
 const said = (o, i) => { const s = o.series[0]; return s.label.formatter({ name: s.data[i].name, value: s.data[i].value, dataIndex: i }); };
 const plain = funnel({}), shown = funnel({ showValues: true });
-ok('funnel: unchanged by default', said(plain, 0) === 'Received' && /^Paid · 25\s?%$/.test(said(plain, 1))
+ok('funnel: no values by default', said(plain, 0) === 'Received' && /^Paid · 25\s?%$/.test(said(plain, 1))
   && plain.legend.show && !plain.series[0].labelLine.show && plain.series[0].right === '8%');
 ok('funnel: value under the first stage', said(shown, 0) === 'Received\n200');
 ok('funnel: value before the rate', /^Paid\n50 · 25\s?%$/.test(said(shown, 1)));
 ok('funnel: values replace the legend, in a readable colour', !shown.legend.show && shown.series[0].label.color !== '#fff');
 ok('funnel by category: value, no rate', /^North\n1.?500$/.test(said(opt({ chartType: 'funnel', showValues: true }), 0)));
-ok('funnel: widths follow the figures when they are shown', shown.series[0].minSize === 4 && plain.series[0].minSize === '14%');
+ok('funnel: widths follow the figures', shown.series[0].minSize === 4 && plain.series[0].minSize === 4);
 
 console.log(`chart-values: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
