@@ -1228,9 +1228,9 @@ function openEmbedEditor(block, ctx) {
     trustHost.replaceChildren(el('div', { class: 'ap-trust' + (on ? ' ap-trust--warn' : '') }, [
       icon(on ? 'shield' : 'code'),
       el('div', {}, [
-        el('strong', { text: on ? tr('Runs as a custom widget, with this dashboard\'s access to your document.') : tr('Runs in a sandboxed frame.') }),
+        el('strong', { text: on ? tr('Runs as a custom widget, read-only.') : tr('Runs in a sandboxed frame.') }),
         el('div', { class: 'ap-muted', html: on
-          ? tr('The Grist plugin API is loaded ahead of your code, so it works exactly as in a widget of your own: call <code>grist.ready({ columns: [&hellip;] })</code>, then <code>grist.onRecords(&hellip;)</code>. Your code can read the table you pick for it; writing to the document and reading other tables are blocked. You\'re responsible for whatever you put here.')
+          ? tr('The Grist plugin API is loaded ahead of your code, so it works as in a widget of your own: call <code>grist.ready({ columns: [&hellip;] })</code>, then <code>grist.onRecords(&hellip;)</code>. Your code can read the table you pick for it. Writing to the document and reading other tables are blocked. You\'re responsible for whatever you put here.')
           : tr('Your HTML, CSS and JavaScript run isolated from this widget and your Grist data — they can\'t read your tables, this widget\'s settings, or the page around them. You\'re responsible for whatever you put here.') }),
       ]),
     ]));

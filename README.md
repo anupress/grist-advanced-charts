@@ -81,9 +81,9 @@ and boundaries from a configured GeoJSON host. Each host sees the viewer’s IP 
 requests also identify the viewed area. The widget joins table values to boundaries locally.
 The HTML/CSS/JS block runs in a sandboxed frame that cannot reach your document unless you
 switch on its Grist access. Nested widgets (a Widget block, or that block with Grist access) are
-read-only: they read the table chosen for them, and writing to the document or reading other tables
-is blocked. They still receive that table's data, so only add ones you trust. Each time you click **Edit**, a consent screen states all of this before anything
-happens.
+read-only: they read the table chosen for them, and writing to the document or reading other
+tables is blocked. They still receive that table’s data, so only add ones you trust. Each time
+you click **Edit**, a consent screen states all of this before anything happens.
 
 ## Documentation
 
