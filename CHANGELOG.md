@@ -3,6 +3,34 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.15.0 — values on funnels, and one filter choice on every page
+
+Both come from Romain Thoyer, with tests.
+
+- **Funnels can show their values.** Show values now works on funnel charts too. Each stage's
+  name and figure then sit to its right, with a thin line to the stage. A funnel built from one
+  column per stage also shows the rate from the stage before. The labels take the theme's text
+  colour, so they read on a light card. Every stage is named there, so the legend goes. The
+  option is off by default.
+- **Funnel widths follow the figures.** The narrowest stage used to keep 14% of the width, so a
+  stage worth 1% of the first was drawn at 15%. Now it keeps 4 pixels. This changes every funnel:
+  the widths match the figures, and the last stage ends in a point instead of a flat edge.
+- **One filter choice on every page.** Two new slicer options and one for charts and stat cards.
+  All three are off by default.
+  - **Same choice on every page with this slicer.** Slicers on the same table and column that
+    have it share one choice. A week picked on one page is picked on the others.
+  - **Always keep one value.** The slicer opens on the newest value and can't be emptied, so it
+    has no Clear button and no All option. Numbers go by value. Other values go by what they
+    show, with the digits compared as numbers, so 2026-S10 comes after 2026-S9 and dates go by
+    date. The list shows the newest 200 values.
+  - **Values up to the slicer's choice**, on charts and stat cards beside such a slicer. 8 shows
+    the chosen week and the seven before it, so a chart of weekly running totals keeps its
+    history while the cards show one week.
+- **"Show how many rows each choice has" also hides the row count.** With it off, a slicer now
+  hides its "4 of 48 rows" line too, not only the count beside each value.
+- **Clear is translated** into French and German.
+- **Everything else is as before.**
+
 ## 3.14.0 — French and German, area maps, values on charts, and read-only nested widgets
 
 All five come from Romain Thoyer, with tests.
