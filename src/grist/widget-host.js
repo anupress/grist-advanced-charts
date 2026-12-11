@@ -170,7 +170,7 @@ async function welcome(entry) {
   if (theme) post(entry.win, { mtype: CUSTOM, data: { theme, fromReady: true } });
   let options = null;
   try { options = await loadOptions(entry); } catch { options = null; }
-  const settings = { accessLevel: lastSettings?.accessLevel || (live() ? 'full' : 'none') };
+  const settings = { accessLevel: live() ? 'read table' : 'none' };   // see NESTED_ALLOWED
   if (lastSettings?.linking) settings.linking = lastSettings.linking;
   post(entry.win, { mtype: CUSTOM, data: { options: options ?? null, settings, fromReady: true } });
   const tableId = entry.table || lastTableId;
@@ -200,8 +200,15 @@ function fromNested(entry, msg) {
   if (iface === 'WidgetAPI') { handleOptions(entry, meth, args, reply, fail); return; }
   if (!live()) return fail(tr('This page is not inside a Grist document, so there is no data to read.'), 'AP_NO_GRIST');
   if (iface === 'GristView' && entry.table) { ownTableCall(entry, meth, args, reply, fail); return; }
+  // A nested frame runs code that any editor of the document can put there, with the rights of
+  // whoever is viewing. So only reads of its own table and cursor moves go up; writes
+  // (applyUserActions…) and reads of other tables (GristDocAPI.fetchTable, listTables…) are refused.
+  if (iface !== 'GristView' || !NESTED_ALLOWED.has(meth)) {
+    return fail(`Blocked: nested widgets may only read their own table (${iface}.${meth}).`, 'AP_BLOCKED');
+  }
   relay(entry, msg);
 }
+const NESTED_ALLOWED = new Set(['fetchSelectedTable', 'fetchSelectedRecord', 'allowSelectBy', 'setSelectedRows', 'setCursorPos']);
 
 function relay(entry, msg, after) {
   if (msg.reqId === undefined) { post(window.parent, msg); return; }

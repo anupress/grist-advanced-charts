@@ -104,7 +104,7 @@ ok(up.length === 0, 'a nested ready never goes up to Grist');
 ok(a.inbox.some((m) => m.data?.theme?.appearance === 'dark'), 'the last theme is replayed to a frame that says ready');
 ok(!a.inbox.some((m) => m.data?.theme?.colors?.text === '#eee'), 'once Grist has sent a theme, the page fallback is not used');
 const settingsMsg = a.inbox.find((m) => m.data?.settings);
-ok(settingsMsg && settingsMsg.data.settings.accessLevel === 'full' && settingsMsg.data.options === null, 'access and (empty) options are announced');
+ok(settingsMsg && settingsMsg.data.settings.accessLevel === 'read table' && settingsMsg.data.options === null, 'access and (empty) options are announced');
 ok(a.inbox.some((m) => m.data?.tableId === 'Sales' && m.data.dataChange), 'the linked table is announced to a frame without its own');
 ok(!apiSeen.some((m) => m.mtype === 5), 'the nested ready is kept away from our own client');
 
@@ -125,7 +125,7 @@ ok(!apiSeen.some((m) => m.reqId === up[0].reqId), 'the relayed answer is kept aw
 void consumed;
 
 // an error from Grist travels the same road
-a.send({ mtype: 1, reqId: 4, iface: 'GristDocAPI', mdest: 'grist', meth: 'fetchTable', args: ['Nope'] });
+a.send({ mtype: 1, reqId: 4, iface: 'GristView', meth: 'fetchSelectedRecord', args: [99] });
 fromGrist({ mtype: 3, reqId: up[1].reqId, mesg: 'no such table', code: 'X' });
 ok(a.inbox.some((m) => m.reqId === 4 && m.mtype === 3 && m.mesg === 'no such table'), 'errors come back too');
 
@@ -133,6 +133,18 @@ ok(a.inbox.some((m) => m.reqId === 4 && m.mtype === 3 && m.mesg === 'no such tab
 const before = up.length;
 a.send({ mtype: 1, iface: 'GristView', meth: 'setCursorPos', args: [{ rowId: 1 }] });
 ok(up.length === before + 1 && up[before].reqId === undefined, 'a call with no reqId is forwarded untouched');
+
+// read-only: writes and reads of other tables never reach Grist, and the frame is told why
+{
+  const n = up.length;
+  for (const [reqId, iface, meth] of [[40, 'GristDocAPI', 'applyUserActions'], [41, 'GristDocAPI', 'fetchTable'],
+    [42, 'GristDocAPI', 'listTables'], [43, 'GristDocAPI', 'getAccessToken'], [44, 'GristView', 'somethingNew']]) {
+    a.send({ mtype: 1, reqId, iface, mdest: 'grist', meth, args: [] });
+    ok(a.inbox.some((m) => m.reqId === reqId && m.mtype === 3 && m.code === 'AP_BLOCKED'), `${iface}.${meth} is refused`);
+  }
+  a.send({ mtype: 1, iface: 'GristDocAPI', meth: 'applyUserActions', args: [[['RemoveTable', 'Sales']]] });   // fire and forget
+  ok(up.length === n, 'no blocked call, with or without a reqId, goes up to Grist');
+}
 
 // later table changes are forwarded to frames that follow the linked table
 const n0 = a.inbox.length;

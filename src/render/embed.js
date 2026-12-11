@@ -7,8 +7,8 @@
 // Widget Builder treats the code it holds: the plugin API script is loaded ahead of the author's
 // code, and the frame is registered with grist/widget-host.js, which carries its calls to the
 // document. The sandbox is unchanged — the frame still cannot touch this page — but the person
-// switching it on is choosing to let their code read and, at full access, write the document, and
-// the editor says so.
+// switching it on is choosing to let their code read the table picked for it (read-only: see
+// NESTED_ALLOWED in widget-host.js), and the editor says so.
 
 import { el } from '../util.js';
 import { attachNestedFrame, pluginApiUrl } from '../grist/widget-host.js';
