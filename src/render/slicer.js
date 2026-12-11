@@ -11,7 +11,7 @@
 
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey } from '../data/slicer.js';
+import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder } from '../data/slicer.js';
 
 import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
@@ -43,9 +43,13 @@ export function renderSlicer(block, ctx) {
 
   // The picked values are always offered, even ones the data no longer has, so whatever is
   // narrowing the page can be seen and unticked.
-  const options = slicerOptions(base, table, column, { keep: selected });
-  // Always one value (a week, a year): newest first, since that is where the page opens.
-  if (c.required) options.sort((a, b) => b.label.localeCompare(a.label, undefined, { numeric: true }));
+  let options = slicerOptions(base, table, column, { keep: selected, ...(c.required ? { limit: Infinity } : {}) });
+  // Always one value (a week, a year): newest first, since that is where the page opens, and the
+  // newest 200 rather than the 200 most frequent, which in a year of daily rows were the oldest.
+  if (c.required) {
+    const order = periodOrder(col);
+    options = options.sort((a, b) => order(b, a)).filter((o, i) => i < 200 || selected.has(o.key));
+  }
   const style = c.style === 'chips' || c.style === 'dropdown' ? c.style : (options.length > CHIP_LIMIT ? 'dropdown' : 'chips');
 
   // With `remember` on, every change (a cleared one included) is kept on this device.

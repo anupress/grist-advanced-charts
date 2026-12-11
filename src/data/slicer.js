@@ -69,6 +69,30 @@ export function slicerKey(block) {
 }
 const inOrder = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
+/**
+ * Oldest to newest, for a slicer that always keeps one value and the values before its choice.
+ * Numbers go by value, so 1,234 comes after 999. Everything else goes by its label, with the digits
+ * in it compared as numbers: dates arrive as 2026-12-05, 2026-S9 comes before 2026-S10, and a
+ * reference goes by the name it shows, not by the order its rows were added in.
+ */
+export function periodOrder(col) {
+  const byValue = /^(Numeric|Int|Currency)/i.test(String(col?.type || ''));
+  return (a, b) => {
+    if (byValue) {
+      const x = Number(a.value), y = Number(b.value);
+      if (Number.isFinite(x) && Number.isFinite(y)) return x - y;
+    }
+    return inOrder(a.label, b.label);
+  };
+}
+
+// Among every value, not the 200 most frequent that slicerOptions keeps: with a year of daily
+// rows, one each, those were the 200 OLDEST days, and the page opened on one of them.
+function newestOption(base, table, column) {
+  const col = (base.columns?.(table) || []).find((c) => c.id === column) || null;
+  return slicerOptions(base, table, column, { limit: Infinity }).sort(periodOrder(col)).pop();
+}
+
 // ---- what a page opens with --------------------------------------------------------------------
 //
 // Two things can set a slicer before the reader touches it: the author's defaults
@@ -130,7 +154,7 @@ export function applySlicerDefaults(tab, { store = storage(), force = false, rea
   }
   for (const b of provider ? flattenBlocks(tab?.blocks) : []) {
     if (b.type !== 'slicer' || !b.config?.required || hasSelection(slicerKey(b))) continue;
-    const newest = slicerOptions(provider, b.config.table, b.config.column).sort((x, y) => inOrder(y.label, x.label))[0];
+    const newest = newestOption(provider, b.config.table, b.config.column);
     if (newest) setSelection(slicerKey(b), [newest.key]);
   }
 }
@@ -154,9 +178,13 @@ const isRef = (col) => !!col?.refTable;
  */
 function withPrevious(values, n, targetTable, cols, { table, column }, base) {
   if (targetTable !== table && !cols.some((c) => c.id === column)) return values;
-  const upTo = [...values].sort(inOrder).pop();
-  const all = new Set((base?.records?.(targetTable) || []).flatMap((r) => cellValues(r[column]).map(key)));
-  return new Set([...all].filter((v) => inOrder(v, upTo) <= 0).sort(inOrder).slice(-n));
+  const col = cols.find((c) => c.id === column) || null;
+  const order = periodOrder(col);
+  // The choice as an option of its own, so it is placed even when this table has no row for it.
+  const asOption = (k) => { const value = isRef(col) && /^\d+$/.test(k) ? Number(k) : k; return { value, key: k, label: (col ? formatCategory(value, col) : '') || k }; };
+  const upTo = [...values].map(asOption).sort(order).pop();
+  const before = slicerOptions(base, targetTable, column, { limit: Infinity }).filter((o) => order(o, upTo) <= 0).sort(order);
+  return new Set(before.slice(-n).map((o) => o.key));
 }
 
 /**
