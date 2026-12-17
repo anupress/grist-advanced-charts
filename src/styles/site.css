@@ -138,7 +138,7 @@
 [data-ap-chart-type="hidden"] .ap-chartcard__type { display: none; }
 .ap-chartcard__title { font-size: var(--ap-fs-md); font-weight: 700; }
 .ap-chartcard__sub { font-size: var(--ap-fs-xs); color: var(--ap-text-mute); }
-.ap-chartcard__tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.ap-chartcard__tools { position: relative; display: flex; align-items: center; gap: 6px; flex: none; }
 /* Quiet until the pointer is on the card, always there on a touch screen. */
 .ap-chartcard__save { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: var(--ap-text-mute); cursor: pointer; opacity: 0; }
@@ -149,6 +149,8 @@
 .ap-chartcard__save:hover { background: var(--ap-bg-soft); color: var(--ap-text); }
 .ap-chartcard__save:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: 1px; }
 @media (hover: none) { .ap-chartcard__save { opacity: 1; } }
+/* With a mouse it takes no room: it floats beside the label, so titles keep their width. */
+@media (hover: hover) { .ap-chartcard__save { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; background: var(--ap-surface); } }
 .is-editing .ap-chartcard__save, .ap-sheet .ap-chartcard__save { display: none; }
 .ap-chart { width: 100%; min-height: 280px; flex: 1; }
 .ap-block[data-span="3"] .ap-chart, .ap-block[data-span="4"] .ap-chart { min-height: 220px; }
