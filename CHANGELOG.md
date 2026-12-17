@@ -3,6 +3,27 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.16.0 — full numbers on charts, sharp chart pictures, and your font pairing
+
+Asked for by a user who pastes charts into Word.
+
+- **Values can show in full.** Under Show values, tick "Show full numbers, not shortened". Column,
+  bar, line and area charts then write each value as its column does in Grist, with its currency
+  and decimals, like €90,314.25 instead of 90.31K. A column with no number format gets up to two
+  decimals, and a count stays a plain count. Where full numbers would run into each other, they
+  stand upright. Short values stay the default.
+- **A chart downloads as a sharp picture.** A new button on each chart card saves it as a PNG with
+  four times the screen's pixels, with the card's title on top. It shows when you point at the
+  card, and always on a touch screen. It is hidden while editing and on paper.
+- **Charts use your font pairing.** Chart text was drawn in the chart library's own font,
+  Microsoft YaHei on Windows, whatever Theme & colors said. Now it uses the pairing's body font,
+  which changes how every chart's text looks.
+- **Yes and No are translated.** A yes/no column now reads Oui and Non in French, and Ja and Nein
+  in German.
+- **"Yes" typed into the data editor saves as yes.** With a capital letter, "Yes" or "True" used
+  to be saved as no.
+- **Everything else is as before.**
+
 ## 3.15.0 — values on funnels, and one filter choice on every page
 
 Both come from Romain Thoyer, with tests.
