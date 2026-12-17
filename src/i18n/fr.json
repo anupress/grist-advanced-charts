@@ -1330,5 +1330,10 @@
   "Nested widgets are read-only": "Les widgets imbriqués sont en lecture seule",
   "A Widget block, or an HTML/CSS/JS block with Grist access, reads only the table chosen for it. Writing to the document and reading other tables are blocked.": "Un bloc Widget, ou un bloc HTML/CSS/JS avec accès Grist, ne lit que la table choisie pour lui. L’écriture dans le document et la lecture d’autres tables sont bloquées.",
   "{keys} and {more} more": "{keys} et {more} autres",
-  "Not on the map: {keys}": "Absents de la carte : {keys}"
+  "Not on the map: {keys}": "Absents de la carte : {keys}",
+  "Show full numbers, not shortened": "Afficher les nombres en entier, sans abréviation",
+  "Download as a sharp image": "Télécharger une image nette",
+  "Download {title} as an image": "Télécharger « {title} » en image",
+  "Yes": "Oui",
+  "No": "Non"
 }

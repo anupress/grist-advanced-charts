@@ -244,7 +244,11 @@ function openChartEditor(block, ctx) {
     const type = wb.config.chartType;
     const box = el('div');
     if (CARTESIAN.has(type) || type === 'funnel') {
-      box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; refreshPreview(); }));
+      // A funnel writes its figures in full already, so only the other charts get the choice.
+      const fullRow = CARTESIAN.has(type) ? checkboxRow(tr('Show full numbers, not shortened'), !!wb.config.fullValues, (v) => { if (v) wb.config.fullValues = true; else delete wb.config.fullValues; refreshPreview(); }) : null;
+      if (fullRow) { fullRow.style.marginLeft = '24px'; if (!wb.config.showValues) fullRow.style.display = 'none'; }
+      box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; if (fullRow) fullRow.style.display = v ? '' : 'none'; refreshPreview(); }));
+      if (fullRow) box.append(fullRow);
     }
     if (CARTESIAN.has(type)) {
       box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));

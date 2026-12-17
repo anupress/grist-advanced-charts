@@ -140,10 +140,11 @@ export function lockedNote(formulaCount, refCount) {
 // What to send to Grist for a typed column. Grist stores numbers as numbers and dates as epoch
 // seconds; handing it the raw string from an <input> would store text into a numeric column and
 // quietly break every aggregation reading it.
-function coerce(value, col) {
+export function coerce(value, col) {
   const raw = value == null ? '' : String(value).trim();
   if (raw === '') return null;
-  if (isBoolType(col.type)) return raw === 'true' || raw === '1' || raw === 'yes';
+  // Any case, and the page's own word for yes: "Yes" typed here used to be saved as false.
+  if (isBoolType(col.type)) return ['true', '1', 'yes', tr('Yes').toLowerCase()].includes(raw.toLowerCase());
   if (isNumericType(col.type)) {
     // In the document's locale: a German "9,50" is nine and a half, not 950 (the old reading kept digits and points only)
     const n = parseLocaleNumber(raw);

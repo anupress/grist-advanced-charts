@@ -1,5 +1,7 @@
 // Tiny DOM + helper kit shared across modules. No framework, no dependencies.
 
+import { tr } from './i18n.js';
+
 // Valid HTML attribute name (spec-lax): starts with letter/underscore, then letters/digits/hyphens/dots/colons/underscores.
 const ATTR_RE = /^[a-zA-Z_][\w.:-]*$/;
 
@@ -338,9 +340,9 @@ export function formatCellValue(value, col) {
   }
 
   if (/^Bool/i.test(type) || typeof value === 'boolean') {
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-    if (value === 'true' || value === 1 || value === '1') return 'Yes';
-    if (value === 'false' || value === 0 || value === '0') return 'No';
+    if (typeof value === 'boolean') return value ? tr('Yes') : tr('No');
+    if (value === 'true' || value === 1 || value === '1') return tr('Yes');
+    if (value === 'false' || value === 0 || value === '0') return tr('No');
   }
 
   if (/^(Numeric|Int|Currency)/i.test(type) && isFiniteNum(value)) {

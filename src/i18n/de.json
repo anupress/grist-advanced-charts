@@ -1330,5 +1330,10 @@
   "Nested widgets are read-only": "Eingebettete Widgets sind schreibgeschützt",
   "A Widget block, or an HTML/CSS/JS block with Grist access, reads only the table chosen for it. Writing to the document and reading other tables are blocked.": "Ein Widget-Block oder ein HTML/CSS/JS-Block mit Grist-Zugriff liest nur die für ihn gewählte Tabelle. Schreiben ins Dokument und Lesen anderer Tabellen sind gesperrt.",
   "{keys} and {more} more": "{keys} und {more} weitere",
-  "Not on the map: {keys}": "Nicht auf der Karte: {keys}"
+  "Not on the map: {keys}": "Nicht auf der Karte: {keys}",
+  "Show full numbers, not shortened": "Zahlen vollständig anzeigen, nicht gekürzt",
+  "Download as a sharp image": "Als scharfes Bild herunterladen",
+  "Download {title} as an image": "„{title}“ als Bild herunterladen",
+  "Yes": "Ja",
+  "No": "Nein"
 }

@@ -7,7 +7,7 @@ import { sanitizeToFragment } from '../security/sanitize.js';
 import { renderInvoice } from './invoice.js';
 import { icon, chartIcon, EMPTY_ART } from '../assets/icons.js';
 import { computeKpi, sparkSeries, aggregate, AGGREGATIONS, resolveDeltaBy } from '../stats/aggregate.js';
-import { renderChart, isMeasureFunnel } from '../charts/echarts-adapter.js';
+import { renderChart, isMeasureFunnel, saveChartImage } from '../charts/echarts-adapter.js';
 import { getChartType } from '../charts/catalog.js';
 import { readVar } from '../theme/apply.js';
 import { renderBreakdown } from './breakdown.js';
@@ -283,13 +283,20 @@ function renderChartCard(block, ctx) {
   const total = Math.round(m0 ? rows.reduce((s, r) => s + (parseFloat(r[m0]) || 0), 0) : rows.length);
   const sub = c.subtitle ? interpolate(c.subtitle, { count: rows.length, groups, total }) : auto;
 
-  const head = el('div', { class: 'ap-chartcard__head' }, [
-    el('div', {}, [ el('div', { class: 'ap-chartcard__title', text: c.title || tr('Chart') }),
-      el('div', { class: 'ap-chartcard__sub', text: sub }) ]),
-    el('span', { class: 'ap-chip ap-chartcard__type' }, [ chartIcon(c.chartType || 'column'),
-      el('span', { text: getChartType(c.chartType).label }) ]),
-  ]);
   const chartEl = el('div', { class: 'ap-chart' });
+  const title = c.title || tr('Chart');
+  const save = rows.length ? el('button', { class: 'ap-chartcard__save', type: 'button', title: tr('Download as a sharp image'),
+    'aria-label': tr('Download {title} as an image', { title }), onClick: () => saveChartImage(chartEl, title) }, [icon('download')]) : null;
+  const head = el('div', { class: 'ap-chartcard__head' }, [
+    el('div', {}, [ el('div', { class: 'ap-chartcard__title', text: title }),
+      el('div', { class: 'ap-chartcard__sub', text: sub }) ]),
+    // Before the label, so the label stays where it was and the block's "+" keeps the corner.
+    el('div', { class: 'ap-chartcard__tools' }, [
+      save,
+      el('span', { class: 'ap-chip ap-chartcard__type' }, [ chartIcon(c.chartType || 'column'),
+        el('span', { text: getChartType(c.chartType).label }) ]),
+    ]),
+  ]);
 
   const card = el('div', { class: 'ap-card ap-chartcard', dataset: { blockId: block.id } }, [head]);
   if (!rows.length) card.append(el('div', { class: 'ap-empty' }, [ fromHTML(EMPTY_ART), el('div', { text: tr('No data to display yet.') }) ]));

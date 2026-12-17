@@ -54,5 +54,9 @@ eq('a ChoiceList is locked too', m.applyView(
   { query: 'urgent' }).map(r => r.id), [1]);
 eq('none at all', m.lockedNote(0, 0), '');
 
+// A yes/no cell: "Yes" typed in it used to be saved as false (3.16.0).
+eq('yes, in any case', ['Yes', 'YES', 'yes', 'true', 'TRUE', '1'].map((v) => m.coerce(v, { type: 'Bool' })), [true, true, true, true, true, true]);
+eq('no, and anything else', ['No', 'false', '0', 'nope'].map((v) => m.coerce(v, { type: 'Bool' })), [false, false, false, false]);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

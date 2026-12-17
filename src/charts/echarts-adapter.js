@@ -9,7 +9,7 @@ import { groupAggregate, scatterPoints, aggregate } from '../stats/aggregate.js'
 const WHOLE_SHAPED = new Set(['pie', 'doughnut', 'treemap']);
 import { getChartType, CARTESIAN, SINGLE_SERIES } from './catalog.js';
 import { currentSeriesColors, readVar } from '../theme/apply.js';
-import { fmtNumber, pctText } from '../util.js';
+import { fmtNumber, formatCellValue, pctText, el } from '../util.js';
 
 import { tr, trn } from '../i18n.js';
 const ec = () => window.echarts;
@@ -21,6 +21,19 @@ function palette(block) {
 const axisText = () => readVar('--ap-text-soft') || '#5b6076';
 const gridLine = () => readVar('--ap-border') || '#e6e8f0';
 const fmt = (v) => fmtNumber(v, { compact: true });
+
+// "Show values" with full numbers: the value as its column writes it in Grist (currency and
+// decimals), never shortened. Without a number format it gets grouped digits and up to two
+// decimals. A count is a plain count, whatever the column is.
+const COUNTS = new Set(['count', 'countv', 'countd']);
+export function fullValue(v, col, agg) {
+  const o = col?.widgetOptions || {};
+  if (!COUNTS.has(agg) && (o.numMode || o.decimals != null || o.maxDecimals != null)) return formatCellValue(Number(v), col);
+  return fmtNumber(v, {});
+}
+// Canvas text takes no font from the page, so a chart names the theme's body font itself. Left
+// alone, ECharts writes Microsoft YaHei on Windows, whatever font pairing is picked.
+const chartFont = () => readVar('--ap-font-body') || undefined;
 
 function baseGrid(showLegend) {
   return { left: 8, right: 16, top: showLegend ? 38 : 16, bottom: 6, containLabel: true };
@@ -70,6 +83,11 @@ const valAxis = () => ({
 });
 
 export function buildOption(block, ctx) {
+  const option = chartOption(block, ctx);
+  return { ...option, textStyle: { fontFamily: chartFont(), ...option.textStyle } };
+}
+
+function chartOption(block, ctx) {
   const cfg = block.config || {};
   const rows = ctx.rows || [];
   const type = cfg.chartType || 'column';
@@ -94,6 +112,8 @@ export function buildOption(block, ctx) {
     // total and looked like all of it. Pooling the remainder keeps the circle honest. Bars and
     // lines make no such claim, so there a limit still simply means "top N".
     otherLabel: WHOLE_SHAPED.has(type) ? tr('Other') : null,
+    // Full numbers keep every decimal the column shows, not two.
+    precise: !!(cfg.showValues && cfg.fullValues),
   });
 
   // Display labels only — the aggregation above already used the raw values.
@@ -124,26 +144,44 @@ export function buildOption(block, ctx) {
   const showAllCats = catRotate > 0 && nCats <= 18;
 
   // Values on the marks, when the author asks: above a column or a line point, after a horizontal
-  // bar, and inside each segment when series are stacked, where outside they would pile up.
+  // bar, and inside each segment when series are stacked, where outside they would pile up. Short
+  // like the axis (90.31K), or in full, as their column writes them.
+  const full = !!(cfg.showValues && cfg.fullValues);
+  // Which column a value belongs to: with a second category the series share the first measure, and
+  // with no category at all each point is its own measure.
+  const columnOf = (p) => {
+    const i = !cfg.dims?.[0] ? p.dataIndex : cfg.dims?.[1] ? 0 : p.seriesIndex;
+    return ctx.columns?.find((c) => c.id === cfg.measures?.[i]);
+  };
+  const said = (p) => (p.value == null ? '' : full ? fullValue(p.value, columnOf(p), cfg.agg || 'sum') : fmt(p.value));
   const valueLabel = cfg.showValues
-    ? { show: true, fontSize: 11, formatter: (p) => (p.value == null ? '' : fmt(p.value)),
+    ? { show: true, fontSize: 11, formatter: said,
       ...(stacked && !isLineish ? { position: 'inside' } : { position: isBar ? 'right' : 'top', color: axisText() }) }
     : undefined;
+  // A full number can be wider than its column. Then every value stands upright on its mark, and
+  // the plot leaves room above the tallest one. About 6px a character at 11px.
+  const labelPx = full ? 4 + 6 * Math.max(0, ...g.series.flatMap((s, si) => s.data.map((v, di) => said({ value: v, seriesIndex: si, dataIndex: di }).length))) : 0;
+  const slot = ((ctx.width || 600) - 60) / Math.max(1, nCats) / (stacked || isLineish ? 1 : Math.max(1, g.series.length));
+  const upright = full && !isBar && labelPx > slot;
+  if (upright) Object.assign(valueLabel, { rotate: 90, verticalAlign: 'middle', align: stacked && !isLineish ? 'center' : 'left' });
+  const fit = full ? { labelLayout: { hideOverlap: true } } : {};
   const series = g.series.map((s) => {
     if (isLineish) {
       return { name: s.name, type: 'line', data: s.data, smooth, symbol: 'circle', symbolSize: 6,
         showSymbol: g.categories.length <= 14, lineStyle: { width: 3 },
         areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
-        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, label: valueLabel };
+        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, label: valueLabel, ...fit };
     }
     return { name: s.name, type: 'bar', data: s.data, stack: stacked ? 'total' : undefined,
-      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, label: valueLabel };
+      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, label: valueLabel, ...fit };
   });
 
   return {
     color: colors, animationDuration: 600, animationEasing: 'cubicOut',
-    // A value after the longest horizontal bar needs room the plain grid does not leave.
-    grid: { ...baseGrid(showLegend), ...(valueLabel && isBar && !stacked ? { right: 48 } : {}) },
+    // A value after the longest horizontal bar needs room the plain grid does not leave, and so
+    // does an upright one above the tallest column.
+    grid: { ...baseGrid(showLegend), ...(valueLabel && isBar && !stacked ? { right: full ? Math.max(48, labelPx + 8) : 48 } : {}),
+      ...(upright && !stacked ? { top: baseGrid(showLegend).top + labelPx } : {}) },
     legend: legendCfg(showLegend), tooltip: tooltipCfg('axis'),
     xAxis: isBar ? valAxis() : catAxis(cats, { rotate: catRotate, showAll: showAllCats }),
     // A category y axis starts at the bottom, so a horizontal bar read its groups upwards: "Largest
@@ -306,15 +344,57 @@ export function renderChart(container, block, ctx) {
   let inst = registry.get(container);
   if (!inst || inst.isDisposed?.()) { inst = ec().init(container, null, { renderer: 'canvas' }); registry.set(container, inst); }
   let option;
-  try { option = buildOption(block, ctx); }
+  try { option = buildOption(block, { ...ctx, width: container.clientWidth }); }
   catch (e) { container.innerHTML = '<div class="ap-empty">' + tr('Could not build chart') + '</div>'; return inst; }
   inst.setOption(option, true);
   return inst;
 }
 
+// ---- A chart as a picture -----------------------------------------------------------------------
+// Drawn again at four times the screen's pixels, so its text stays sharp when the picture is
+// stretched across a page: a chart copied from the screen came out blurry in Word (asked
+// 2026-12-17). The card's title goes on top, the way the card shows it.
+export function saveChartImage(container, title) {
+  const inst = registry.get(container);
+  if (!inst || inst.isDisposed?.()) return false;
+  const scale = 4;
+  // A hovered bar fades the other series; the picture shows the chart at rest.
+  inst.dispatchAction({ type: 'downplay' });
+  const background = readVar('--ap-surface') || '#ffffff';
+  const draw = { pixelRatio: scale, backgroundColor: background };
+  const chart = inst.renderToCanvas ? inst.renderToCanvas(draw) : inst.getRenderedCanvas(draw);
+  const head = title ? 34 * scale : 0;
+  const out = el('canvas', { width: chart.width, height: chart.height + head });
+  const g = out.getContext('2d');
+  g.fillStyle = background;
+  g.fillRect(0, 0, out.width, out.height);
+  if (head) {
+    g.fillStyle = readVar('--ap-text') || '#1f2233';
+    g.font = `700 ${15 * scale}px ${readVar('--ap-font-head') || 'system-ui, sans-serif'}`;
+    g.textBaseline = 'middle';
+    g.fillText(title, 8 * scale, head / 2, out.width - 16 * scale);
+  }
+  g.drawImage(chart, 0, head);
+  out.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: imageName(title) });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }, 'image/png');
+  return true;
+}
+export const imageName = (title) => (String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chart') + '.png';
+
 export function resizeChartsIn(scope) {
   (scope || document).querySelectorAll('.ap-chart, .ap-preview__chart').forEach((c) => {
-    const inst = registry.get(c); if (inst && !inst.isDisposed?.()) inst.resize();
+    const inst = registry.get(c); if (!inst || inst.isDisposed?.()) return;
+    inst.resize();
+    // Whether full numbers stand upright depends on the width, so those charts are drawn again.
+    const made = c._apChart;
+    if (made?.block.config?.fullValues && c.clientWidth) inst.setOption({ ...buildOption(made.block, { ...made.ctx, width: c.clientWidth }), animation: false }, true);
   });
 }
 

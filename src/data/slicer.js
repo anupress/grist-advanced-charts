@@ -76,7 +76,8 @@ const inOrder = (a, b) => String(a).localeCompare(String(b), undefined, { numeri
  * reference goes by the name it shows, not by the order its rows were added in.
  */
 export function periodOrder(col) {
-  const byValue = /^(Numeric|Int|Currency)/i.test(String(col?.type || ''));
+  // Yes/no too: as words, German "Ja" would sort before "Nein" where English "No" comes first.
+  const byValue = /^(Numeric|Int|Currency|Bool)/i.test(String(col?.type || ''));
   return (a, b) => {
     if (byValue) {
       const x = Number(a.value), y = Number(b.value);
