@@ -47,7 +47,8 @@ export function buildHeader(config, opts = {}) {
       : null,
     el('button', { class: 'ap-btn ap-btn--icon ap-burger', 'aria-label': tr('Menu'),
       onClick: () => nav.classList.toggle('is-open') }, [icon('menu')]),
-    !opts.editing ? editButton(opts) : null,
+    // no onEdit for someone who may only view the document
+    !opts.editing && opts.onEdit ? editButton(opts) : null,
   ]);
 
   const header = el('header', { class: 'ap-header' }, [brand, nav, actions]);

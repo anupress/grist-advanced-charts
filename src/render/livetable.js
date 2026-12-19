@@ -6,6 +6,7 @@
 import { el, debounce, formatCellValue, isStructuredType } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
+import { downloadCsv } from './table-csv.js';
 
 import { tr, trn } from '../i18n.js';
 // Tolerates the separators people actually have in their data — "1,200", "$1,200", "45%", "(300)"
@@ -293,6 +294,14 @@ export function renderLiveTable(block, ctx) {
         title: tr('Prints this table on its own — every row, without the rest of the page'),
       }, [icon('download'), el('span', { text: tr('Print table') })])
     : null;
+  const csvBtn = isLivePage
+    ? el('button', {
+        class: 'ap-btn ap-btn--soft ap-btn--sm ap-livetable__csv', type: 'button',
+        title: tr('Downloads every row shown here, after search and filters, as a CSV file'),
+      }, [icon('csv'), el('span', { text: tr('Export CSV') })])
+    : null;
+  // every page of the table, as searched and sorted on screen
+  if (csvBtn) csvBtn.addEventListener('click', () => downloadCsv(c.title || c.table, cols, visibleRows()));
 
   const table = el('table', { class: 'ap-livetable__table' }, [el('thead', {}, [theadRow]), tbody]);
   const card = el('div', { class: 'ap-card ap-livetable', dataset: { blockId: block.id } }, [
@@ -300,7 +309,7 @@ export function renderLiveTable(block, ctx) {
     (c.title || searchInput || printBtn) ? el('div', { class: 'ap-livetable__head' }, [
       c.title ? el('div', { class: 'ap-livetable__title', text: c.title }) : el('span'),
       searchInput,
-      printBtn,
+      printBtn ? el('div', { class: 'ap-livetable__actions' }, [printBtn, csvBtn]) : null,
     ]) : null,
     el('div', { class: 'ap-livetable__scroll' }, [table]),
     pager,

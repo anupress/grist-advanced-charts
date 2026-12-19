@@ -3,7 +3,7 @@
 //   View  : a saved ANUPRESS_Config exists      -> the user's live site
 //   Edit  : triggered by the Edit button        -> consent -> full access -> builder
 
-import { clone, toast } from './util.js';
+import { clone, toast, isViewer } from './util.js';
 import { tr, trn, uiLanguage } from './i18n.js';
 import * as bridge from './grist/bridge.js';
 import { DummyProvider, GristProvider, tablesInConfig, adaptConfigToTable, adaptTemplateToTable } from './data/provider.js';
@@ -151,12 +151,13 @@ function drawView() {
   if (saved) app.config.theme = { ...(app.config.theme || {}), mode: saved };
   app.siteApi = renderSite({
     root, config: app.config, provider: app.provider,
-    onEnterEdit: startEdit,
+    // Someone who may only view the document gets the page without the ways to change it.
+    onEnterEdit: isViewer() ? null : startEdit,
     // Saving a printable layout writes a new page into the design, so it needs the same full
     // access the editor does. Escalation happens here, at the moment it is asked for, rather than
     // up front — a viewer who only ever prints should never see a permission prompt. Offered only
     // on a live document; in demo mode there is nothing to write to.
-    onSaveLayout: bridge.isLive() ? async (tab) => {
+    onSaveLayout: bridge.isLive() && !isViewer() ? async (tab) => {
       try {
         const ok = await bridge.escalateToFull();
         if (!ok) { toast(bridge.ACCESS_HELP + ' ' + tr('You can still print the layout.'), 'err'); return; }

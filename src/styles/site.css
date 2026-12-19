@@ -914,8 +914,9 @@
    Exists only on paper. On screen the card already sits under a page that says what it is; a
    printed sheet has no such context, so it carries its own. */
 .ap-livetable__report { display: none; }
-.ap-livetable__print { flex: none; }
-.ap-livetable__print svg { width: 14px; height: 14px; }
+.ap-livetable__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-livetable__print, .ap-livetable__csv { flex: none; }
+.ap-livetable__print svg, .ap-livetable__csv svg { width: 14px; height: 14px; }
 .ap-livetable__head { gap: 10px; }
 
 /* ================= Printable layout =================

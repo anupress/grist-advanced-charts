@@ -51,7 +51,7 @@ export function renderSite(opts) {
     main.append(panel);
   }
   if (!config.tabs?.length) main.append(el('div', { class: 'ap-container' }, [
-    el('div', { class: 'ap-empty', text: tr('No tabs yet. Click Edit to add your first tab.') })]));
+    el('div', { class: 'ap-empty', text: editing || opts.onEnterEdit ? tr('No tabs yet. Click Edit to add your first tab.') : tr('No tabs yet.') })]));
 
   const footer = buildFooter(config, { editing, onNav: showTab, onEditFooter: edit?.onEditFooter });
 

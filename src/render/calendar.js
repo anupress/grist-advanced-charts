@@ -8,7 +8,7 @@
 // genuinely live page, matching Button/Icon/Pricing's clickTarget pattern — so a stray drag in
 // the editor's own preview or while our widget is in design-edit mode can't silently rewrite data.
 
-import { el, formatCellValue } from '../util.js';
+import { el, formatCellValue, isViewer } from '../util.js';
 import { icon } from '../assets/icons.js';
 import { currentSeriesColors } from '../theme/apply.js';
 import { zoneOfType, dayToEpochSeconds } from '../grist/dates.js';
@@ -48,7 +48,8 @@ export function renderCalendar(block, ctx) {
   const c = block.config || {};
   const table = c.table || ctx.config?.dataTable;
   const isLivePage = ctx.edit === null;
-  const canDrag = isLivePage && c.draggable !== false;
+  // a viewer's drop could not be written back
+  const canDrag = isLivePage && c.draggable !== false && !isViewer();
 
   const state = { view: new Date(), rows: ctx.provider.records(table) || [] };
   state.view.setDate(1);

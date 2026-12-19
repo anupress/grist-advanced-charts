@@ -86,6 +86,13 @@ export function docCurrency() {
   try { c = new URLSearchParams(globalThis.location?.search || '').get('currency'); } catch {}
   return (CURRENCY = c && /^[A-Z]{3}$/i.test(c) ? c.toUpperCase() : null);
 }
+/**
+ * Grist adds ?readonly=true to a custom widget's address for someone who may only look at the
+ * document. They cannot save anything, so the widget offers them no way to change it.
+ */
+export function isViewer() {
+  try { return new URLSearchParams(globalThis.location?.search || '').get('readonly') === 'true'; } catch { return false; }
+}
 /** For the tests, and for a page that learns its locale after loading. */
 export function setLocale(locale, currency) { LOCALE = locale || null; CURRENCY = currency === undefined ? undefined : currency; }
 const isEnglish = () => /^en(-|$)/i.test(docLocale());
