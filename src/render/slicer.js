@@ -32,8 +32,9 @@ export function rangeInputs({ from, to }, onChange, { col = null, disabled = fal
   const a = input(from), b = input(to);
   const typing = new Set();
   let done = rangeKey(from, to), last = null;
-  const commit = (wait = 0) => {
-    if (a.validity?.badInput || b.validity?.badInput) return;   // typed halfway
+  const commit = (wait = 0, entered = false) => {
+    const half = [a, b].find((i) => i.validity?.badInput);   // typed halfway
+    if (half) { if (entered) half.reportValidity(); return; }
     typing.clear();
     // A start after the end: the side just set wins, and the other opens up.
     if (a.value && b.value && (isDate ? a.value > b.value : Number(a.value) > Number(b.value))) (last === a ? b : a).value = '';
@@ -43,7 +44,7 @@ export function rangeInputs({ from, to }, onChange, { col = null, disabled = fal
     onChange(...ends, wait);
   };
   for (const i of [a, b]) {
-    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { last = i; commit(); } else if (e.key !== 'Tab') typing.add(i); });
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { last = i; commit(0, true); } else if (e.key !== 'Tab') typing.add(i); });
     i.addEventListener('pointerdown', () => typing.delete(i));
     i.addEventListener('change', () => { last = i; if (!typing.has(i)) commit(); });
   }

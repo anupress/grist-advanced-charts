@@ -349,7 +349,7 @@ console.log('a range of numbers: a minimum and a maximum');
   const T = { Orders: [-5, 0, 9.5, 10, 100, 1000, null, ''].map((V, i) => ({ id: i + 1, V })), Text: [{ id: 1, V: '50' }, { id: 2, V: 'many' }, { id: 3, V: true }] };
   const base = { records: (t) => T[t] || [], columns: () => [{ id: 'V', type: 'Numeric' }] };
   const tab = { blocks: [{ id: 'n', type: 'slicer', config: { table: 'Orders', column: 'V', range: true } }, { id: 'c', type: 'stat', config: {} }] };
-  const got = (from, to, t = 'Orders') => { S.setRange('n:range', from, to); return S.filteredProvider(base, S.slicersFor(tab.blocks[1], tab)).records(t).map((r) => r.id); };
+  const got = (from, to, t = 'Orders') => { S.setRange(S.slicerKey(tab.blocks[0]), from, to); return S.filteredProvider(base, S.slicersFor(tab.blocks[1], tab)).records(t).map((r) => r.id); };
   S.clearAll(); S.resetSlicerDefaults();
   eq('compared as numbers, not as text: 9.5 is below 10 and 1000 above 100', got('10', '100'), [4, 5]);
   eq('a minimum alone', got('10', ''), [4, 5, 6]);
@@ -357,6 +357,10 @@ console.log('a range of numbers: a minimum and a maximum');
   eq('zero and negative ends count as ends', got('-5', '0'), [1, 2]);
   eq('decimals', got('9.5', '9.75'), [3]);
   eq('the same column name elsewhere: text that is a number follows, the rest stays out', got('10', '100', 'Text'), [1]);
+  eq('an end that is not a number is no limit on that side', got('10', 'abc'), [4, 5, 6]);
+  eq('and a range with no readable end is no filter', got('abc', ''), [1, 2, 3, 4, 5, 6, 7, 8]);
+  const dated = { ...tab.blocks[0], config: { ...tab.blocks[0].config, column: 'D' } };
+  eq('the choice belongs to its column: dates do not come back on a number column', S.slicerKey(dated) === S.slicerKey(tab.blocks[0]), false);
   eq('a percent column is typed as it shows', S.rangeOf({ type: 'Numeric', widgetOptions: { numMode: 'percent' } }), { type: 'number', scale: 100 });
   eq('text, choices and yes/no keep their list', ['Text', 'Choice', 'Bool', 'Ref:X'].map((type) => S.rangeOf({ type })), [null, null, null, null]);
   S.clearAll(); S.resetSlicerDefaults();
@@ -390,6 +394,17 @@ console.log('a period: a start and an end date');
   S.applySlicerDefaults(opens, { store: null, provider: base });
   eq('opens on the period the author set', got('Orders', opens), [3, 4, 5]);
   eq('and the page sharing it reads the same', got('Orders', other), [3, 4, 5]);
+  // Date & time cells as Grist stores them, through the conversion the provider makes (grist/dates.js):
+  // the range depends on the day being the one in the column's zone, here minutes either side of midnight.
+  const { toDayString } = await import(R('src/grist/dates.js'));
+  const instants = ['2026-03-31T18:29Z', '2026-03-31T18:30Z', '2026-03-31T21:59Z', '2026-03-31T22:00Z'].map((s) => Date.parse(s) / 1000);
+  const upToMarch = (zone) => {
+    const rows = instants.map((s, i) => ({ id: i + 1, D: toDayString(s, zone) }));
+    S.setRange(k, '2026-03-01', '2026-03-31');
+    return S.filteredProvider({ records: () => rows, columns: () => [{ id: 'D', type: `DateTime:${zone}` }] }, S.slicersFor(card, tab)).records('Orders').map((r) => r.id);
+  };
+  eq('midnight falls in the column\'s zone: Paris', upToMarch('Europe/Paris'), [1, 2, 3]);
+  eq('and Kolkata, five and a half hours ahead', upToMarch('Asia/Kolkata'), [1]);
   eq('a list of values on the same column keeps its own choice', S.slicerKey(per('q', { shared: true, range: undefined })), 'Orders.D');
   S.clearAll(); S.resetSlicerDefaults();
 }

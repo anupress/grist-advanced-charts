@@ -65,10 +65,12 @@ export function clearSelection(blockId) { selections.delete(blockId); }
 // Dates arrive here as YYYY-MM-DD, a Date & time column in its own zone (grist/dates.js), so they
 // compare as text and both ends are included whole. Anything else compares as a number.
 
+const isDay = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
 export const rangeKey = (from, to) => (from || to ? `${from || ''}..${to || ''}` : '');
 export function parseRange(value) {
-  const [from = '', to = ''] = String(value ?? '').split('..');
-  return { from, to };
+  // An end that is neither a day nor a number (a design edited by hand) is no limit, not "no rows".
+  const [from, to] = String(value ?? '').split('..').map((v) => (isDay(v) || Number.isFinite(Number(v)) ? v : ''));
+  return { from: from || '', to: to || '' };
 }
 export function getRange(blockId) { return parseRange([...getSelection(blockId)][0]); }
 export function setRange(blockId, from, to) {
@@ -87,7 +89,7 @@ export function rangeOf(col) {
 }
 const inRange = (values) => {
   const { from, to } = parseRange([...values][0]);
-  const isDay = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
+  if (!from && !to) return () => true;
   if (isDay(from || to)) return (cell) => {
     const day = String(cell ?? '').slice(0, 10);
     return isDay(day) && (!from || day >= from) && (!to || day <= to);
@@ -103,12 +105,14 @@ export function clearAll() { selections.clear(); }
  * The name a slicer's choice is kept under: its own id, or its table and column when the author
  * ticked "Same choice on every page" (config.shared). Two such slicers on two pages are one choice
  * shown twice, without sharing a block id, which the editor and the printout rely on.
- * A range is kept apart from a list of values: neither can read the other's choice.
+ * A range is kept apart from a list of values, and by column: a remembered choice of dates must not
+ * come back on the number column the author has since picked.
  */
 export function slicerKey(block) {
   const c = block?.config || {};
-  const name = c.shared && c.table && c.column ? `${c.table}.${c.column}` : block?.id;
-  return c.range ? `${name}:range` : name;
+  const name = `${c.table}.${c.column}`;
+  const own = c.shared && c.table && c.column ? name : block?.id;
+  return c.range ? `${own}:range:${name}` : own;
 }
 const inOrder = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
