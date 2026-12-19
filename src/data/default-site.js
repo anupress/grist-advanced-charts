@@ -50,6 +50,10 @@ const demoSlide = (c1, c2) => 'data:image/svg+xml,' + encodeURIComponent(
 const stat = (id, label, column, agg, icon, fmt, span = 3) =>
   ({ id, type: 'stat', span, config: { table: 'Sales', label, column, agg, icon, format: fmt, deltaBy: 'Month' } });
 
+// On Overview and on Chart types: "Same choice on every page" makes it one filter shown twice.
+const regionSlicer = (id) =>
+  ({ id, type: 'slicer', span: 12, config: { table: 'Sales', column: 'Region', label: 'Region', style: 'chips', multi: true, showCounts: true, shared: true } });
+
 const chart = (id, title, chartType, dims, measures, extra = {}, span = 6) =>
   ({ id, type: 'chart', span, config: { table: 'Sales', title, chartType, dims, measures, agg: 'sum', ...extra } });
 
@@ -90,18 +94,19 @@ const BASE_SITE = {
       },
       blocks: [
         // The reader's control, first, so the four cards and four charts below visibly answer to it.
-        { id: 's0', type: 'slicer', span: 12, config: { table: 'Sales', column: 'Region', label: 'Region', style: 'chips', multi: true, showCounts: true } },
+        regionSlicer('s0'),
         stat('s1', 'Total Revenue', 'Revenue', 'sum', 'coins', { compact: true, currency: '$' }),
         stat('s2', 'Units Sold', 'Units', 'sum', 'cart', { compact: true }),
         stat('s3', 'Total Profit', 'Profit', 'sum', 'trending', { compact: true, currency: '$' }),
-        stat('s4', 'Avg Satisfaction', 'Satisfaction', 'avg', 'star', { decimals: 1 }),
+        // "Latest period only": the last month against the one before, where the three others add up the year.
+        { id: 's4', type: 'stat', span: 3, config: { table: 'Sales', label: 'Satisfaction, latest month', column: 'Satisfaction', agg: 'avg', icon: 'star', format: { decimals: 1 }, deltaBy: 'Month', value: 'latest' } },
         chart('c1', 'Revenue over time', 'area', ['Month'], ['Revenue'], { smooth: true }, 8),
         chart('c2', 'Revenue by category', 'doughnut', ['Category'], ['Revenue'], {}, 4),
-        chart('c3', 'Profit by region', 'column', ['Region'], ['Profit'], { sortByValue: true }, 6),
-        chart('c4', 'Units by channel', 'column', ['Channel'], ['Units'], {}, 6),
+        chart('c3', 'Profit by region', 'column', ['Region'], ['Profit'], { sortByValue: true, showValues: true }, 6),
+        chart('c4', 'Units by channel', 'column', ['Channel'], ['Units'], { showValues: true }, 6),
         { id: 'c5', type: 'progress', span: 12, config: { title: 'Annual revenue goal', mode: 'data', table: 'Sales', valueColumn: 'Revenue', agg: 'sum', target: 3000000, prefix: '$', suffix: '', color: VIOLET } },
         text('c6', 'Everything above came from one table',
-          'Four KPI cards, four charts and a progress bar — all reading the same 48-row demo table, each pointed at a different column. Nothing was typed in by hand, so when the rows change the page changes with them. Pick a region in the slicer at the top and every one of them narrows to match. Use the menu to see what else the widget can draw, or jump straight to <b>Get started</b> to point it at your own document.'),
+          'Four KPI cards, four charts and a progress bar — all reading the same 48-row demo table, each pointed at a different column. Nothing was typed in by hand, so when the rows change the page changes with them. Pick a region in the slicer at the top and every one of them narrows to match, and so do the charts on the next page: the two slicers share one choice. The satisfaction card shows the latest month alone, against the month before. Use the menu to see what else the widget can draw, or jump straight to <b>Get started</b> to point it at your own document.'),
         button('c7', 'Show me how to use my own data', 'primary', 'center', tabTarget('tab-start'), 12),
       ],
     },
@@ -111,8 +116,9 @@ const BASE_SITE = {
       blocks: [
         text('g0', 'Not sure which to pick?',
           'The <b>guided chart wizard</b> reads the shape of your data and recommends one, so you never have to know what a treemap is for. This page shows the full set anyway, because seeing them side by side is the fastest way to recognise the one you want.'),
-        chart('g1', 'Column — compare categories', 'column', ['Region'], ['Revenue'], { sortByValue: true }, 6),
-        chart('g2', 'Bar — the same, but for long labels', 'bar', ['Product'], ['Revenue'], { sortByValue: true, limit: 8 }, 6),
+        regionSlicer('g00'),
+        chart('g1', 'Column — compare categories', 'column', ['Region'], ['Revenue'], { sortByValue: true, showValues: true }, 6),
+        chart('g2', 'Bar — the same, but for long labels', 'bar', ['Product'], ['Revenue'], { sortByValue: true, limit: 8, showValues: true }, 6),
         chart('g3', 'Line — change over time', 'line', ['Month'], ['Revenue', 'Profit'], { smooth: true }, 6),
         chart('g4', 'Area — a total that accumulates', 'area', ['Month'], ['Units'], { smooth: true }, 6),
         chart('g5', 'Pie — share of a whole', 'pie', ['Channel'], ['Revenue'], {}, 4),
@@ -123,7 +129,7 @@ const BASE_SITE = {
         // sibling of it — so the second stage's label reads as the margin, which is exactly the
         // drop-off a funnel exists to show. Marketing's template has the four-stage version.
         chart('g8', 'Funnel — stages that narrow', 'funnel', [], ['Revenue', 'Profit'],
-          { subtitle: 'Each value is a stage; the label is what survives the one before' }, 4),
+          { showValues: true, subtitle: 'Each value is a stage; the label is what survives the one before' }, 4),
         // The same chart type built the other way, shown next to it on purpose. Grouping by a
         // category is what most people try first, and it only tells the truth when that column is
         // cumulative — a status or channel field partitions the total instead, so the widths are
@@ -138,9 +144,10 @@ const BASE_SITE = {
         // Widened from 6 to make the thirteen charts tile the 12-column grid cleanly again after
         // the second funnel joined the row above: 4+4+4, 4+8, 12.
         chart('g11', 'Scatter — is one thing driving another?', 'scatter', ['Category'], ['Units', 'Revenue'], {}, 8),
-        chart('g12', 'Stacked column — parts within a whole', 'column', ['Category', 'Region'], ['Revenue'], { stacked: true }, 12),
+        // Units by region: the split of this table where no segment is empty or too thin for its value.
+        chart('g12', 'Stacked column — parts within a whole', 'column', ['Region', 'Category'], ['Units'], { stacked: true, showValues: true }, 12),
         text('g13', 'Every chart is configurable',
-          'Chart type, columns, how values are grouped (sum, average, count, distinct count, minimum, maximum, median, standard deviation), sort order, series limits, smoothing, stacking and colours are all editable from the panel — no formulas required.'),
+          'Chart type, columns, how values are grouped (sum, average, count, distinct count, minimum, maximum, median, standard deviation), sort order, series limits, smoothing, stacking, colours and the values written on the bars are all editable from the panel — no formulas required. The tag naming the chart type, at the top right of each card, can be hidden for the whole site under <b>Settings → Design</b>.'),
       ],
     },
     {
@@ -214,8 +221,14 @@ const BASE_SITE = {
         { id: 'm5', type: 'chart', span: 6, config: { table: 'People', title: 'Headcount by department', chartType: 'column', dims: ['Department'], measures: ['Name'], agg: 'count', sortByValue: true } },
         { id: 'm6', type: 'chart', span: 6, config: { table: 'People', title: 'Average salary by department', chartType: 'bar', dims: ['Department'], measures: ['Salary'], agg: 'avg', sortByValue: true } },
         { id: 'm7', type: 'map', span: 12, config: { table: 'People', title: 'Where the team is', subtitle: '%count team members mapped · %missing without coordinates', latColumn: 'Latitude', lonColumn: 'Longitude', labelColumn: 'Name', colorBy: 'Department', popupColumns: ['Role', 'City', 'Salary'] } },
-        text('m8', 'Any latitude/longitude pair becomes a map',
-          'Point the map block at two numeric columns and it plots and clusters your rows, colours the pins by any other column, and shows whichever fields you choose when a pin is clicked. Map tiles are the one and only thing this widget fetches from outside: the tile service sees the map area and your IP address, never your data.'),
+        // Natural Earth, public domain, pinned to a release: 208 KB over the wire, read by the browser
+        // from jsDelivr. Singapore is too small for this scale and is named as missing, on purpose:
+        // it is what an author sees when a key has no area.
+        { id: 'm10', type: 'map', span: 12, config: { table: 'People', title: 'Average salary by country', mode: 'areas',
+          geojsonUrl: 'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_110m_admin_0_countries.geojson',
+          featureProperty: 'NAME', keyColumn: 'Country', valueColumn: 'Salary', agg: 'avg', scale: 'gradient', basemap: false } },
+        text('m8', 'Points or areas, from the same rows',
+          'Point the map block at two numeric columns and it plots and clusters your rows, colours the pins by any other column, and shows whichever fields you choose when a pin is clicked. Or have it fill areas: give it a GeoJSON file of countries, regions or districts and the column holding the same names or codes, and each area takes the colour of its value. A name with no area in the file is listed under the title. Map tiles and area files are the only things this widget fetches from outside: their hosts see your IP address and the map area, never your data.'),
         { id: 'm9', type: 'chart', span: 12, config: { table: 'People', title: 'Age vs salary by department', chartType: 'scatter', dims: ['Department'], measures: ['Age', 'Salary'], agg: 'avg' } },
       ],
     },
