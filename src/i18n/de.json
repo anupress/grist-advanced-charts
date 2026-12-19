@@ -1344,5 +1344,15 @@
   "Minimum and maximum": "Minimum und Maximum",
   "Show how many rows are in the range": "Anzahl der Zeilen im Bereich anzeigen",
   "Start with this range": "Mit diesem Bereich beginnen",
-  "Both ends are included. Leave one empty for no limit on that side. Readers can change or clear them.": "Beide Grenzen sind eingeschlossen. Eine leere Grenze bedeutet keine Beschränkung auf dieser Seite. Leser können sie ändern oder löschen."
+  "Both ends are included. Leave one empty for no limit on that side. Readers can change or clear them.": "Beide Grenzen sind eingeschlossen. Eine leere Grenze bedeutet keine Beschränkung auf dieser Seite. Leser können sie ändern oder löschen.",
+  "Percent": "Prozent",
+  "Whole number": "Ganze Zahl",
+  "Two decimals": "Zwei Dezimalstellen",
+  "Thousands": "Tausend",
+  "Millions": "Millionen",
+  "Pattern": "Muster",
+  "Custom pattern": "Eigenes Muster",
+  "This pattern cannot be read, so the automatic format is used.": "Dieses Muster ist nicht lesbar, daher wird das automatische Format verwendet.",
+  "Automatic follows the column: one shown as a percentage in Grist reads as one here.": "Automatisch folgt der Spalte: Zeigt Grist sie in Prozent an, gilt das auch hier.",
+  "0 is a digit always shown, # one shown when needed. A comma between digits groups thousands, one after them divides by 1,000, and % multiplies by 100. Text goes in quotes. Write it with a point for decimals: your own separators are used on the page.": "0 ist eine immer angezeigte Ziffer, # eine nur bei Bedarf angezeigte. Ein Komma zwischen den Ziffern trennt die Tausender, eines danach teilt durch 1.000, und % multipliziert mit 100. Text steht in geraden Anführungszeichen. Schreiben Sie Dezimalstellen mit einem Punkt: Auf der Seite gelten Ihre eigenen Trennzeichen."
 }

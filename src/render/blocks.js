@@ -224,9 +224,9 @@ function renderStat(block, ctx) {
   // column automatically, and one left pointing at a table the block no longer uses falls back
   // instead of quietly producing no trend at all.
   const deltaBy = resolveDeltaBy(c.deltaBy, columns);
-  const as = { col: columns.find((x) => x.id === c.column), agg: c.agg || 'sum' };
+  const as = { col: columns.find((x) => x.id === c.column), agg: c.agg || 'sum', pattern: c.numberFormat };
   // Two decimals of 0.2567 would read 26% where the column shows 25.67%.
-  const precise = isPercent(as.col, as.agg);
+  const precise = !!as.pattern || isPercent(as.col, as.agg);
   const { value, delta } = computeKpi(rows, { column: c.column, agg: as.agg, deltaBy, value: c.value, precise });
   const spark = sparkSeries(rows, { column: c.column, deltaBy, agg: c.agg || 'sum' });
   const card = el('div', { class: 'ap-card ap-stat', dataset: { blockId: block.id } }, [
@@ -234,7 +234,7 @@ function renderStat(block, ctx) {
       el('div', {}, [
         el('div', { class: 'ap-stat__label', text: c.label || c.column || tr('Metric') }),
         // A unit after the number, "1,680 kg" (3.10.0): the label said what was counted, never in what.
-        el('div', { class: 'ap-stat__value', text: fmtValue(value, as, () => fmtFigure(value, c.format || { compact: true })) + (c.format?.suffix ? ' ' + String(c.format.suffix).trim() : '') }),
+        el('div', { class: 'ap-stat__value', text: fmtValue(value, as, () => fmtFigure(value, c.format || { compact: true })) + (c.format?.suffix && !as.pattern ? ' ' + String(c.format.suffix).trim() : '') }),
       ]),
       el('div', { class: 'ap-stat__icon' }, [
         c.iconData ? el('img', { src: c.iconData, alt: '', style: { width: '21px', height: '21px', objectFit: 'contain' } }) : icon(c.icon || 'pulse'),

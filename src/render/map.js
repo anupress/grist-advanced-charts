@@ -376,7 +376,7 @@ async function drawAreas(container, entry, Lf) {
   const shade = (i) => mixHex(low, high, n > 1 ? i / (n - 1) : 1);
   const fill = (v) => (gradient ? mixHex(low, high, gradientAt(v, lo, hi)) : shade(classOf(v, breaks)));
   const valCol = col(valC);
-  const as = { col: valCol, agg: c.agg || 'sum' };
+  const as = { col: valCol, agg: c.agg || 'sum', pattern: c.numberFormat };
   const fmt = (v) => fmtValue(v, as, () => (valCol && !/^count/.test(as.agg) ? formatCellValue(v, valCol) : fmtNumber(v)));
   const short = (v) => fmtValue(v, as, () => fmtNumber(v, { compact: true }));
   // Says how the number was made: "Salary (average)" rather than a bare "Salary" over a mean.

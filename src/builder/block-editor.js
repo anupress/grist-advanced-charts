@@ -2,6 +2,7 @@
 // and a live preview that updates as you tweak. "Any column" can be used as a category or value.
 
 import { el, clone, debounce, toast, rowLabel, clamp } from '../util.js';
+import { fmtValue, formatPattern, patternPresets, validPattern } from '../number-format.js';
 import { blockCatalogEntry } from './block-catalog.js';
 import { icon, chartIcon } from '../assets/icons.js';
 import { openDrawer, closeDrawer, field, textInput, selectInput, tablePicker, checkboxRow, segmented, subhead, divider, primaryBtn, ghostBtn, iconPickerField, linkTargetField, colorInput, linesInput, pairsInput } from './ui.js';
@@ -256,6 +257,8 @@ function openChartEditor(block, ctx) {
       if (type === 'line' || type === 'area') box.append(checkboxRow(tr('Smooth curve'), wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
 
     }
+    // A scatter has a column on each axis, and one pattern cannot suit both.
+    if (type !== 'scatter') box.append(numberFormatField(wb, refreshPreview));
     if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
       const columns = provider.columns(wb.config.table);
       box.append(groupOrderFields(wb, columns, wb.config.dims[0], () => { rebuild(); refreshPreview(); }, refreshPreview));
@@ -440,6 +443,15 @@ function openStatEditor(block, ctx) {
     );
   }
 
+  // These shape the automatic format; a pattern says all of it already.
+  const oldFormat = el('div');
+  const drawOldFormat = () => oldFormat.replaceChildren(...(wb.config.numberFormat ? [] : [
+    checkboxRow(tr('Compact (1.2K, 3.4M)'), wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
+    field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
+    field(tr('Unit after the number'), textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: tr('e.g. kg') })),
+  ]));
+  drawOldFormat();
+
   const body = [
     field(tr('Label'), textInput(wb.config.label || '', (v) => { wb.config.label = v; refreshPreview(); }, { placeholder: tr('e.g. Total samples') })),
     field(tr('Data table'), tablePicker(provider, wb.config.table,
@@ -447,10 +459,9 @@ function openStatEditor(block, ctx) {
     editDataRow(() => wb.config.table, ctx, () => openStatEditor(block, ctx)),
     dynHost,
     subhead(tr('Icon')), iconPickerField(ctx.site || {}, wb.config, refreshPreview),
-    subhead(tr('Number format')),
-    checkboxRow(tr('Compact (1.2K, 3.4M)'), wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
-    field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
-    field(tr('Unit after the number'), textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: tr('e.g. kg') })),
+    divider(),
+    numberFormatField(wb, () => { drawOldFormat(); refreshPreview(); }),
+    oldFormat,
     widthField(wb, ctx, 3),
     subhead(tr('Live preview')), previewHost,
   ];
@@ -458,6 +469,37 @@ function openStatEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add stat') : tr('Edit stat'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
+}
+
+// ---------------- Number format ----------------
+// A block's own way to write its numbers (config.numberFormat): a ready-made pattern, or one typed.
+function numberFormatField(wb, onChange) {
+  const presets = patternPresets();
+  const names = { percent: tr('Percent'), whole: tr('Whole number'), decimals: tr('Two decimals'), currency: tr('Currency'), thousands: tr('Thousands'), millions: tr('Millions') };
+  const samples = { percent: 0.257, whole: 1234.5, decimals: 1234.5, currency: 1234.5, thousands: 12345, millions: 1234567 };
+  const own = el('div');
+  const set = (v) => { if (v.trim()) wb.config.numberFormat = v; else delete wb.config.numberFormat; onChange(); };
+  const drawOwn = () => {
+    const note = el('div', { class: 'ap-muted', style: { fontSize: '12px', marginBottom: '14px' }, role: 'status' });
+    const say = () => {
+      const f = wb.config.numberFormat;
+      note.textContent = !f ? '' : validPattern(f)
+        ? [0.257, 1234.5, -1234567].map((n) => `${fmtValue(n)} → ${formatPattern(n, f)}`).join('  ·  ')
+        : tr('This pattern cannot be read, so the automatic format is used.');
+    };
+    own.replaceChildren(field(tr('Pattern'), textInput(wb.config.numberFormat || '', (v) => { set(v); say(); }, { placeholder: '#,##0.00 "kg"' }),
+      tr('0 is a digit always shown, # one shown when needed. A comma between digits groups thousands, one after them divides by 1,000, and % multiplies by 100. Text goes in quotes. Write it with a point for decimals: your own separators are used on the page.')), note);
+    say();
+  };
+  const known = Object.keys(presets).find((k) => presets[k] === wb.config.numberFormat);
+  const pick = selectInput([{ value: '', label: tr('Automatic') },
+    ...Object.keys(presets).map((k) => ({ value: k, label: `${names[k]} · ${formatPattern(samples[k], presets[k])}` })),
+    { value: 'own', label: tr('Custom pattern') }], known || (wb.config.numberFormat ? 'own' : ''), (v) => {
+    if (v === 'own') { drawOwn(); return; }
+    own.replaceChildren(); set(presets[v] || '');
+  });
+  if (wb.config.numberFormat && !known) drawOwn();
+  return el('div', {}, [field(tr('Number format'), pick, tr('Automatic follows the column: one shown as a percentage in Grist reads as one here.')), own]);
 }
 
 // ---------------- Text editor ----------------
@@ -601,6 +643,7 @@ function openMapEditor(block, ctx) {
           tr('Matched as text, ignoring case and leading zeros: 1 matches "01".')),
         field(tr('Value column (optional)'), selectInput(optional(tr('— count rows —')), wb.config.valueColumn || '', (v) => { wb.config.valueColumn = v || null; refreshPreview(); })),
         field(tr('Combine rows of one area with'), selectInput(AGGREGATIONS.map((a) => ({ value: a.id, label: a.label })), wb.config.agg || 'sum', (v) => { wb.config.agg = v; refreshPreview(); })),
+        numberFormatField(wb, refreshPreview),
         field(tr('Colors'), segmented([{ value: 'steps', label: tr('Steps') }, { value: 'gradient', label: tr('Gradient') }],
           wb.config.scale === 'gradient' ? 'gradient' : 'steps', (v) => { wb.config.scale = v; buildDyn(); refreshPreview(); }),
           tr('Steps groups areas into a few shades with as many areas in each. Gradient shades each area by where its value sits between the lowest and the highest.')),

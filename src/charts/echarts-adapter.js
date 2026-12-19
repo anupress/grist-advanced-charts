@@ -37,14 +37,14 @@ export function fullValue(v, col, agg) {
  * scale they share, an axis or a dial, which reads in percent only when every value does.
  */
 function writers(cfg, columns) {
-  const agg = cfg.agg || 'sum';
+  const agg = cfg.agg || 'sum', pattern = cfg.numberFormat;
   const cols = (cfg.measures || []).map((m) => columns?.find((c) => c.id === m));
   const percent = cols.map((c) => isPercent(c, agg));
-  const of = (i) => (v, compact = false) => fmtValue(v, { col: cols[i], agg }, () => fmtNumber(v, { compact }));
+  const of = (i) => (v, compact = false) => fmtValue(v, { col: cols[i], agg, pattern }, () => fmtNumber(v, { compact }));
   // Ticks fall between the column's own decimals: 2.5% would read 3%.
   const shared = percent.length && percent.every(Boolean) ? { type: 'Numeric', widgetOptions: { numMode: 'percent' } } : null;
-  return { of, own: (i) => !!percent[i], any: percent.some(Boolean), percent: !!shared,
-    all: (v, compact = false) => fmtValue(v, { col: shared, agg }, () => fmtNumber(v, { compact })) };
+  return { of, own: (i) => !!pattern || !!percent[i], any: !!pattern || percent.some(Boolean), percent: !!shared,
+    all: (v, compact = false) => fmtValue(v, { col: shared, agg, pattern }, () => fmtNumber(v, { compact })) };
 }
 // Canvas text takes no font from the page, so a chart names the theme's body font itself. Left
 // alone, ECharts writes Microsoft YaHei on Windows, whatever font pairing is picked.
@@ -111,7 +111,7 @@ function chartOption(block, ctx) {
   const smooth = cfg.smooth !== false;
 
   const write = writers(cfg, ctx.columns);
-  if (type === 'scatter') return scatterOption(cfg, rows, colors, writers({ ...cfg, agg: null }, ctx.columns));
+  if (type === 'scatter') return scatterOption(cfg, rows, colors, writers({ ...cfg, numberFormat: null, agg: null }, ctx.columns));
   if (type === 'gauge') return gaugeOption(cfg, rows, colors, write);
   if (type === 'radar') return radarOption(cfg, rows, colors, ctx.columns, write);
   // Checked before groupAggregate, which needs a dimension to group by and has none here.
@@ -162,7 +162,8 @@ function chartOption(block, ctx) {
   // Values on the marks, when the author asks: above a column or a line point, after a horizontal
   // bar, and inside each segment when series are stacked, where outside they would pile up. Short
   // like the axis (90.31K), or in full, as their column writes them.
-  const full = !!(cfg.showValues && cfg.fullValues);
+  // A pattern of the chart's own can be as wide as a full number, so it gets the same room.
+  const full = !!(cfg.showValues && (cfg.fullValues || cfg.numberFormat));
   // Which column a value belongs to: with a second category the series share the first measure, and
   // with no category at all each point is its own measure.
   const measureOf = (p) => (!cfg.dims?.[0] ? p.dataIndex : cfg.dims?.[1] ? 0 : p.seriesIndex);
@@ -414,7 +415,7 @@ export function resizeChartsIn(scope) {
     inst.resize();
     // Whether full numbers stand upright depends on the width, so those charts are drawn again.
     const made = c._apChart;
-    if (made?.block.config?.fullValues && c.clientWidth) inst.setOption({ ...buildOption(made.block, { ...made.ctx, width: c.clientWidth }), animation: false }, true);
+    if ((made?.block.config?.fullValues || made?.block.config?.numberFormat) && c.clientWidth) inst.setOption({ ...buildOption(made.block, { ...made.ctx, width: c.clientWidth }), animation: false }, true);
   });
 }
 
