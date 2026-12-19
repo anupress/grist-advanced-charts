@@ -4,6 +4,7 @@
 // Since 3.14.0 a map can fill areas instead (`mode: 'areas'`): a choropleth over a GeoJSON file.
 
 import { el, escapeHtml, interpolate, formatCellValue, fmtNumber } from '../util.js';
+import { fmtValue } from '../number-format.js';
 import { currentSeriesColors, onColor, readableInk } from '../theme/apply.js';
 import { aggregate, AGGREGATIONS } from '../stats/aggregate.js';
 
@@ -375,7 +376,9 @@ async function drawAreas(container, entry, Lf) {
   const shade = (i) => mixHex(low, high, n > 1 ? i / (n - 1) : 1);
   const fill = (v) => (gradient ? mixHex(low, high, gradientAt(v, lo, hi)) : shade(classOf(v, breaks)));
   const valCol = col(valC);
-  const fmt = (v) => (valCol && !/^count/.test(c.agg || 'sum') ? formatCellValue(v, valCol) : fmtNumber(v));
+  const as = { col: valCol, agg: c.agg || 'sum' };
+  const fmt = (v) => fmtValue(v, as, () => (valCol && !/^count/.test(as.agg) ? formatCellValue(v, valCol) : fmtNumber(v)));
+  const short = (v) => fmtValue(v, as, () => fmtNumber(v, { compact: true }));
   // Says how the number was made: "Salary (average)" rather than a bare "Salary" over a mean.
   const aggName = (AGGREGATIONS.find((a) => a.id === (c.agg || 'sum'))?.label || '').toLowerCase();
   const valLabel = valC ? `${valCol?.label || valC} (${aggName})` : tr('Count');
@@ -413,11 +416,11 @@ async function drawAreas(container, entry, Lf) {
   // Named, not just counted: "Not on the map: Singapore" tells the author what to fix.
   const unmatched = [...groups.keys()].filter((k) => !seen.has(k)).map((k) => String(groups.get(k)[0][keyC]).trim());
   const dot = (color, text, edge = '') => `<span class="ap-map-leg"><span class="ap-map-legdot" style="background:${color}${edge}"></span>${escapeHtml(text)}</span>`;
-  const f = (v) => escapeHtml(fmtNumber(v, { compact: true }));
+  const f = (v) => escapeHtml(short(v));
   const legend = !vals.length ? ''
     : (gradient
       ? `<span class="ap-map-leg">${f(lo)} <span class="ap-map-ramp" style="background:linear-gradient(to right,${low},${high})"></span> ${f(hi)}</span>`
-      : Array.from({ length: n }, (_, i) => dot(shade(i), `${fmtNumber(i ? breaks[i - 1] : lo, { compact: true })} – ${fmtNumber(i < n - 1 ? breaks[i] : hi, { compact: true })}`)).join(''))
+      : Array.from({ length: n }, (_, i) => dot(shade(i), `${short(i ? breaks[i - 1] : lo)} – ${short(i < n - 1 ? breaks[i] : hi)}`)).join(''))
     + (filled < features ? dot(NO_DATA, tr('No data'), `;border:1px dashed ${NO_DATA_EDGE}`) : '');
   const keys = unmatched.slice(0, 3).join(', ');
   const keyList = unmatched.length > 3 ? tr('{keys} and {more} more', { keys, more: unmatched.length - 3 }) : keys;

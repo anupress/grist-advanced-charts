@@ -9,7 +9,8 @@ import { groupAggregate, scatterPoints, aggregate } from '../stats/aggregate.js'
 const WHOLE_SHAPED = new Set(['pie', 'doughnut', 'treemap']);
 import { getChartType, CARTESIAN, SINGLE_SERIES } from './catalog.js';
 import { currentSeriesColors, readVar } from '../theme/apply.js';
-import { fmtNumber, formatCellValue, pctText, el } from '../util.js';
+import { fmtNumber, formatCellValue, pctText, escapeHtml, el } from '../util.js';
+import { fmtValue, isPercent } from '../number-format.js';
 
 import { tr, trn } from '../i18n.js';
 const ec = () => window.echarts;
@@ -31,6 +32,20 @@ export function fullValue(v, col, agg) {
   if (!COUNTS.has(agg) && (o.numMode || o.decimals != null || o.maxDecimals != null)) return formatCellValue(Number(v), col);
   return fmtNumber(v, {});
 }
+/**
+ * How each of a chart's values is written (number-format.js). `of(i)` writes the i-th one; `all` the
+ * scale they share, an axis or a dial, which reads in percent only when every value does.
+ */
+function writers(cfg, columns) {
+  const agg = cfg.agg || 'sum';
+  const cols = (cfg.measures || []).map((m) => columns?.find((c) => c.id === m));
+  const percent = cols.map((c) => isPercent(c, agg));
+  const of = (i) => (v, compact = false) => fmtValue(v, { col: cols[i], agg }, () => fmtNumber(v, { compact }));
+  // Ticks fall between the column's own decimals: 2.5% would read 3%.
+  const shared = percent.length && percent.every(Boolean) ? { type: 'Numeric', widgetOptions: { numMode: 'percent' } } : null;
+  return { of, own: (i) => !!percent[i], any: percent.some(Boolean), percent: !!shared,
+    all: (v, compact = false) => fmtValue(v, { col: shared, agg }, () => fmtNumber(v, { compact })) };
+}
 // Canvas text takes no font from the page, so a chart names the theme's body font itself. Left
 // alone, ECharts writes Microsoft YaHei on Windows, whatever font pairing is picked.
 const chartFont = () => readVar('--ap-font-body') || undefined;
@@ -42,8 +57,8 @@ function legendCfg(show) {
   return { show, top: 6, type: 'scroll', icon: 'roundRect', itemWidth: 11, itemHeight: 11,
            textStyle: { color: axisText(), fontSize: 12 } };
 }
-function tooltipCfg(trigger = 'axis') {
-  return { trigger, appendToBody: true, valueFormatter: (v) => fmtNumber(v, { compact: false }),
+function tooltipCfg(trigger = 'axis', say = (v) => fmtNumber(v, {})) {
+  return { trigger, appendToBody: true, valueFormatter: (v) => say(v),
            backgroundColor: readVar('--ap-surface') || '#fff', borderColor: gridLine(),
            textStyle: { color: readVar('--ap-text') || '#1f2233' }, extraCssText: 'border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);' };
 }
@@ -77,9 +92,9 @@ const catAxis = (data, { rotate = 0, showAll = false } = {}) => ({
   // like "Emily Johnson" left only 2 of them visible — the bug this addresses.)
   axisLabel: { color: axisText(), fontSize: 11, rotate, hideOverlap: !showAll, interval: showAll ? 0 : 'auto' },
 });
-const valAxis = () => ({
+const valAxis = (say = fmt) => ({
   type: 'value', splitLine: { lineStyle: { color: gridLine(), type: 'dashed' } },
-  axisLabel: { color: axisText(), fontSize: 11, formatter: fmt }, axisLine: { show: false }, axisTick: { show: false },
+  axisLabel: { color: axisText(), fontSize: 11, formatter: (v) => say(v, true) }, axisLine: { show: false }, axisTick: { show: false },
 });
 
 export function buildOption(block, ctx) {
@@ -95,11 +110,12 @@ function chartOption(block, ctx) {
   const stacked = !!cfg.stacked;
   const smooth = cfg.smooth !== false;
 
-  if (type === 'scatter') return scatterOption(cfg, rows, colors);
-  if (type === 'gauge') return gaugeOption(cfg, rows, colors);
-  if (type === 'radar') return radarOption(cfg, rows, colors, ctx.columns);
+  const write = writers(cfg, ctx.columns);
+  if (type === 'scatter') return scatterOption(cfg, rows, colors, writers({ ...cfg, agg: null }, ctx.columns));
+  if (type === 'gauge') return gaugeOption(cfg, rows, colors, write);
+  if (type === 'radar') return radarOption(cfg, rows, colors, ctx.columns, write);
   // Checked before groupAggregate, which needs a dimension to group by and has none here.
-  if (isMeasureFunnel(cfg)) return funnelOption(measureFunnelData(cfg, rows, ctx.columns), colors, { staged: true, showValues: !!cfg.showValues });
+  if (isMeasureFunnel(cfg)) return funnelOption(measureFunnelData(cfg, rows, ctx.columns), colors, { staged: true, showValues: !!cfg.showValues, write });
 
   const g = groupAggregate(rows, {
     dims: cfg.dims || [], measures: cfg.measures || [], agg: cfg.agg || 'sum',
@@ -112,8 +128,8 @@ function chartOption(block, ctx) {
     // total and looked like all of it. Pooling the remainder keeps the circle honest. Bars and
     // lines make no such claim, so there a limit still simply means "top N".
     otherLabel: WHOLE_SHAPED.has(type) ? tr('Other') : null,
-    // Full numbers keep every decimal the column shows, not two.
-    precise: !!(cfg.showValues && cfg.fullValues),
+    // Full numbers keep every decimal the column shows, not two, and so does 0.2567 shown as 25.67%.
+    precise: write.any || !!(cfg.showValues && cfg.fullValues),
   });
 
   // Display labels only — the aggregation above already used the raw values.
@@ -121,9 +137,9 @@ function chartOption(block, ctx) {
 
   if (SINGLE_SERIES.has(type)) {
     const data = cats.map((c, i) => ({ name: c, value: g.series[0]?.data[i] ?? 0 }));
-    if (type === 'treemap') return treemapOption(data, colors);
-    if (type === 'funnel') return funnelOption(data, colors, { showValues: !!cfg.showValues });
-    return pieOption(data, colors, type === 'doughnut');
+    if (type === 'treemap') return treemapOption(data, colors, write.of(0));
+    if (type === 'funnel') return funnelOption(data, colors, { showValues: !!cfg.showValues, write });
+    return pieOption(data, colors, type === 'doughnut', write.of(0));
   }
 
   // Cartesian: column / bar / line / area
@@ -149,11 +165,11 @@ function chartOption(block, ctx) {
   const full = !!(cfg.showValues && cfg.fullValues);
   // Which column a value belongs to: with a second category the series share the first measure, and
   // with no category at all each point is its own measure.
-  const columnOf = (p) => {
-    const i = !cfg.dims?.[0] ? p.dataIndex : cfg.dims?.[1] ? 0 : p.seriesIndex;
-    return ctx.columns?.find((c) => c.id === cfg.measures?.[i]);
+  const measureOf = (p) => (!cfg.dims?.[0] ? p.dataIndex : cfg.dims?.[1] ? 0 : p.seriesIndex);
+  const said = (p) => {
+    const i = measureOf(p);
+    return p.value == null ? '' : full && !write.own(i) ? fullValue(p.value, ctx.columns?.find((c) => c.id === cfg.measures?.[i]), cfg.agg || 'sum') : write.of(i)(p.value, true);
   };
-  const said = (p) => (p.value == null ? '' : full ? fullValue(p.value, columnOf(p), cfg.agg || 'sum') : fmt(p.value));
   const valueLabel = cfg.showValues
     ? { show: true, fontSize: 11, formatter: said,
       ...(stacked && !isLineish ? { position: 'inside' } : { position: isBar ? 'right' : 'top', color: axisText() }) }
@@ -165,15 +181,16 @@ function chartOption(block, ctx) {
   const upright = full && !isBar && labelPx > slot;
   if (upright) Object.assign(valueLabel, { rotate: 90, verticalAlign: 'middle', align: stacked && !isLineish ? 'center' : 'left' });
   const fit = full ? { labelLayout: { hideOverlap: true } } : {};
-  const series = g.series.map((s) => {
+  const series = g.series.map((s, si) => {
+    const tooltip = { valueFormatter: (v) => (cfg.dims?.[0] ? write.of(measureOf({ seriesIndex: si })) : write.all)(v) };
     if (isLineish) {
       return { name: s.name, type: 'line', data: s.data, smooth, symbol: 'circle', symbolSize: 6,
         showSymbol: g.categories.length <= 14, lineStyle: { width: 3 },
         areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
-        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, label: valueLabel, ...fit };
+        stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, tooltip, label: valueLabel, ...fit };
     }
     return { name: s.name, type: 'bar', data: s.data, stack: stacked ? 'total' : undefined,
-      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, label: valueLabel, ...fit };
+      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, tooltip, label: valueLabel, ...fit };
   });
 
   return {
@@ -183,18 +200,18 @@ function chartOption(block, ctx) {
     grid: { ...baseGrid(showLegend), ...(valueLabel && isBar && !stacked ? { right: full ? Math.max(48, labelPx + 8) : 48 } : {}),
       ...(upright && !stacked ? { top: baseGrid(showLegend).top + labelPx } : {}) },
     legend: legendCfg(showLegend), tooltip: tooltipCfg('axis'),
-    xAxis: isBar ? valAxis() : catAxis(cats, { rotate: catRotate, showAll: showAllCats }),
+    xAxis: isBar ? valAxis(write.all) : catAxis(cats, { rotate: catRotate, showAll: showAllCats }),
     // A category y axis starts at the bottom, so a horizontal bar read its groups upwards: "Largest
     // first" put the largest last to a reader, A to Z read Z first, a Choice list ran backwards.
     // Inverted, the first group is the top bar, the way a list (and a breakdown) reads.
-    yAxis: isBar ? { ...catAxis(cats, { showAll: nCats <= 18 }), inverse: true } : valAxis(),
+    yAxis: isBar ? { ...catAxis(cats, { showAll: nCats <= 18 }), inverse: true } : valAxis(write.all),
     series,
   };
 }
 
-function pieOption(data, colors, doughnut) {
+function pieOption(data, colors, doughnut, say) {
   return {
-    color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.name}<br/><b>${fmtNumber(p.value, { compact: false })}</b> (${p.percent}%)` },
+    color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.name}<br/><b>${escapeHtml(say(p.value))}</b> (${p.percent}%)` },
     legend: { ...legendCfg(true), top: 'bottom', left: 'center' },
     series: [{ type: 'pie', radius: doughnut ? ['46%', '72%'] : ['0%', '72%'], center: ['50%', '46%'],
       avoidLabelOverlap: true, itemStyle: { borderColor: readVar('--ap-surface') || '#fff', borderWidth: 2, borderRadius: 6 },
@@ -202,8 +219,8 @@ function pieOption(data, colors, doughnut) {
       data, animationType: 'scale', animationEasing: 'elasticOut' }],
   };
 }
-function treemapOption(data, colors) {
-  return { color: colors, tooltip: tooltipCfg('item'),
+function treemapOption(data, colors, say) {
+  return { color: colors, tooltip: tooltipCfg('item', say),
     series: [{ type: 'treemap', roam: false, nodeClick: false, breadcrumb: { show: false },
       itemStyle: { borderColor: readVar('--ap-surface') || '#fff', borderWidth: 2, gapWidth: 2, borderRadius: 4 },
       label: { color: '#fff', fontSize: 12, fontWeight: 600 }, data: data.map((d, i) => ({ ...d, itemStyle: { color: colors[i % colors.length] } })) }] };
@@ -229,7 +246,8 @@ function ratePct(value, base) {
   return pctText(p >= 10 ? Math.round(p) : p >= 1 ? p.toFixed(1) : p.toFixed(2));
 }
 
-function funnelOption(data, colors, { staged = false, showValues = false } = {}) {
+function funnelOption(data, colors, { staged = false, showValues = false, write } = {}) {
+  const say = (p) => write.of(staged ? p.dataIndex : 0)(p.value);
   const rows = staged ? [...data] : [...data].sort((a, b) => b.value - a.value);
   const first = rows[0]?.value || 0;
   // "Show values": the figure and the rate go on a line of their own beside the stage, in the theme's
@@ -237,7 +255,7 @@ function funnelOption(data, colors, { staged = false, showValues = false } = {})
   const valueLabel = { position: 'right', color: axisText(), fontSize: 12, lineHeight: 16, width: 160, overflow: 'break',
     formatter: (p) => {
       const rate = staged && p.dataIndex > 0 ? ratePct(p.value, rows[p.dataIndex - 1]?.value) : null;
-      return `${p.name}\n${[fmtNumber(p.value, {}), rate].filter(Boolean).join(' · ')}`;
+      return `${p.name}\n${[say(p), rate].filter(Boolean).join(' · ')}`;
     } };
   // Stage labels carry conversion from the PREVIOUS stage, not from the first. "Of the leads we
   // got, 16% became customers" is the number anyone acts on; "0% of impressions" is arithmetic
@@ -252,7 +270,7 @@ function funnelOption(data, colors, { staged = false, showValues = false } = {})
     : { color: '#fff', fontSize: 12, fontWeight: 600 };
   return { color: colors, tooltip: { ...tooltipCfg('item'),
       formatter: (p) => {
-        const head = `${p.name}<br/><b>${fmtNumber(p.value, {})}</b>`;
+        const head = `${p.name}<br/><b>${escapeHtml(say(p))}</b>`;
         if (!staged || p.dataIndex === 0) return head;
         const step = ratePct(p.value, rows[p.dataIndex - 1]?.value);
         const all = ratePct(p.value, first);
@@ -284,41 +302,43 @@ export function measureFunnelData(cfg, rows, columns) {
 // A funnel whose stages are its measures: no category dimension, two or more values in order.
 export const isMeasureFunnel = (cfg) =>
   (cfg?.chartType === 'funnel') && !(cfg.dims || []).length && (cfg.measures || []).length >= 2;
-function radarOption(cfg, rows, colors, cols) {
-  const g = groupAggregate(rows, { dims: [cfg.dims?.[0]].filter(Boolean), measures: cfg.measures || [], agg: cfg.agg || 'sum', cols, order: cfg.order, customOrder: cfg.customOrder, labels: cfg.labels });
-  const max = Math.max(1, ...g.series.flatMap((s) => s.data));
+function radarOption(cfg, rows, colors, cols, write) {
+  const g = groupAggregate(rows, { dims: [cfg.dims?.[0]].filter(Boolean), measures: cfg.measures || [], agg: cfg.agg || 'sum', cols, order: cfg.order, customOrder: cfg.customOrder, labels: cfg.labels, precise: write.any });
+  // A rate tops out well under 1, where the web of every other figure may not shrink below it.
+  const max = Math.max(write.percent ? 0.01 : 1, ...g.series.flatMap((s) => s.data));
   const indicator = g.categories.map((c) => ({ name: c, max: max * 1.1 }));
-  return { color: colors, tooltip: tooltipCfg('item'), legend: legendCfg(g.series.length > 1),
+  return { color: colors, tooltip: tooltipCfg('item', write.all), legend: legendCfg(g.series.length > 1),
     radar: { indicator, radius: '64%', center: ['50%', '54%'], splitLine: { lineStyle: { color: gridLine() } },
       splitArea: { areaStyle: { color: ['transparent'] } }, axisLine: { lineStyle: { color: gridLine() } },
       axisName: { color: axisText(), fontSize: 11 } },
     series: [{ type: 'radar', data: g.series.map((s) => ({ name: s.name, value: s.data, areaStyle: { opacity: 0.12 }, lineStyle: { width: 2 } })) }] };
 }
-function scatterOption(cfg, rows, colors) {
+function scatterOption(cfg, rows, colors, write) {
   const m = cfg.measures || [];
   const groups = scatterPoints(rows, { x: m[0], y: m[1], size: m[2], group: cfg.dims?.[0] });
-  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.seriesName}<br/>${m[0]}: <b>${fmtNumber(p.value[0], {})}</b><br/>${m[1]}: <b>${fmtNumber(p.value[1], {})}</b>` },
+  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.seriesName}<br/>${m[0]}: <b>${write.of(0)(p.value[0])}</b><br/>${m[1]}: <b>${write.of(1)(p.value[1])}</b>` },
     legend: legendCfg(groups.length > 1), grid: baseGrid(groups.length > 1),
-    xAxis: { ...valAxis(), name: m[0], nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: axisText() } },
+    xAxis: { ...valAxis(write.of(0)), name: m[0], nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: axisText() } },
     // The y-axis name runs ALONG the axis, like the x-axis name below it. Left at its default
     // ('end'), ECharts draws it above the plot — which is exactly where baseGrid has just reserved
     // space for the legend, so the two printed on top of each other whenever a scatter was grouped.
-    yAxis: { ...valAxis(), name: m[1], nameLocation: 'middle', nameRotate: 90, nameGap: 46,
+    yAxis: { ...valAxis(write.of(1)), name: m[1], nameLocation: 'middle', nameRotate: 90, nameGap: 46,
       nameTextStyle: { color: axisText() } },
     series: groups.map((gp) => ({ name: gp.name, type: 'scatter',
       symbolSize: m[2] ? (d) => Math.max(8, Math.sqrt(d[2]) / 3) : 12,
       itemStyle: { opacity: 0.8 }, data: gp.points, emphasis: { focus: 'series' } })) };
 }
-function gaugeOption(cfg, rows, colors) {
+function gaugeOption(cfg, rows, colors, write) {
   const val = aggregate(rows.map((r) => r[cfg.measures?.[0]]), cfg.agg || 'sum');
-  const max = cfg.gaugeMax || niceMax(val);
+  // A rate fills its share of the dial: 25.7% is a quarter of it.
+  const max = cfg.gaugeMax || (write.percent && val <= 1 ? 1 : niceMax(val));
   return { series: [{ type: 'gauge', radius: '92%', center: ['50%', '58%'], min: 0, max, startAngle: 210, endAngle: -30,
     progress: { show: true, width: 16, roundCap: true, itemStyle: { color: colors[0] } },
     axisLine: { lineStyle: { width: 16, color: [[1, readVar('--ap-bg-soft') || '#eef0f7']] } },
     pointer: { show: false }, axisTick: { show: false }, splitLine: { show: false },
     axisLabel: { show: false }, anchor: { show: false },
     title: { show: false }, detail: { valueAnimation: true, fontSize: 30, fontWeight: 800, offsetCenter: [0, 0],
-      color: readVar('--ap-text') || '#1f2233', formatter: (v) => fmtNumber(v, { compact: true }) },
+      color: readVar('--ap-text') || '#1f2233', formatter: (v) => write.of(0)(v, true) },
     // Pass the real value, not Math.round(val): the detail formatter above already decides how to
     // display it, so rounding here only threw away precision — and on a small-magnitude metric it
     // is the whole number. An average satisfaction of 4.26 on a 0-5 dial rendered as a flat "4",
