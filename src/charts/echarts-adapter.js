@@ -212,7 +212,7 @@ function chartOption(block, ctx) {
 
 function pieOption(data, colors, doughnut, say) {
   return {
-    color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.name}<br/><b>${escapeHtml(say(p.value))}</b> (${p.percent}%)` },
+    color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${escapeHtml(p.name)}<br/><b>${escapeHtml(say(p.value))}</b> (${p.percent}%)` },
     legend: { ...legendCfg(true), top: 'bottom', left: 'center' },
     series: [{ type: 'pie', radius: doughnut ? ['46%', '72%'] : ['0%', '72%'], center: ['50%', '46%'],
       avoidLabelOverlap: true, itemStyle: { borderColor: readVar('--ap-surface') || '#fff', borderWidth: 2, borderRadius: 6 },
@@ -271,11 +271,11 @@ function funnelOption(data, colors, { staged = false, showValues = false, write 
     : { color: '#fff', fontSize: 12, fontWeight: 600 };
   return { color: colors, tooltip: { ...tooltipCfg('item'),
       formatter: (p) => {
-        const head = `${p.name}<br/><b>${escapeHtml(say(p))}</b>`;
+        const head = `${escapeHtml(p.name)}<br/><b>${escapeHtml(say(p))}</b>`;
         if (!staged || p.dataIndex === 0) return head;
         const step = ratePct(p.value, rows[p.dataIndex - 1]?.value);
         const all = ratePct(p.value, first);
-        return `${head}<br/>${tr('{rate} of {stage}', { rate: step, stage: rows[p.dataIndex - 1].name })}<br/>${tr('{rate} of {stage}', { rate: all, stage: rows[0].name })}`;
+        return `${head}<br/>${tr('{rate} of {stage}', { rate: step, stage: escapeHtml(rows[p.dataIndex - 1].name) })}<br/>${tr('{rate} of {stage}', { rate: all, stage: escapeHtml(rows[0].name) })}`;
       } },
     legend: legendCfg(!showValues),
     // ECharts spreads the widths between minSize and the full width, so a minSize of 14% drew a stage
@@ -317,7 +317,7 @@ function radarOption(cfg, rows, colors, cols, write) {
 function scatterOption(cfg, rows, colors, write) {
   const m = cfg.measures || [];
   const groups = scatterPoints(rows, { x: m[0], y: m[1], size: m[2], group: cfg.dims?.[0] });
-  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${p.seriesName}<br/>${m[0]}: <b>${write.of(0)(p.value[0])}</b><br/>${m[1]}: <b>${write.of(1)(p.value[1])}</b>` },
+  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${escapeHtml(p.seriesName)}<br/>${m[0]}: <b>${write.of(0)(p.value[0])}</b><br/>${m[1]}: <b>${write.of(1)(p.value[1])}</b>` },
     legend: legendCfg(groups.length > 1), grid: baseGrid(groups.length > 1),
     xAxis: { ...valAxis(write.of(0)), name: m[0], nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: axisText() } },
     // The y-axis name runs ALONG the axis, like the x-axis name below it. Left at its default

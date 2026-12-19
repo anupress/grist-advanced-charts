@@ -66,5 +66,21 @@ globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
 ok('picture: named after the card', imageName('Revenue by category') === 'Revenue by category.png');
 ok('picture: characters a file cannot have are dropped', imageName('Q1/Q2: a*b?') === 'Q1 Q2 a b.png' && imageName('') === 'chart.png');
 
+// Cell text and column labels come from a shared document. A tooltip built here as HTML must show
+// them as text, never run them (3.17.0).
+{
+  const evil = '<img src=x onerror=alert(1)>';
+  const tip = (config, data, columns, p) => buildOption({ id: 't', type: 'chart', config: { agg: 'sum', ...config } }, { rows: data, columns }).tooltip.formatter(p);
+  const safe = (html) => !html.includes('<img') && html.includes('&lt;img');
+  const byName = { dims: ['R'], measures: ['S'] }, one = [{ R: evil, S: 1 }];
+  for (const chartType of ['pie', 'doughnut', 'funnel']) {
+    ok(chartType + ' tooltip: a cell value is text', safe(tip({ chartType, ...byName }, one, [], { name: evil, value: 1, percent: 100, dataIndex: 0 })));
+  }
+  const stages = tip({ chartType: 'funnel', dims: [], measures: ['A', 'B'] }, [{ A: 2, B: 1 }],
+    [{ id: 'A', label: evil + 'a' }, { id: 'B', label: evil + 'b' }], { name: evil + 'b', value: 1, dataIndex: 1 });
+  ok('staged funnel tooltip: every stage name is text', safe(stages) && stages.split('&lt;img').length === 4);
+  ok('scatter tooltip: a group name is text', safe(tip({ chartType: 'scatter', dims: ['R'], measures: ['S', 'S'] }, one, [], { seriesName: evil, value: [1, 2] })));
+}
+
 console.log(`chart-values: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
