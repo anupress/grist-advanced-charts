@@ -80,6 +80,9 @@ ok('picture: characters a file cannot have are dropped', imageName('Q1/Q2: a*b?'
     [{ id: 'A', label: evil + 'a' }, { id: 'B', label: evil + 'b' }], { name: evil + 'b', value: 1, dataIndex: 1 });
   ok('staged funnel tooltip: every stage name is text', safe(stages) && stages.split('&lt;img').length === 4);
   ok('scatter tooltip: a group name is text', safe(tip({ chartType: 'scatter', dims: ['R'], measures: ['S', 'S'] }, one, [], { seriesName: evil, value: [1, 2] })));
+  // Saved settings are shared too: a pattern is not applied to scatter, and column ids are escaped.
+  ok('scatter tooltip: a saved pattern adds no HTML', !tip({ chartType: 'scatter', dims: ['R'], measures: ['S', 'S'], numberFormat: `"${evil}"0` }, one, [], { seriesName: 'a', value: [1, 2] }).includes('<img'));
+  ok('scatter tooltip: a column id is text', safe(tip({ chartType: 'scatter', dims: ['R'], measures: [evil, evil] }, one, [], { seriesName: 'a', value: [1, 2] })));
 }
 
 // A pattern that can't be read changes nothing: full numbers stay full.

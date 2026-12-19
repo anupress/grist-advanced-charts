@@ -317,7 +317,7 @@ function radarOption(cfg, rows, colors, cols, write) {
 function scatterOption(cfg, rows, colors, write) {
   const m = cfg.measures || [];
   const groups = scatterPoints(rows, { x: m[0], y: m[1], size: m[2], group: cfg.dims?.[0] });
-  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${escapeHtml(p.seriesName)}<br/>${m[0]}: <b>${write.of(0)(p.value[0])}</b><br/>${m[1]}: <b>${write.of(1)(p.value[1])}</b>` },
+  return { color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${escapeHtml(p.seriesName)}<br/>${escapeHtml(m[0])}: <b>${escapeHtml(write.of(0)(p.value[0]))}</b><br/>${escapeHtml(m[1])}: <b>${escapeHtml(write.of(1)(p.value[1]))}</b>` },
     legend: legendCfg(groups.length > 1), grid: baseGrid(groups.length > 1),
     xAxis: { ...valAxis(write.of(0)), name: m[0], nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: axisText() } },
     // The y-axis name runs ALONG the axis, like the x-axis name below it. Left at its default
