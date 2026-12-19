@@ -29,6 +29,8 @@ credentials.*
 *-credentials.json
 .netrc
 .npmrc
+# The project's own holds install settings, never a token.
+!/.npmrc
 
 # Local AI/agent payloads — never commit raw prompts, transcripts, sample
 # responses or local file paths from your toolchain.
