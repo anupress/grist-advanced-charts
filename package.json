@@ -13,7 +13,7 @@
     "i18n": "node scripts/i18n-check.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.23.0",
+    "esbuild": "^0.25.0",
     "javascript-obfuscator": "^4.1.0"
   }
 }
