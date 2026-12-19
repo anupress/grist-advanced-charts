@@ -33,8 +33,9 @@ export function rangeInputs({ from, to }, onChange, { col = null, disabled = fal
   const typing = new Set();
   let done = rangeKey(from, to), last = null;
   const commit = (wait = 0, entered = false) => {
-    const half = [a, b].find((i) => i.validity?.badInput);   // typed halfway
-    if (half) { if (entered) half.reportValidity(); return; }
+    // Enter on a side typed halfway says so. On leaving, it reads as empty and the finished side applies.
+    const half = entered && [a, b].find((i) => i.validity?.badInput);
+    if (half) { half.reportValidity(); return; }
     typing.clear();
     // A start after the end: the side just set wins, and the other opens up.
     if (a.value && b.value && (isDate ? a.value > b.value : Number(a.value) > Number(b.value))) (last === a ? b : a).value = '';

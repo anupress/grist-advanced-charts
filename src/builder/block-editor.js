@@ -445,7 +445,7 @@ function openStatEditor(block, ctx) {
 
   // These shape the automatic format; a pattern says all of it already.
   const oldFormat = el('div');
-  const drawOldFormat = () => oldFormat.replaceChildren(...(wb.config.numberFormat ? [] : [
+  const drawOldFormat = () => oldFormat.replaceChildren(...(validPattern(wb.config.numberFormat) ? [] : [
     checkboxRow(tr('Compact (1.2K, 3.4M)'), wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
     field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
     field(tr('Unit after the number'), textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: tr('e.g. kg') })),

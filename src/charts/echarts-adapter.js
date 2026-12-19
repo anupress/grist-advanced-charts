@@ -10,7 +10,7 @@ const WHOLE_SHAPED = new Set(['pie', 'doughnut', 'treemap']);
 import { getChartType, CARTESIAN, SINGLE_SERIES } from './catalog.js';
 import { currentSeriesColors, readVar } from '../theme/apply.js';
 import { fmtNumber, formatCellValue, pctText, escapeHtml, el } from '../util.js';
-import { fmtValue, isPercent } from '../number-format.js';
+import { fmtValue, isPercent, validPattern } from '../number-format.js';
 
 import { tr, trn } from '../i18n.js';
 const ec = () => window.echarts;
@@ -37,7 +37,7 @@ export function fullValue(v, col, agg) {
  * scale they share, an axis or a dial, which reads in percent only when every value does.
  */
 function writers(cfg, columns) {
-  const agg = cfg.agg || 'sum', pattern = cfg.numberFormat;
+  const agg = cfg.agg || 'sum', pattern = validPattern(cfg.numberFormat) ? cfg.numberFormat : null;
   const cols = (cfg.measures || []).map((m) => columns?.find((c) => c.id === m));
   const percent = cols.map((c) => isPercent(c, agg));
   const of = (i) => (v, compact = false) => fmtValue(v, { col: cols[i], agg, pattern }, () => fmtNumber(v, { compact }));
@@ -163,7 +163,7 @@ function chartOption(block, ctx) {
   // bar, and inside each segment when series are stacked, where outside they would pile up. Short
   // like the axis (90.31K), or in full, as their column writes them.
   // A pattern of the chart's own can be as wide as a full number, so it gets the same room.
-  const full = !!(cfg.showValues && (cfg.fullValues || cfg.numberFormat));
+  const full = !!(cfg.showValues && (cfg.fullValues || validPattern(cfg.numberFormat)));
   // Which column a value belongs to: with a second category the series share the first measure, and
   // with no category at all each point is its own measure.
   const measureOf = (p) => (!cfg.dims?.[0] ? p.dataIndex : cfg.dims?.[1] ? 0 : p.seriesIndex);

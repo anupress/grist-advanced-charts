@@ -82,5 +82,12 @@ ok('picture: characters a file cannot have are dropped', imageName('Q1/Q2: a*b?'
   ok('scatter tooltip: a group name is text', safe(tip({ chartType: 'scatter', dims: ['R'], measures: ['S', 'S'] }, one, [], { seriesName: evil, value: [1, 2] })));
 }
 
+// A pattern that can't be read changes nothing: full numbers stay full.
+{
+  const label = (config) => buildOption({ id: 'n', type: 'chart', config: { chartType: 'column', dims: ['R'], measures: ['S'], agg: 'sum', showValues: true, fullValues: true, ...config } },
+    { rows: [{ R: 'North', S: 90314 }], columns: [{ id: 'S', type: 'Numeric' }] }).series[0].label.formatter({ value: 90314, dataIndex: 0, seriesIndex: 0 });
+  ok('an unreadable pattern leaves the values as they were', label({ numberFormat: '[Red]0' }) === label({}) && !/K/i.test(label({})));
+}
+
 console.log(`chart-values: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

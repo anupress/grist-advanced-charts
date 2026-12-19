@@ -247,6 +247,11 @@ console.log('fitting a dashboard to a table');
   eq('a value column the table lacks goes back to pins', blockOf(adaptConfigToTable(site({ ...BASE, markerColumn: 'Gone' }), provider)).markerColumn, null);
   eq('one it has stays', blockOf(adaptConfigToTable(site({ ...BASE, markerColumn: 'Office' }), provider)).markerColumn, 'Office');
   ok('a map saved without the setting does not gain it', !('markerColumn' in blockOf(adaptConfigToTable(site({ ...BASE }), provider))));
+  // The demo's area map is marked needsKey: without a column for its key it would only ask to be set up.
+  const areaBlocks = (mark, columns) => adaptConfigToTable({ tabs: [{ id: 't', blocks: [{ id: 'a', type: 'map', span: 12, ...mark, config: { mode: 'areas', keyColumn: 'Country' } }] }] }, { ...provider, columns: () => columns }).tabs[0].blocks.length;
+  eq('the demo area map is left out when the table has no key column', areaBlocks({ needsKey: true }, COLS), 0);
+  eq('and stays when the table has it', areaBlocks({ needsKey: true }, [...COLS, { id: 'Country', label: 'Country', type: 'Text' }]), 1);
+  eq('an area map without the mark is never dropped', areaBlocks({}, COLS), 1);
 }
 
 console.log('the drawing adds up');

@@ -400,6 +400,10 @@ export function adaptConfigToTable(config, provider) {
   const realTableIds = new Set(provider.tables().map((t) => t.id));
   const c = clone(config);
   c.dataTable = table;
+  // A needsKey block (the demo's area map) is dropped when this table has no column for its key:
+  // a block asking to be set up is no first look.
+  const ids = new Set(provider.columns(table).map((x) => x.id));
+  for (const tab of c.tabs || []) tab.blocks = (tab.blocks || []).filter((b) => !b.needsKey || ids.has(b.config?.keyColumn));
   for (const tab of c.tabs || []) for (const b of flattenBlocks(tab.blocks)) {
     if (!b.config || b.type === 'grid') continue;
     b.config.table = table;

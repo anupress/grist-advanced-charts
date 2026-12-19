@@ -224,7 +224,8 @@ const BASE_SITE = {
         // Natural Earth, public domain, pinned to a release: 208 KB over the wire, read by the browser
         // from jsDelivr. Singapore is too small for this scale and is named as missing, on purpose:
         // it is what an author sees when a key has no area.
-        { id: 'm10', type: 'map', span: 12, config: { table: 'People', title: 'Average salary by country', mode: 'areas',
+        // needsKey: left out on first connect when the reader's table has no key column (data/provider.js).
+        { id: 'm10', type: 'map', span: 12, needsKey: true, config: { table: 'People', title: 'Average salary by country', mode: 'areas',
           geojsonUrl: 'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_110m_admin_0_countries.geojson',
           featureProperty: 'NAME', keyColumn: 'Country', valueColumn: 'Salary', agg: 'avg', scale: 'gradient', basemap: false } },
         text('m8', 'Points or areas, from the same rows',
