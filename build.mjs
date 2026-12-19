@@ -112,10 +112,10 @@ const indexHtml = `<!DOCTYPE html>
 <meta name="ap-version" content="${VERSION}"/>
 <link rel="icon" href="assets/media/brand/favicon.png" type="image/png"/>
 <link rel="apple-touch-icon" href="assets/media/brand/favicon.png"/>
-<link rel="stylesheet" href="assets/styles/tokens.css"/>
-<link rel="stylesheet" href="assets/styles/base.css"/>
-<link rel="stylesheet" href="assets/styles/site.css"/>
-<link rel="stylesheet" href="assets/styles/builder.css"/>
+<link rel="stylesheet" href="assets/styles/tokens.css?v=${VERSION}"/>
+<link rel="stylesheet" href="assets/styles/base.css?v=${VERSION}"/>
+<link rel="stylesheet" href="assets/styles/site.css?v=${VERSION}"/>
+<link rel="stylesheet" href="assets/styles/builder.css?v=${VERSION}"/>
 <link rel="stylesheet" href="vendor/leaflet.css"/>
 <link rel="stylesheet" href="vendor/MarkerCluster.css"/>
 <link rel="stylesheet" href="vendor/MarkerCluster.Default.css"/>
