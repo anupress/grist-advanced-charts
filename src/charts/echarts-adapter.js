@@ -58,7 +58,7 @@ function legendCfg(show) {
            textStyle: { color: axisText(), fontSize: 12 } };
 }
 function tooltipCfg(trigger = 'axis', say = (v) => fmtNumber(v, {})) {
-  return { trigger, appendToBody: true, valueFormatter: (v) => say(v),
+  return { trigger, appendToBody: true, valueFormatter: (v) => say(v),   // ECharts escapes this one; a `formatter` must do it itself
            backgroundColor: readVar('--ap-surface') || '#fff', borderColor: gridLine(),
            textStyle: { color: readVar('--ap-text') || '#1f2233' }, extraCssText: 'border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);' };
 }

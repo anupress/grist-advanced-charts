@@ -27,15 +27,18 @@ function compileSection(src) {
       if (i + 1 >= rest.length) return null;
       put(rest[i + 1]); i += 2;
     } else if (/[0#?.,]/.test(ch)) {
-      const run = /^[0#?.,]+/.exec(rest.slice(i))[0];
-      const m = /^([0#?][0#?,]*?|)(?:\.([0#?]*))?(,*)$/.exec(run);
-      if (out.num || !m || !/[0#?]/.test(run)) return null;
-      const int = m[1].replace(/,/g, ''), frac = m[2] || '';
+      // Thousands may be parted by a space, # ##0, as they are written in French.
+      const typed = /^(?:[0#?.,]|[ \u00a0\u202f](?=[0#?]{3}(?![0#?])))+/.exec(rest.slice(i))[0];
+      const run = typed.replace(/[^0#?.,]/g, ',');
+      const m = /^([0#?][0#?,]*?|)(,*)(?:\.([0#?]*))?(,*)$/.exec(run);
+      // 0,00 is a decimal comma: read as thousands it would write 5 as 005.
+      if (out.num || !m || !/[0#?]/.test(run) || /0,[0#?]{1,2}$/.test(m[1])) return null;
+      const int = m[1].replace(/,/g, ''), frac = m[3] || '';
       if (int.length > 20 || frac.length > 20) return null;
       out.num = { useGrouping: m[1].includes(','), minimumIntegerDigits: Math.max(1, int.replace(/[^0]/g, '').length),
         minimumFractionDigits: frac.replace(/[^0]/g, '').length, maximumFractionDigits: frac.length };
-      out.scale /= 1000 ** m[3].length;
-      i += run.length;
+      out.scale /= 1000 ** (m[2].length + m[4].length);
+      i += typed.length;
     } else if (ch === '%') {
       out.scale *= 100;
       // Straight after the digits, the locale says how the sign stands: 25.7% but 25,7 %.

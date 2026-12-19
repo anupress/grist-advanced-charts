@@ -1352,7 +1352,7 @@
   "Millions": "Millions",
   "Pattern": "Modèle",
   "Custom pattern": "Modèle personnalisé",
-  "This pattern cannot be read, so the automatic format is used.": "Ce modèle est illisible : le format automatique est utilisé.",
+  "This pattern cannot be read, so the automatic format is used. Decimals take a point, as in 0.00.": "Ce modèle est illisible : le format automatique est utilisé. Les décimales s'écrivent avec un point, comme 0.00.",
   "Automatic follows the column: one shown as a percentage in Grist reads as one here.": "Automatique suit la colonne : si Grist l'affiche en pourcentage, elle l'est aussi ici.",
   "0 is a digit always shown, # one shown when needed. A comma between digits groups thousands, one after them divides by 1,000, and % multiplies by 100. Text goes in quotes. Write it with a point for decimals: your own separators are used on the page.": "0 est un chiffre toujours affiché, # un chiffre affiché si besoin. Une virgule entre les chiffres sépare les milliers, une virgule après eux divise par 1 000, et % multiplie par 100. Le texte se met entre guillemets droits. Écrivez les décimales avec un point : la page utilise vos propres séparateurs."
 }

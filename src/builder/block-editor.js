@@ -485,7 +485,7 @@ function numberFormatField(wb, onChange) {
       const f = wb.config.numberFormat;
       note.textContent = !f ? '' : validPattern(f)
         ? [0.257, 1234.5, -1234567].map((n) => `${fmtValue(n)} → ${formatPattern(n, f)}`).join('  ·  ')
-        : tr('This pattern cannot be read, so the automatic format is used.');
+        : tr('This pattern cannot be read, so the automatic format is used. Decimals take a point, as in 0.00.');
     };
     own.replaceChildren(field(tr('Pattern'), textInput(wb.config.numberFormat || '', (v) => { set(v); say(); }, { placeholder: '#,##0.00 "kg"' }),
       tr('0 is a digit always shown, # one shown when needed. A comma between digits groups thousands, one after them divides by 1,000, and % multiplies by 100. Text goes in quotes. Write it with a point for decimals: your own separators are used on the page.')), note);
