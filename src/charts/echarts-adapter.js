@@ -399,7 +399,8 @@ export function saveChartImage(container, title) {
   out.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
-    const a = el('a', { href: url, download: imageName(title) });
+    const a = el('a', { download: imageName(title) });
+    a.href = url;   // set here: el() drops blob: addresses
     document.body.append(a);
     a.click();
     a.remove();

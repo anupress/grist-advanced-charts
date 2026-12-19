@@ -39,8 +39,8 @@ const ALLOWED = {
 // dropping them would silently destroy the formatting of text people have already written.
 const GLOBAL_ATTRS = ['class', 'style', 'dir', 'lang'];
 
-// Link/image targets. A blocked URL is dropped rather than rewritten, so it fails visibly as a
-// dead link instead of quietly pointing somewhere unexpected.
+// Link/image targets, here and for every link el() builds (util.js). A blocked URL is dropped rather
+// than rewritten, so it fails visibly as a dead link instead of quietly pointing somewhere unexpected.
 //
 // The rule is about the SCHEME, not the shape: anything carrying a scheme must carry one of these,
 // and anything without a scheme is an ordinary relative reference and is fine. Matching whole URL
@@ -57,7 +57,7 @@ const SAFE_DATA_IMG = /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+
 // `java&#9;script:` arrives here as a real tab inside the scheme, which browsers still honour. The
 // allowlist would reject that anyway by failing to match — this just keeps the check about the URL
 // rather than about how it happened to be spelled.
-function urlOk(value, isImage) {
+export function urlOk(value, isImage) {
   const v = String(value || '').replace(/[\u0000-\u0020]/g, '').trim();
   if (isImage && SAFE_DATA_IMG.test(v)) return true;
   const upToDelimiter = v.split(/[/?#]/, 1)[0];
