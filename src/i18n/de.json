@@ -1335,5 +1335,13 @@
   "Download as a sharp image": "Als scharfes Bild herunterladen",
   "Download {title} as an image": "„{title}“ als Bild herunterladen",
   "Yes": "Ja",
-  "No": "Nein"
+  "No": "Nein",
+  "Start date": "Startdatum",
+  "End date": "Enddatum",
+  "Filter by": "Filtern nach",
+  "Dates in the column": "Daten in der Spalte",
+  "Start and end date": "Start- und Enddatum",
+  "Show how many rows are in the period": "Anzahl der Zeilen im Zeitraum anzeigen",
+  "Start with this period": "Mit diesem Zeitraum beginnen",
+  "Both days are included. Leave a date empty for no limit on that side. Readers can change or clear the period.": "Beide Tage sind eingeschlossen. Ein leeres Datum bedeutet keine Grenze auf dieser Seite. Leser können den Zeitraum ändern oder löschen."
 }

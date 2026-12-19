@@ -15,7 +15,8 @@ import { mountCounters } from '../render/counter.js';
 import { mountAttachmentImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
-import { affectedBlocks, slicerOptions } from '../data/slicer.js';
+import { affectedBlocks, slicerOptions, parseRange, rangeKey } from '../data/slicer.js';
+import { dateRangeInputs } from '../render/slicer.js';
 import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
 import { normalizeGrid, resizeCells, flattenBlocks, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
@@ -1343,7 +1344,7 @@ function openSlicerEditor(block, ctx) {
     const cols = (ctx.provider.columns(wb.config.table) || []).map((c) => ({ value: c.id, label: c.label || c.id }));
     return selectInput([{ value: '', label: tr('Choose a column…') }, ...cols], wb.config.column || '', (v) => {
       followColumn(columnName(wb.config.table, wb.config.column), columnName(wb.config.table, v));
-      wb.config.column = v; delete wb.config.defaults; drawDefaults(); refreshPreview();
+      wb.config.column = v; delete wb.config.defaults; drawChoices(); drawDefaults(); refreshPreview();
     });
   };
   const columnHost = el('div', {}, [columnField()]);
@@ -1355,6 +1356,15 @@ function openSlicerEditor(block, ctx) {
   const drawDefaults = () => {
     defaultsHost.replaceChildren();
     if (!wb.config.table || !wb.config.column) return;
+    if (wb.config.range) {
+      const inputs = dateRangeInputs(parseRange(wb.config.defaults?.[0]), (from, to) => {
+        const k = rangeKey(from, to);
+        if (k) wb.config.defaults = [k]; else delete wb.config.defaults;
+        refreshPreview();
+      }, { label: tr('Start with this period') });
+      defaultsHost.append(field(tr('Start with this period'), inputs, tr('Both days are included. Leave a date empty for no limit on that side. Readers can change or clear the period.')));
+      return;
+    }
     const picked = new Set((wb.config.defaults || []).map(String));
     // A default the data no longer has (last year's cohort) is still listed, so it can be unticked.
     const options = slicerOptions(ctx.provider.baseProvider || ctx.provider, wb.config.table, wb.config.column, { limit: 60, keep: picked });
@@ -1374,7 +1384,33 @@ function openSlicerEditor(block, ctx) {
         + (gone ? ' ' + trn('One of them is not in the data now (dashed), so it matches no rows.', '{count} of them are not in the data now (dashed), so they match no rows.', gone) : '')
       : tr('Nothing picked: the page opens showing every row.')));
   };
-  drawDefaults();
+  // How the reader picks: from the column's values or, on a date column, with a start and an end date.
+  const choicesHost = el('div');
+  const drawChoices = () => {
+    const col = (ctx.provider.columns(wb.config.table) || []).find((c) => c.id === wb.config.column);
+    const isDate = /^Date/i.test(col?.type || '');
+    if (!isDate) delete wb.config.range;
+    choicesHost.replaceChildren(...[
+      isDate ? field(tr('Filter by'), segmented([{ value: 'values', label: tr('Dates in the column') }, { value: 'range', label: tr('Start and end date') }],
+        wb.config.range ? 'range' : 'values', (v) => {
+          if (v === 'range') { wb.config.range = true; delete wb.config.required; } else delete wb.config.range;
+          delete wb.config.defaults; drawChoices(); drawDefaults(); refreshPreview();
+        })) : null,
+      ...(wb.config.range ? [
+        checkboxRow(tr('Show how many rows are in the period'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
+      ] : [
+        twoUp(
+          field(tr('Show as'), segmented([{ value: 'auto', label: tr('Auto') }, { value: 'chips', label: tr('Chips') }, { value: 'dropdown', label: tr('Menu') }],
+            wb.config.style || 'auto', (v) => { wb.config.style = v; refreshPreview(); }), tr('Auto uses chips up to twelve choices, then a menu.')),
+          field(tr('Selection'), segmented([{ value: 'multi', label: tr('Several') }, { value: 'single', label: tr('One') }],
+            wb.config.multi === false ? 'single' : 'multi', (v) => { wb.config.multi = v !== 'single'; refreshPreview(); })),
+        ),
+        checkboxRow(tr('Show how many rows each choice has'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
+        checkboxRow(tr('Always keep one value'), !!wb.config.required, (v) => { if (v) wb.config.required = true; else delete wb.config.required; refreshPreview(); }),
+      ]),
+    ].filter(Boolean));
+  };
+  drawChoices(); drawDefaults();
 
   const targetsHost = el('div', { class: 'ap-slicer-targets' });
   const drawTargets = () => {
@@ -1400,18 +1436,11 @@ function openSlicerEditor(block, ctx) {
       followColumn(columnName(wb.config.table, wb.config.column), '');
       wb.config.table = v; wb.config.column = ''; delete wb.config.defaults;
       columnHost.replaceChildren(columnField());
-      drawDefaults(); refreshPreview();
+      drawChoices(); drawDefaults(); refreshPreview();
     })),
     field(tr('Column'), columnHost, tr('The values in this column become the choices. A Choice, Reference or Text column works best.')),
     field(tr('Label (optional)'), labelInput),
-    twoUp(
-      field(tr('Show as'), segmented([{ value: 'auto', label: tr('Auto') }, { value: 'chips', label: tr('Chips') }, { value: 'dropdown', label: tr('Menu') }],
-        wb.config.style || 'auto', (v) => { wb.config.style = v; refreshPreview(); }), tr('Auto uses chips up to twelve choices, then a menu.')),
-      field(tr('Selection'), segmented([{ value: 'multi', label: tr('Several') }, { value: 'single', label: tr('One') }],
-        wb.config.multi === false ? 'single' : 'multi', (v) => { wb.config.multi = v !== 'single'; refreshPreview(); })),
-    ),
-    checkboxRow(tr('Show how many rows each choice has'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
-    checkboxRow(tr('Always keep one value'), !!wb.config.required, (v) => { if (v) wb.config.required = true; else delete wb.config.required; refreshPreview(); }),
+    choicesHost,
     checkboxRow(tr('Same choice on every page with this slicer'), !!wb.config.shared, (v) => { if (v) wb.config.shared = true; else delete wb.config.shared; refreshPreview(); }),
     subhead(tr('When the page opens')),
     defaultsHost,

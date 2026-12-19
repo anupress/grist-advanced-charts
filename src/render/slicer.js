@@ -11,10 +11,44 @@
 
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder } from '../data/slicer.js';
+import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder, getRange, setRange } from '../data/slicer.js';
 
 import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
+
+/**
+ * Two date inputs for a period. `onChange(from, to, wait)` may redraw the page and these inputs with it,
+ * so a date being typed is held back until Enter or until the focus leaves both: typing 2026 goes
+ * through the years 2, 20 and 202. A day picked in the browser's calendar applies at once.
+ * `wait` is how long to hold the redraw: the click that took the focus away has to land first.
+ */
+export function dateRangeInputs({ from, to }, onChange, { disabled = false, label = '' } = {}) {
+  let typing = false, done = rangeText(from, to), last = null;
+  const input = (value) => el('input', { type: 'date', class: 'ap-slicer__date', value, disabled, max: '9999-12-31' });
+  const a = input(from), b = input(to);
+  const commit = (wait = 0) => {
+    if (a.validity?.badInput || b.validity?.badInput) return;   // a date typed halfway
+    typing = false;
+    // A start after the end: the date just set wins, and the other side opens up.
+    if (a.value && b.value && a.value > b.value) (last === a ? b : a).value = '';
+    const now = rangeText(a.value, b.value);
+    if (now === done) return;
+    done = now;
+    onChange(a.value, b.value, wait);
+  };
+  for (const i of [a, b]) {
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); else if (e.key !== 'Tab') typing = true; });
+    i.addEventListener('pointerdown', () => { typing = false; });
+    i.addEventListener('change', () => { last = i; if (!typing) commit(); });
+  }
+  const wrap = el('div', { class: 'ap-slicer__range', role: 'group', 'aria-label': label }, [
+    el('label', {}, [el('span', { text: tr('Start date') }), a]),
+    el('label', {}, [el('span', { text: tr('End date') }), b]),
+  ]);
+  wrap.addEventListener('focusout', (e) => { if (wrap.isConnected && !wrap.contains(e.relatedTarget)) commit(200); });
+  return wrap;
+}
+const rangeText = (from, to) => `${from}..${to}`;
 
 export function renderSlicer(block, ctx) {
   const c = block.config || {};
@@ -41,17 +75,6 @@ export function renderSlicer(block, ctx) {
     return card;
   }
 
-  // The picked values are always offered, even ones the data no longer has, so whatever is
-  // narrowing the page can be seen and unticked.
-  let options = slicerOptions(base, table, column, { keep: selected, ...(c.required ? { limit: Infinity } : {}) });
-  // Always one value (a week, a year): newest first, since that is where the page opens, and the
-  // newest 200 rather than the 200 most frequent, which in a year of daily rows were the oldest.
-  if (c.required) {
-    const order = periodOrder(col);
-    options = options.sort((a, b) => order(b, a)).filter((o, i) => i < 200 || selected.has(o.key));
-  }
-  const style = c.style === 'chips' || c.style === 'dropdown' ? c.style : (options.length > CHIP_LIMIT ? 'dropdown' : 'chips');
-
   // With `remember` on, every change (a cleared one included) is kept on this device.
   const apply = () => { if (c.remember && live) rememberSelection(id); ctx.slicers?.refresh?.(block); };
 
@@ -66,7 +89,7 @@ export function renderSlicer(block, ctx) {
   const allRows = base.records(table) || [];
   let shown = allRows.length;
   if (selected.size) {
-    const pred = resolveFilter({ table, column, values: selected }, table, base.columns(table) || [], base);
+    const pred = resolveFilter({ table, column, values: selected, range: !!c.range }, table, base.columns(table) || [], base);
     if (pred) shown = allRows.filter(pred).length;
   }
   const tail = el('div', { class: 'ap-slicer__tail' }, [
@@ -82,6 +105,23 @@ export function renderSlicer(block, ctx) {
         }, [icon('close', 'ap-slicer__icon'), el('span', { text: tr('Clear') + (selected.size > 1 ? ` (${selected.size})` : '') })])
       : null,
   ]);
+
+  if (c.range) {
+    card.append(dateRangeInputs(getRange(id), (from, to, wait) => { setRange(id, from, to); if (wait) setTimeout(apply, wait); else apply(); }, { disabled: !live, label: title }), tail);
+    if (c.hint) card.append(el('div', { class: 'ap-slicer__hint', text: c.hint }));
+    return card;
+  }
+
+  // The picked values are always offered, even ones the data no longer has, so whatever is
+  // narrowing the page can be seen and unticked.
+  let options = slicerOptions(base, table, column, { keep: selected, ...(c.required ? { limit: Infinity } : {}) });
+  // Always one value (a week, a year): newest first, since that is where the page opens, and the
+  // newest 200 rather than the 200 most frequent, which in a year of daily rows were the oldest.
+  if (c.required) {
+    const order = periodOrder(col);
+    options = options.sort((a, b) => order(b, a)).filter((o, i) => i < 200 || selected.has(o.key));
+  }
+  const style = c.style === 'chips' || c.style === 'dropdown' ? c.style : (options.length > CHIP_LIMIT ? 'dropdown' : 'chips');
 
   if (!options.length) {
     card.append(el('div', { class: 'ap-qr__empty', text: tr('No values in this column yet.') }));

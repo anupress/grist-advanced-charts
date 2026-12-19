@@ -56,16 +56,44 @@ export function toggleValue(blockId, value, { multi = true } = {}) {
   setSelection(blockId, next);
 }
 export function clearSelection(blockId) { selections.delete(blockId); }
+
+// ---- a period ---------------------------------------------------------------------------------
+//
+// A slicer on a date column can ask for two dates instead of listing every day (config.range). Its
+// choice is one value, "from..to", either side empty for no limit. Being an ordinary value, the
+// defaults, the reader's remembered choice and the choice shared between pages carry it unchanged.
+// Dates arrive here as YYYY-MM-DD, a Date & time column in its own zone (grist/dates.js), so they
+// compare as text and both ends are included whole.
+
+export const rangeKey = (from, to) => (from || to ? `${from || ''}..${to || ''}` : '');
+export function parseRange(value) {
+  const [from = '', to = ''] = String(value ?? '').split('..');
+  return { from, to };
+}
+export function getRange(blockId) { return parseRange([...getSelection(blockId)][0]); }
+export function setRange(blockId, from, to) {
+  const k = rangeKey(from, to);
+  setSelection(blockId, k ? [k] : []);
+}
+const inRange = (values) => {
+  const { from, to } = parseRange([...values][0]);
+  return (cell) => {
+    const day = String(cell ?? '').slice(0, 10);
+    return /^\d{4}-\d\d-\d\d$/.test(day) && (!from || day >= from) && (!to || day <= to);
+  };
+};
 export function clearAll() { selections.clear(); }
 
 /**
  * The name a slicer's choice is kept under: its own id, or its table and column when the author
  * ticked "Same choice on every page" (config.shared). Two such slicers on two pages are one choice
  * shown twice, without sharing a block id, which the editor and the printout rely on.
+ * A period is kept apart from a list of values: neither can read the other's choice.
  */
 export function slicerKey(block) {
   const c = block?.config || {};
-  return c.shared && c.table && c.column ? `${c.table}.${c.column}` : block?.id;
+  const name = c.shared && c.table && c.column ? `${c.table}.${c.column}` : block?.id;
+  return c.range ? `${name}:range` : name;
 }
 const inOrder = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
 
@@ -198,7 +226,7 @@ export function resolveFilter(slicer, targetTable, targetCols, base) {
   const { table, column, values } = slicer;
   if (!table || !column || !values?.size || !targetTable) return null;
   const cols = targetCols || [];
-  const want = matcher(slicer.lookback > 1 ? withPrevious(values, slicer.lookback, targetTable, cols, slicer, base) : values);
+  const want = slicer.range ? inRange(values) : matcher(slicer.lookback > 1 ? withPrevious(values, slicer.lookback, targetTable, cols, slicer, base) : values);
 
   // 1. Same table.
   if (targetTable === table) return (row) => want(row[column]);
@@ -242,6 +270,7 @@ export function slicersFor(block, tab) {
     .filter((b) => b.type === 'slicer' && b.id !== block.id && block.type !== 'slicer' && hasSelection(slicerKey(b)))
     .filter((b) => !Array.isArray(b.config?.targets) || b.config.targets.includes(block.id))
     .map((b) => ({ id: b.id, table: b.config.table, column: b.config.column, values: getSelection(slicerKey(b)),
+      ...(b.config.range ? { range: true } : {}),
       ...(b.config.required && block.config?.lookback > 1 ? { lookback: Number(block.config.lookback) } : {}) }));
 }
 
