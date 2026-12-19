@@ -15,8 +15,8 @@ import { mountCounters } from '../render/counter.js';
 import { mountAttachmentImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
-import { affectedBlocks, slicerOptions, parseRange, rangeKey } from '../data/slicer.js';
-import { dateRangeInputs } from '../render/slicer.js';
+import { affectedBlocks, slicerOptions, parseRange, rangeKey, rangeOf } from '../data/slicer.js';
+import { rangeInputs } from '../render/slicer.js';
 import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
 import { normalizeGrid, resizeCells, flattenBlocks, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
@@ -1353,16 +1353,17 @@ function openSlicerEditor(block, ctx) {
   // review and wrong for the daily page, which should open already narrowed to this year's
   // cohort. The author ticks the choices here; the reader can still widen or clear them.
   const defaultsHost = el('div');
+  const column = () => (ctx.provider.columns(wb.config.table) || []).find((c) => c.id === wb.config.column) || null;
   const drawDefaults = () => {
     defaultsHost.replaceChildren();
     if (!wb.config.table || !wb.config.column) return;
     if (wb.config.range) {
-      const inputs = dateRangeInputs(parseRange(wb.config.defaults?.[0]), (from, to) => {
+      const inputs = rangeInputs(parseRange(wb.config.defaults?.[0]), (from, to) => {
         const k = rangeKey(from, to);
         if (k) wb.config.defaults = [k]; else delete wb.config.defaults;
         refreshPreview();
-      }, { label: tr('Start with this period') });
-      defaultsHost.append(field(tr('Start with this period'), inputs, tr('Both days are included. Leave a date empty for no limit on that side. Readers can change or clear the period.')));
+      }, { col: column(), label: tr('Start with this range') });
+      defaultsHost.append(field(tr('Start with this range'), inputs, tr('Both ends are included. Leave one empty for no limit on that side. Readers can change or clear them.')));
       return;
     }
     const picked = new Set((wb.config.defaults || []).map(String));
@@ -1384,20 +1385,20 @@ function openSlicerEditor(block, ctx) {
         + (gone ? ' ' + trn('One of them is not in the data now (dashed), so it matches no rows.', '{count} of them are not in the data now (dashed), so they match no rows.', gone) : '')
       : tr('Nothing picked: the page opens showing every row.')));
   };
-  // How the reader picks: from the column's values or, on a date column, with a start and an end date.
+  // How the reader picks: from the column's values or, on a date or number column, with two ends.
   const choicesHost = el('div');
   const drawChoices = () => {
-    const col = (ctx.provider.columns(wb.config.table) || []).find((c) => c.id === wb.config.column);
-    const isDate = /^Date/i.test(col?.type || '');
-    if (!isDate) delete wb.config.range;
+    const ends = rangeOf(column());
+    const isDate = ends?.type === 'date';
+    if (!ends) delete wb.config.range;
     choicesHost.replaceChildren(...[
-      isDate ? field(tr('Filter by'), segmented([{ value: 'values', label: tr('Dates in the column') }, { value: 'range', label: tr('Start and end date') }],
+      ends ? field(tr('Filter by'), segmented([{ value: 'values', label: tr('Values in the column') }, { value: 'range', label: isDate ? tr('Start and end date') : tr('Minimum and maximum') }],
         wb.config.range ? 'range' : 'values', (v) => {
           if (v === 'range') { wb.config.range = true; delete wb.config.required; } else delete wb.config.range;
           delete wb.config.defaults; drawChoices(); drawDefaults(); refreshPreview();
         })) : null,
       ...(wb.config.range ? [
-        checkboxRow(tr('Show how many rows are in the period'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
+        checkboxRow(tr('Show how many rows are in the range'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
       ] : [
         twoUp(
           field(tr('Show as'), segmented([{ value: 'auto', label: tr('Auto') }, { value: 'chips', label: tr('Chips') }, { value: 'dropdown', label: tr('Menu') }],

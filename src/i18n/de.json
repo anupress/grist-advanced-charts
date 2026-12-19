@@ -1339,9 +1339,10 @@
   "Start date": "Startdatum",
   "End date": "Enddatum",
   "Filter by": "Filtern nach",
-  "Dates in the column": "Daten in der Spalte",
   "Start and end date": "Start- und Enddatum",
-  "Show how many rows are in the period": "Anzahl der Zeilen im Zeitraum anzeigen",
-  "Start with this period": "Mit diesem Zeitraum beginnen",
-  "Both days are included. Leave a date empty for no limit on that side. Readers can change or clear the period.": "Beide Tage sind eingeschlossen. Ein leeres Datum bedeutet keine Grenze auf dieser Seite. Leser können den Zeitraum ändern oder löschen."
+  "Values in the column": "Werte der Spalte",
+  "Minimum and maximum": "Minimum und Maximum",
+  "Show how many rows are in the range": "Anzahl der Zeilen im Bereich anzeigen",
+  "Start with this range": "Mit diesem Bereich beginnen",
+  "Both ends are included. Leave one empty for no limit on that side. Readers can change or clear them.": "Beide Grenzen sind eingeschlossen. Eine leere Grenze bedeutet keine Beschränkung auf dieser Seite. Leser können sie ändern oder löschen."
 }

@@ -11,44 +11,50 @@
 
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder, getRange, setRange } from '../data/slicer.js';
+import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder, getRange, setRange, rangeKey, rangeOf } from '../data/slicer.js';
 
 import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
 
 /**
- * Two date inputs for a period. `onChange(from, to, wait)` may redraw the page and these inputs with it,
- * so a date being typed is held back until Enter or until the focus leaves both: typing 2026 goes
- * through the years 2, 20 and 202. A day picked in the browser's calendar applies at once.
- * `wait` is how long to hold the redraw: the click that took the focus away has to land first.
+ * Two inputs for a range, dates or numbers as rangeOf (data/slicer.js) says. `onChange(from, to, wait)`
+ * may redraw the page and these inputs with it, so what is being typed is held back until Enter or
+ * until the focus leaves both: typing 2026 goes through the years 2, 20 and 202. A day picked in the
+ * browser's calendar applies at once. `wait` is how long to hold the redraw: the click that took the
+ * focus away has to land first.
  */
-export function dateRangeInputs({ from, to }, onChange, { disabled = false, label = '' } = {}) {
-  let typing = false, done = rangeText(from, to), last = null;
-  const input = (value) => el('input', { type: 'date', class: 'ap-slicer__date', value, disabled, max: '9999-12-31' });
+export function rangeInputs({ from, to }, onChange, { col = null, disabled = false, label = '' } = {}) {
+  const { type, scale } = rangeOf(col) || { type: 'date', scale: 1 };
+  const isDate = type === 'date';
+  // 0.07 * 100 is 7.000000000000001: rounded well past what anyone types.
+  const times = (v, k) => (v === '' || k === 1 ? v : String(Number((Number(v) * k).toFixed(10))));
+  const input = (value) => el('input', { type, class: 'ap-slicer__end', value: times(value, scale), disabled, max: isDate ? '9999-12-31' : null, step: isDate ? null : 'any' });
   const a = input(from), b = input(to);
+  const typing = new Set();
+  let done = rangeKey(from, to), last = null;
   const commit = (wait = 0) => {
-    if (a.validity?.badInput || b.validity?.badInput) return;   // a date typed halfway
-    typing = false;
-    // A start after the end: the date just set wins, and the other side opens up.
-    if (a.value && b.value && a.value > b.value) (last === a ? b : a).value = '';
-    const now = rangeText(a.value, b.value);
-    if (now === done) return;
-    done = now;
-    onChange(a.value, b.value, wait);
+    if (a.validity?.badInput || b.validity?.badInput) return;   // typed halfway
+    typing.clear();
+    // A start after the end: the side just set wins, and the other opens up.
+    if (a.value && b.value && (isDate ? a.value > b.value : Number(a.value) > Number(b.value))) (last === a ? b : a).value = '';
+    const ends = [times(a.value, 1 / scale), times(b.value, 1 / scale)];
+    if (rangeKey(...ends) === done) return;
+    done = rangeKey(...ends);
+    onChange(...ends, wait);
   };
   for (const i of [a, b]) {
-    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); else if (e.key !== 'Tab') typing = true; });
-    i.addEventListener('pointerdown', () => { typing = false; });
-    i.addEventListener('change', () => { last = i; if (!typing) commit(); });
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { last = i; commit(); } else if (e.key !== 'Tab') typing.add(i); });
+    i.addEventListener('pointerdown', () => typing.delete(i));
+    i.addEventListener('change', () => { last = i; if (!typing.has(i)) commit(); });
   }
+  const unit = scale === 100 ? ' (%)' : '';
   const wrap = el('div', { class: 'ap-slicer__range', role: 'group', 'aria-label': label }, [
-    el('label', {}, [el('span', { text: tr('Start date') }), a]),
-    el('label', {}, [el('span', { text: tr('End date') }), b]),
+    el('label', {}, [el('span', { text: isDate ? tr('Start date') : tr('Minimum') + unit }), a]),
+    el('label', {}, [el('span', { text: isDate ? tr('End date') : tr('Maximum') + unit }), b]),
   ]);
   wrap.addEventListener('focusout', (e) => { if (wrap.isConnected && !wrap.contains(e.relatedTarget)) commit(200); });
   return wrap;
 }
-const rangeText = (from, to) => `${from}..${to}`;
 
 export function renderSlicer(block, ctx) {
   const c = block.config || {};
@@ -107,7 +113,7 @@ export function renderSlicer(block, ctx) {
   ]);
 
   if (c.range) {
-    card.append(dateRangeInputs(getRange(id), (from, to, wait) => { setRange(id, from, to); if (wait) setTimeout(apply, wait); else apply(); }, { disabled: !live, label: title }), tail);
+    card.append(rangeInputs(getRange(id), (from, to, wait) => { setRange(id, from, to); if (wait) setTimeout(apply, wait); else apply(); }, { col, disabled: !live, label: title }), tail);
     if (c.hint) card.append(el('div', { class: 'ap-slicer__hint', text: c.hint }));
     return card;
   }

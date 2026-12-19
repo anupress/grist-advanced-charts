@@ -344,6 +344,24 @@ console.log('the newest value, by value or by name, among every value');
   S.clearAll(); S.resetSlicerDefaults();
 }
 
+console.log('a range of numbers: a minimum and a maximum');
+{
+  const T = { Orders: [-5, 0, 9.5, 10, 100, 1000, null, ''].map((V, i) => ({ id: i + 1, V })), Text: [{ id: 1, V: '50' }, { id: 2, V: 'many' }, { id: 3, V: true }] };
+  const base = { records: (t) => T[t] || [], columns: () => [{ id: 'V', type: 'Numeric' }] };
+  const tab = { blocks: [{ id: 'n', type: 'slicer', config: { table: 'Orders', column: 'V', range: true } }, { id: 'c', type: 'stat', config: {} }] };
+  const got = (from, to, t = 'Orders') => { S.setRange('n:range', from, to); return S.filteredProvider(base, S.slicersFor(tab.blocks[1], tab)).records(t).map((r) => r.id); };
+  S.clearAll(); S.resetSlicerDefaults();
+  eq('compared as numbers, not as text: 9.5 is below 10 and 1000 above 100', got('10', '100'), [4, 5]);
+  eq('a minimum alone', got('10', ''), [4, 5, 6]);
+  eq('a maximum alone leaves empty cells out', got('', '0'), [1, 2]);
+  eq('zero and negative ends count as ends', got('-5', '0'), [1, 2]);
+  eq('decimals', got('9.5', '9.75'), [3]);
+  eq('the same column name elsewhere: text that is a number follows, the rest stays out', got('10', '100', 'Text'), [1]);
+  eq('a percent column is typed as it shows', S.rangeOf({ type: 'Numeric', widgetOptions: { numMode: 'percent' } }), { type: 'number', scale: 100 });
+  eq('text, choices and yes/no keep their list', ['Text', 'Choice', 'Bool', 'Ref:X'].map((type) => S.rangeOf({ type })), [null, null, null, null]);
+  S.clearAll(); S.resetSlicerDefaults();
+}
+
 console.log('a period: a start and an end date');
 {
   const days = ['2026-02-28', '2026-03-01', '2026-03-15', '2026-03-31', '2026-04-01', null];

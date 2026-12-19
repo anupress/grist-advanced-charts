@@ -1130,10 +1130,11 @@
   background: var(--ap-bg); color: var(--ap-text); font: inherit; font-size: 13px; flex: 1 1 220px; }
 .ap-slicer__range { display: flex; flex-wrap: wrap; gap: 8px 18px; flex: 1 1 auto; min-width: 0; }
 .ap-slicer__range label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ap-text-mute); }
-.ap-slicer__date { padding: 7px 10px; border: 1px solid var(--ap-border); border-radius: 8px;
+.ap-slicer__end { padding: 7px 10px; border: 1px solid var(--ap-border); border-radius: 8px;
   background: var(--ap-bg); color: var(--ap-text); font: inherit; font-size: 13px; }
-[data-mode="dark"] .ap-slicer__date { color-scheme: dark; }   /* or its calendar button is black on black */
-.ap-slicer__date:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: 2px; }
+[data-mode="dark"] .ap-slicer__end { color-scheme: dark; }   /* or its calendar button is black on black */
+.ap-slicer__end:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: 2px; }
+.ap-slicer__end[type=number] { width: 9em; }
 .ap-slicer__hint { flex-basis: 100%; font-size: 12px; color: var(--ap-text-mute); }
 .ap-slicer .ap-qr__empty { flex-basis: 100%; }
 .ap-slicer-targets { display: flex; flex-direction: column; gap: 0; margin: 4px 0 8px; }

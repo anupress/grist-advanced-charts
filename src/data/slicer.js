@@ -57,13 +57,13 @@ export function toggleValue(blockId, value, { multi = true } = {}) {
 }
 export function clearSelection(blockId) { selections.delete(blockId); }
 
-// ---- a period ---------------------------------------------------------------------------------
+// ---- a range ----------------------------------------------------------------------------------
 //
-// A slicer on a date column can ask for two dates instead of listing every day (config.range). Its
+// A slicer on a date or number column can ask for two ends instead of listing every value (config.range). Its
 // choice is one value, "from..to", either side empty for no limit. Being an ordinary value, the
 // defaults, the reader's remembered choice and the choice shared between pages carry it unchanged.
 // Dates arrive here as YYYY-MM-DD, a Date & time column in its own zone (grist/dates.js), so they
-// compare as text and both ends are included whole.
+// compare as text and both ends are included whole. Anything else compares as a number.
 
 export const rangeKey = (from, to) => (from || to ? `${from || ''}..${to || ''}` : '');
 export function parseRange(value) {
@@ -75,11 +75,26 @@ export function setRange(blockId, from, to) {
   const k = rangeKey(from, to);
   setSelection(blockId, k ? [k] : []);
 }
+/**
+ * How a column is asked for its two ends: null when it has no order to speak of. A percent column
+ * holds 0.25 and shows 25%, so its ends are typed as 25.
+ */
+export function rangeOf(col) {
+  const type = String(col?.type || '');
+  if (/^Date/i.test(type)) return { type: 'date', scale: 1 };
+  if (/^(Numeric|Int|Currency)/i.test(type)) return { type: 'number', scale: col.widgetOptions?.numMode === 'percent' ? 100 : 1 };
+  return null;
+}
 const inRange = (values) => {
   const { from, to } = parseRange([...values][0]);
-  return (cell) => {
+  const isDay = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
+  if (isDay(from || to)) return (cell) => {
     const day = String(cell ?? '').slice(0, 10);
-    return /^\d{4}-\d\d-\d\d$/.test(day) && (!from || day >= from) && (!to || day <= to);
+    return isDay(day) && (!from || day >= from) && (!to || day <= to);
+  };
+  return (cell) => {
+    const n = typeof cell === 'number' || (typeof cell === 'string' && cell.trim()) ? Number(cell) : NaN;
+    return Number.isFinite(n) && (!from || n >= Number(from)) && (!to || n <= Number(to));
   };
 };
 export function clearAll() { selections.clear(); }
@@ -88,7 +103,7 @@ export function clearAll() { selections.clear(); }
  * The name a slicer's choice is kept under: its own id, or its table and column when the author
  * ticked "Same choice on every page" (config.shared). Two such slicers on two pages are one choice
  * shown twice, without sharing a block id, which the editor and the printout rely on.
- * A period is kept apart from a list of values: neither can read the other's choice.
+ * A range is kept apart from a list of values: neither can read the other's choice.
  */
 export function slicerKey(block) {
   const c = block?.config || {};

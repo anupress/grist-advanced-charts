@@ -1339,9 +1339,10 @@
   "Start date": "Date de début",
   "End date": "Date de fin",
   "Filter by": "Filtrer par",
-  "Dates in the column": "Dates de la colonne",
   "Start and end date": "Date de début et de fin",
-  "Show how many rows are in the period": "Afficher le nombre de lignes dans la période",
-  "Start with this period": "Commencer avec cette période",
-  "Both days are included. Leave a date empty for no limit on that side. Readers can change or clear the period.": "Les deux jours sont inclus. Laissez une date vide pour ne pas limiter de ce côté. Les lecteurs peuvent modifier ou effacer la période."
+  "Values in the column": "Valeurs de la colonne",
+  "Minimum and maximum": "Minimum et maximum",
+  "Show how many rows are in the range": "Afficher le nombre de lignes dans la plage",
+  "Start with this range": "Commencer avec cette plage",
+  "Both ends are included. Leave one empty for no limit on that side. Readers can change or clear them.": "Les deux bornes sont incluses. Laissez-en une vide pour ne pas limiter de ce côté. Les lecteurs peuvent les modifier ou les effacer."
 }
