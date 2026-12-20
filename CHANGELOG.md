@@ -3,6 +3,22 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.19.1 — French and German, legend names and narrow pies
+
+Romain Thoyer reported the row counts that stayed in English.
+
+- **Less English in a French or German dashboard.** The row count under a table, the print layout's
+  block and page counts, the map's zoom and layer buttons, theme and font names, icon headings,
+  barcode hints, the block tags in the editor, and the "Other" and "Empty" rows of a breakdown now
+  follow your language.
+- **Rename groups renames the legend too.** On a chart with a second column, the same list now
+  applies to the names in the legend. If such a chart already has a rename list, its legend changes
+  with this release.
+- **Names beside a pie are no longer cut.** In a narrow card a pie or doughnut shrinks to make room
+  for them. Where the card is too narrow for that, the legend underneath names the slices.
+- **The "across" list in the print layout** shows its whole label.
+- **The demo page** no longer logs an error from its nested widget.
+
 ## 3.19.0 — a short note after each update
 
 - **A note after an update.** Releases reach your dashboard on their own. The first time you open a
