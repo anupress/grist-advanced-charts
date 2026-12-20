@@ -823,7 +823,7 @@ export function openLayout(opts) {
   const limitField = mmField(tr('First'), () => Math.min(REPEAT_MAX, Math.max(1, Number(state.repeat.limit) || 1)),
     (v) => { const n = Number(v); state.repeat.limit = Math.min(REPEAT_MAX, Math.max(1, Number.isFinite(n) ? n : 1)); },
     { min: 1, max: REPEAT_MAX });
-  limitField.querySelector('.ap-mm__unit').textContent = 'rows';
+  limitField.querySelector('.ap-mm__unit').textContent = tr('rows');
 
   const acrossSelect = el('select', { class: 'ap-mm__input', 'aria-label': tr('Records across the page') },
     ACROSS.map((n) => el('option', { value: String(n), text: tr('{n} across', { n }), selected: state.repeat.across === n })));

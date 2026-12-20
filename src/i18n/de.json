@@ -380,6 +380,7 @@
   "With a title the grid draws as a panel. Without one it is invisible and only its blocks show.": "Mit Titel wird das Raster als Bereich gezeichnet. Ohne ist es unsichtbar, und nur seine Blöcke erscheinen.",
   "Columns": "Spalten",
   "Rows": "Zeilen",
+  "rows": "Zeilen",
   "Gap between cells": "Abstand zwischen Zellen",
   "Compact": "Kompakt",
   "Normal": "Normal",

@@ -228,7 +228,7 @@ export function renderLiveTable(block, ctx) {
       : [el('tr', {}, [el('td', { class: 'ap-muted', colspan: String(cols.length || 1), text: tr('No matching rows.') })])]));
 
     pager.replaceChildren(
-      el('span', { class: 'ap-muted', text: `${rows.length} row${rows.length === 1 ? '' : 's'}` }),
+      el('span', { class: 'ap-muted', text: trn('{count} row', '{count} rows', rows.length) }),
       el('div', { class: 'ap-row' }, [
         el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__prev', 'aria-label': tr('Previous page'), disabled: state.page <= 0,
           onClick: () => { state.page--; redraw(); } }, [icon('chevron')]),
