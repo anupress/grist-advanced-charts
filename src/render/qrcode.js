@@ -81,7 +81,10 @@ function pngOf({ size, modules }, c) {
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.fillStyle = c.fg || '#000000';
   modules.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + 4) * px, (y + 4) * px, px, px); }));
-  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('canvas'))), 'image/png'));
+  return new Promise((done, fail) => canvas.toBlob((b) => {
+    canvas.width = canvas.height = 0;   // give the memory back now: Safari caps the total
+    if (b) done(b); else fail(new Error('canvas'));
+  }, 'image/png'));
 }
 
 /** File names for a set: two rows may share a name, and Windows and macOS ignore case. */
@@ -107,10 +110,12 @@ function downloadButton(attrs, children, run) {
   return b;
 }
 
-function saveAll(codes, c) {
+async function saveAll(codes, c) {
   const names = uniqueNames(codes.map((x) => x.name));
-  return Promise.all(codes.map(async (x, i) => ({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, c)).arrayBuffer()) })))
-    .then((files) => saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(c.caption, 'qr-codes', '.zip')));
+  const files = [];
+  // One at a time: a few hundred canvases held together run to gigabytes.
+  for (const [i, x] of codes.entries()) files.push({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, c)).arrayBuffer()) });
+  saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(c.caption, 'qr-codes', '.zip'));
 }
 
 // In a set, one long link should not leave a hole: it takes the strongest correction it fits in.
@@ -137,6 +142,12 @@ function codeNodes(code, text, caption, size, c) {
 function renderQRSet(block, ctx, size, level) {
   const c = block.config;
   const { items, total } = qrItems(c, ctx?.provider);
+  // rowId means a printout bound this block to one row, which is one label. A row with no link
+  // leaves its label blank; a column that is missing altogether still says so below.
+  const oneRow = c.rowId != null;
+  if (oneRow && !items.length && (ctx?.provider?.columns?.(c.table) || []).some((x) => x.id === c.column)) {
+    return el('div', { class: 'ap-qrset ap-qrset--row', dataset: { blockId: block.id } });
+  }
   const codes = [];
   const cells = items.map((it) => {
     try {
@@ -149,8 +160,10 @@ function renderQRSet(block, ctx, size, level) {
     }
   });
   const all = codes.length > 1 ? downloadButton({ class: 'ap-btn ap-btn--soft ap-btn--sm ap-qrset__all', title: tr('One PNG per code, in a ZIP file') },
-    [icon('download'), el('span', { text: tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c)) : null;
-  return el('div', { class: 'ap-card ap-qrset', dataset: { blockId: block.id } }, [
+    [icon('download'), el('span', { text: total > items.length
+      ? tr('Download these {total} codes', { total: codes.length })
+      : tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c)) : null;
+  return el('div', { class: 'ap-card ap-qrset' + (oneRow ? ' ap-qrset--row' : ''), dataset: { blockId: block.id } }, [
     c.caption || all ? el('div', { class: 'ap-qrset__head' }, [c.caption ? el('div', { class: 'ap-qrset__title', text: c.caption }) : null, all]) : null,
     items.length
       ? el('div', { class: 'ap-qrset__grid', style: { '--ap-qr-size': size + 'px' } }, cells.map((nodes) => el('div', { class: 'ap-qrset__item' }, nodes)))

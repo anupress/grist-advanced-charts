@@ -7,6 +7,8 @@
 // that a phone struggles with it at the sizes used here. Every version and level was read back with
 // a real decoder. Longer input throws a clear error instead of producing something that won't scan.
 
+import { tr } from '../i18n.js';
+
 // ---- GF(256) arithmetic (primitive polynomial 0x11D, generator 2) ----
 const GF_EXP = new Array(512);
 const GF_LOG = new Array(256);
@@ -298,7 +300,7 @@ export function encodeQR(text, level = 'M') {
   }
   if (version === null) {
     const maxBytes = Math.floor((totalDataCodewords(MAX_VERSION, level) * 8 - 20) / 8);
-    throw new Error(`Too much text for a QR code (max ~${maxBytes} characters at this error-correction level).`);
+    throw new Error(tr('Too much text for a QR code (max ~{max} characters at this error-correction level).', { max: maxBytes }));
   }
 
   const finalCodewords = buildFinalCodewords(dataCodewords, version, level);

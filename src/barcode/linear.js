@@ -139,10 +139,10 @@ const isDigits = (s) => /^\d+$/.test(s);
  */
 export function encodeCode128(value) {
   const data = String(value ?? '');
-  if (!data) throw new Error('Code 128 needs some text to encode');
+  if (!data) throw new Error(tr('Code 128 needs some text to encode'));
   for (const ch of data) {
     const code = ch.charCodeAt(0);
-    if (code < 32 || code > 126) throw new Error(`Code 128 here supports printable ASCII only, not ${JSON.stringify(ch)}`);
+    if (code < 32 || code > 126) throw new Error(tr('Code 128 here supports printable ASCII only, not {char}', { char: JSON.stringify(ch) }));
   }
 
   const values = [];
@@ -183,7 +183,7 @@ export function encodeCode128(value) {
  */
 export function encodeEan(value, kind = 'ean13') {
   const raw = String(value ?? '').replace(/[\s-]/g, '');
-  if (!isDigits(raw)) throw new Error('An EAN or UPC code is digits only');
+  if (!isDigits(raw)) throw new Error(tr('An EAN or UPC code is digits only'));
 
   const bodyLen = { ean13: 12, ean8: 7, upca: 11 }[kind];
   if (bodyLen === undefined) throw new Error(`Unknown symbology ${kind}`);
@@ -194,7 +194,7 @@ export function encodeEan(value, kind = 'ean13') {
   let body;
   if (raw.length === bodyLen) body = raw;
   else if (raw.length === bodyLen + 1) body = raw.slice(0, bodyLen);
-  else throw new Error(`${kind.toUpperCase()} needs ${bodyLen} digits (or ${bodyLen + 1} with the check digit), got ${raw.length}`);
+  else throw new Error(tr('{kind} needs {digits} digits (or {more} with the check digit), got {got}', { kind: SYMBOLOGIES[kind].label, digits: bodyLen, more: bodyLen + 1, got: raw.length }));
 
   const check = eanCheckDigit(body);
   const full = body + check;

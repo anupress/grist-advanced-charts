@@ -438,6 +438,10 @@
 .ap-qrset__item { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; break-inside: avoid; page-break-inside: avoid; }
 .ap-qrset__item svg { max-width: 100%; height: auto; border-radius: 6px; }
 .ap-qrset__item .ap-qr__caption { max-width: 100%; overflow-wrap: anywhere; }
+/* A printout's one row: the code sits in the middle of its label, as a single code does. */
+.ap-qrset--row .ap-qrset__head { justify-content: center; text-align: center; }
+.ap-qrset--row .ap-qrset__grid { grid-template-columns: minmax(0, 1fr); }
+.ap-qrset--row .ap-qr__foot { padding: 0; }
 
 /* ---- Countdown block ---- */
 .ap-countdown { padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; height: 100%; justify-content: center; }

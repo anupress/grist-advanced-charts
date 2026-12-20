@@ -1456,5 +1456,11 @@
   "A scannable code for a link, or one per row of a column": "Un code à scanner pour un lien, ou un par ligne d’une colonne",
   "The download failed.": "Le téléchargement a échoué.",
   "One PNG per code, in a ZIP file": "Une image PNG par code, dans un fichier ZIP",
-  "Download all {total} codes": "Télécharger les {total} codes"
+  "Download all {total} codes": "Télécharger les {total} codes",
+  "Download these {total} codes": "Télécharger ces {total} codes",
+  "Too much text for a QR code (max ~{max} characters at this error-correction level).": "Texte trop long pour un QR code (environ {max} caractères au maximum à ce niveau de correction).",
+  "Code 128 needs some text to encode": "Code 128 a besoin d’un texte à encoder",
+  "Code 128 here supports printable ASCII only, not {char}": "Code 128 n’accepte ici que l’ASCII imprimable, pas {char}",
+  "An EAN or UPC code is digits only": "Un code EAN ou UPC ne contient que des chiffres",
+  "{kind} needs {digits} digits (or {more} with the check digit), got {got}": "{kind} demande {digits} chiffres (ou {more} avec la clé de contrôle), reçu : {got}"
 }
