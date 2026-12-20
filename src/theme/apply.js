@@ -69,6 +69,8 @@ const _lum = (rgb) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const _ratio = (a, b) => { const x = _lum(a), y = _lum(b); const [hi, lo] = x > y ? [x, y] : [y, x]; return (hi + 0.05) / (lo + 0.05); };
+/** WCAG contrast ratio of two hex colours, or null if either is not one. */
+export const contrastRatio = (a, b) => { const x = _rgb(a), y = _rgb(b); return x && y ? _ratio(x, y) : null; };
 const _mix = (rgb, towards, amount) => rgb.map((v, i) => v + (towards[i] - v) * amount);
 
 /**

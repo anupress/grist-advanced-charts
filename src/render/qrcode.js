@@ -9,6 +9,7 @@ import { icon } from '../assets/icons.js';
 import { zipParts } from '../zip.js';
 
 import { tr, trn } from '../i18n.js';
+import { contrastRatio } from '../theme/apply.js';
 function buildSvg(modCount, modules, pixelSize, fg, bg, label) {
   const quiet = 4; // standard 4-module quiet zone, required for reliable scanning
   const total = modCount + quiet * 2;
@@ -46,9 +47,19 @@ function cellCode(value, col) {
 }
 
 // A colour cell holds a hex code, with or without its #. Anything else leaves the block's own colour.
-function cellColor(value) {
-  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value ?? '').trim());
+// A reference holds a row number, so the colour is what the page shows for it: "123" is valid hex.
+function cellColor(value, col) {
+  const shown = /^Ref/i.test(String(col?.type || '')) ? col.refLabels?.[value] : value;
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(shown ?? '').trim());
   return hex ? '#' + hex[1] : undefined;
+}
+
+// The row's colours over the block's. A pair no phone could tell apart (black on navy, yellow on
+// white) keeps the block's two instead.
+function rowColors(row, c, fgCol, bgCol) {
+  const fg = cellColor(row[c.fgColumn], fgCol), bg = cellColor(row[c.bgColumn], bgCol);
+  const ratio = fg || bg ? contrastRatio(fg || c.fg || '#000000', bg || c.bg || '#ffffff') : null;
+  return ratio !== null && ratio < 2 ? {} : { fg, bg };
 }
 
 /** One code per row whose cell holds something, capped: { items: [{ text, label, fg, bg }], total }. */
@@ -58,11 +69,12 @@ export function qrItems(config, provider) {
   const col = cols.find((x) => x.id === c.column);
   if (!col) return { items: [], total: 0 };
   const labelCol = cols.find((x) => x.id === c.labelColumn);
+  const fgCol = cols.find((x) => x.id === c.fgColumn), bgCol = cols.find((x) => x.id === c.bgColumn);
   // rowId: a printout repeating over this same table asks for one row at a time.
   const rows = (provider.records(c.table) || []).filter((r) => c.rowId == null || r.id === c.rowId);
   const all = rows.map((row) => {
     const code = cellCode(row[col.id], col);
-    return { text: code.text, label: (labelCol && formatCellValue(row[labelCol.id], labelCol)) || code.label, fg: cellColor(row[c.fgColumn]), bg: cellColor(row[c.bgColumn]) };
+    return { text: code.text, label: (labelCol && formatCellValue(row[labelCol.id], labelCol)) || code.label, ...rowColors(row, c, fgCol, bgCol) };
   }).filter((x) => x.text);
   return { items: all.slice(0, Math.min(QR_MAX, Math.max(1, Number(c.limit) || QR_LIMIT))), total: all.length };
 }

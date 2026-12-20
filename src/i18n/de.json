@@ -1464,7 +1464,7 @@
   "An EAN or UPC code is digits only": "Ein EAN- oder UPC-Code besteht nur aus Ziffern",
   "{kind} needs {digits} digits (or {more} with the check digit), got {got}": "{kind} braucht {digits} Ziffern (oder {more} mit Prüfziffer), eingegeben sind {got}",
   "— same for all codes —": "— für alle gleich —",
-  "Code color column": "Spalte für die Codefarbe",
-  "Background column": "Spalte für den Hintergrund",
-  "A hex code per row, such as #000091. An empty cell keeps the color chosen below. Phones read a dark code on a light background best.": "Ein Hex-Code pro Zeile, etwa #000091. Eine leere Zelle behält die unten gewählte Farbe. Telefone lesen einen dunklen Code auf hellem Grund am besten."
+  "Code color column": "Codefarbe aus Spalte",
+  "Background column": "Hintergrund aus Spalte",
+  "A hex code per row, such as #000091. An empty cell, or two colors too close to scan, keeps the colors chosen below. Phones read a dark code on a light background best.": "Ein Hex-Code pro Zeile, etwa #000091. Bei leerer Zelle oder zu wenig Kontrast gelten die unten gewählten Farben. Handys lesen einen dunklen Code auf hellem Grund am besten."
 }
