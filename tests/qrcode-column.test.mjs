@@ -39,6 +39,14 @@ const zip = Buffer.concat(Z.zipParts([{ name: 'é.png', bytes: new Uint8Array([1
 const end = zip.length - 22, dir = zip.readUInt32LE(end + 16);
 eq('the directory is where the end record says', [zip.readUInt16LE(end + 10), zip.readUInt32LE(dir), dir + zip.readUInt32LE(end + 12)], [2, 0x02014b50, end]);
 
+// Long links: the most a level holds is what ISO 18004 prints for version 20 (97 modules), and one byte more is refused.
+const { encodeQR } = await import(R('src/qr/encoder.js'));
+for (const [level, most] of Object.entries({ L: 858, M: 666, Q: 482, H: 382 })) {
+  let refused = false;
+  try { encodeQR('a'.repeat(most + 1), level); } catch { refused = true; }
+  eq(`level ${level} holds ${most} bytes`, [encodeQR('a'.repeat(most), level).size, refused], [97, true]);
+}
+
 // A printout repeating over the same table prints that row's code; over another, the set stays whole.
 const block = { id: 'q', type: 'qrcode', config: { mode: 'data', table: 'Liens', column: 'Url' } };
 P.setRepeat({ table: 'Liens' });

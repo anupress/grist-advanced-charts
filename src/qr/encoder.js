@@ -1,13 +1,11 @@
-// Minimal, dependency-free QR Code encoder (ISO/IEC 18004). Byte mode only, versions 1-6, all
+// Minimal, dependency-free QR Code encoder (ISO/IEC 18004). Byte mode only, versions 1-20, all
 // four error-correction levels. Runs entirely client-side — nothing about a generated code is
 // sent anywhere, matching this app's "zero third-party network calls" privacy claim.
 //
-// Deliberately capped at version 6 (the spec goes to 40): versions 7+ need multiple alignment
-// patterns arranged in a grid (a second, more complex position table) plus a version-information
-// block neither of which exists below version 7. Version 6 at error-correction level M already
-// holds ~106 bytes, comfortably enough for any realistic URL, so the extra complexity (and extra
-// surface area for a transcription mistake in a correctness-critical algorithm) wasn't worth it.
-// Longer input throws a clear error instead of silently producing something that might not scan.
+// Capped at version 20 (the spec goes to 40): 858 bytes at level L and 382 at H, which holds any
+// realistic link, and beyond that a code has so many modules
+// that a phone struggles with it at the sizes used here. Every version and level was read back with
+// a real decoder. Longer input throws a clear error instead of producing something that won't scan.
 
 // ---- GF(256) arithmetic (primitive polynomial 0x11D, generator 2) ----
 const GF_EXP = new Array(512);
@@ -47,21 +45,48 @@ function rsEncodeBlock(data, ecCount) {
   return msg.slice(data.length);
 }
 
-// ---- Per-version/level block structure (ISO 18004 Table 9, versions 1-6 only) ----
-// ec = EC codewords per block. groups = [[blockCount, dataCodewordsPerBlock], ...] (a second
-// group appears when a version/level mixes two different per-block data lengths).
-const RS_BLOCKS = {
-  1: { L: { ec: 7, groups: [[1, 19]] }, M: { ec: 10, groups: [[1, 16]] }, Q: { ec: 13, groups: [[1, 13]] }, H: { ec: 17, groups: [[1, 9]] } },
-  2: { L: { ec: 10, groups: [[1, 34]] }, M: { ec: 16, groups: [[1, 28]] }, Q: { ec: 22, groups: [[1, 22]] }, H: { ec: 28, groups: [[1, 16]] } },
-  3: { L: { ec: 15, groups: [[1, 55]] }, M: { ec: 26, groups: [[1, 44]] }, Q: { ec: 18, groups: [[2, 17]] }, H: { ec: 22, groups: [[2, 13]] } },
-  4: { L: { ec: 20, groups: [[1, 80]] }, M: { ec: 18, groups: [[2, 32]] }, Q: { ec: 26, groups: [[2, 24]] }, H: { ec: 16, groups: [[4, 9]] } },
-  5: { L: { ec: 26, groups: [[1, 108]] }, M: { ec: 24, groups: [[2, 43]] }, Q: { ec: 18, groups: [[2, 15], [2, 16]] }, H: { ec: 22, groups: [[2, 11], [2, 12]] } },
-  6: { L: { ec: 18, groups: [[2, 68]] }, M: { ec: 16, groups: [[4, 27]] }, Q: { ec: 24, groups: [[4, 19]] }, H: { ec: 28, groups: [[4, 15]] } },
+// ---- Per-version/level block structure (ISO 18004 Table 9, versions 1-20) ----
+// Index 0 is version 1. How many data codewords each block takes follows from these two and from
+// the room the version has, so it is worked out rather than typed in.
+const MAX_VERSION = 20;
+const EC_PER_BLOCK = {
+  L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28],
+  M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26],
+  Q: [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30],
+  H: [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28],
 };
+const BLOCK_COUNT = {
+  L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8],
+  M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16],
+  Q: [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20],
+  H: [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25],
+};
+// Centre coordinates of the alignment patterns, the same list for rows and columns.
+function alignmentPositions(version) {
+  if (version === 1) return [];
+  const count = Math.floor(version / 7) + 2, last = 4 * version + 10;
+  const step = Math.ceil((last - 6) / (count - 1) / 2) * 2;
+  return [6, ...Array.from({ length: count - 1 }, (_, i) => last - step * (count - 2 - i))];
+}
+// Codewords a version holds: its modules less the function patterns, format and version strips.
+function rawCodewords(version) {
+  const size = 17 + 4 * version, a = alignmentPositions(version).length;
+  let modules = size * size - 3 * 64 - 2 * (size - 16) - 31;
+  if (a) modules -= (a * a - 3) * 25 - 2 * (a - 2) * 5;   // those on a timing line share 5 modules with it
+  if (version >= 7) modules -= 36;
+  return modules >> 3;
+}
+// ec = EC codewords per block. groups = [[blockCount, dataCodewordsPerBlock], ...]: when the room
+// does not divide evenly, the last blocks take one data codeword more.
+function blockLayout(version, level) {
+  const ec = EC_PER_BLOCK[level][version - 1], blocks = BLOCK_COUNT[level][version - 1];
+  const raw = rawCodewords(version), long = raw % blocks, data = Math.floor(raw / blocks) - ec;
+  return { ec, groups: [[blocks - long, data], [long, data + 1]].filter(([n]) => n) };
+}
 const FORMAT_BITS_BY_LEVEL = { L: 0b01, M: 0b00, Q: 0b11, H: 0b10 };
 
 function totalDataCodewords(version, level) {
-  return RS_BLOCKS[version][level].groups.reduce((s, [n, len]) => s + n * len, 0);
+  return blockLayout(version, level).groups.reduce((s, [n, len]) => s + n * len, 0);
 }
 
 // ---- Byte-mode data encoding + padding ----
@@ -91,7 +116,7 @@ function buildDataCodewords(bytes, version, level) {
 
 // Split into blocks, RS-encode each, then interleave data codewords and EC codewords separately.
 function buildFinalCodewords(dataCodewords, version, level) {
-  const { ec, groups } = RS_BLOCKS[version][level];
+  const { ec, groups } = blockLayout(version, level);
   const blocks = [];
   let offset = 0;
   for (const [count, len] of groups) {
@@ -147,10 +172,12 @@ function placeFunctionPatterns(m, version) {
     m.modules[6][i] = dark; m.reserved[6][i] = true;
     m.modules[i][6] = dark; m.reserved[i][6] = true;
   }
-  if (version >= 2) {
-    const p = 4 * version + 10; // valid for versions 2-6 only (see file header)
-    placeAlignmentPattern(m, p, p);
+  const at = alignmentPositions(version), end = at[at.length - 1];
+  for (const r of at) for (const c of at) {
+    if ((r === 6 && c === 6) || (r === 6 && c === end) || (r === end && c === 6)) continue;   // a finder is there
+    placeAlignmentPattern(m, r, c);
   }
+  if (version >= 7) placeVersionInfo(m, version);
   const dm = 4 * version + 9;
   m.modules[dm][8] = true; m.reserved[dm][8] = true; // fixed dark module
   // Reserve (but don't fill yet — filled once the mask is chosen) the format-info strips.
@@ -160,6 +187,18 @@ function placeFunctionPatterns(m, version) {
   for (let i = 0; i < 8; i++) {
     m.reserved[8][m.size - 1 - i] = true;
     m.reserved[m.size - 1 - i][8] = true;
+  }
+}
+
+// The version number, BCH(18,6) coded with generator 0x1F25, beside two of the finders.
+function placeVersionInfo(m, version) {
+  let rem = version << 12;
+  for (let i = 17; i >= 12; i--) if ((rem >> i) & 1) rem ^= 0x1f25 << (i - 12);
+  const bits = (version << 12) | rem;
+  for (let i = 0; i < 18; i++) {
+    const a = m.size - 11 + (i % 3), b = Math.floor(i / 3), dark = !!((bits >> i) & 1);
+    m.modules[a][b] = dark; m.reserved[a][b] = true;
+    m.modules[b][a] = dark; m.reserved[b][a] = true;
   }
 }
 
@@ -248,17 +287,17 @@ function penaltyScore(m) {
  * @param {string} text
  * @param {'L'|'M'|'Q'|'H'} level error-correction level (default 'M')
  * @returns {{ size: number, modules: boolean[][] }} a size x size grid, true = dark module.
- * @throws if text doesn't fit within the supported version range (1-6) at the given level.
+ * @throws if text doesn't fit within the supported version range (1-20) at the given level.
  */
 export function encodeQR(text, level = 'M') {
   const bytes = [...new TextEncoder().encode(text)];
   let version = null, dataCodewords = null;
-  for (let v = 1; v <= 6; v++) {
+  for (let v = 1; v <= MAX_VERSION; v++) {
     const codewords = buildDataCodewords(bytes, v, level);
     if (codewords) { version = v; dataCodewords = codewords; break; }
   }
   if (version === null) {
-    const maxBytes = Math.floor((totalDataCodewords(6, level) * 8 - 12) / 8);
+    const maxBytes = Math.floor((totalDataCodewords(MAX_VERSION, level) * 8 - 20) / 8);
     throw new Error(`Too much text for a QR code (max ~${maxBytes} characters at this error-correction level).`);
   }
 

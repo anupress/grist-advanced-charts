@@ -1,6 +1,6 @@
 // QR Code block: renders the encoder's module matrix as a single compact SVG path (one "MhVh-1z"
 // per dark module — far lighter than one <rect> per module for larger codes). Everything happens
-// client-side; see qr/encoder.js for why versions are capped at 6 and the correctness testing
+// client-side; see qr/encoder.js for the sizes it covers and the correctness testing
 // that went into it.
 
 import { el, fromHTML, formatCellValue, isStructuredType, fileName, saveBlob, toast } from '../util.js';
