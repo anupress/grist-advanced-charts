@@ -96,18 +96,39 @@ export function choiceOrder(cols, dim) {
 // Rename groups. `labels` maps a group as it reads (the display key) to what it should read; two
 // groups renamed to the same thing become one, their numbers added. Asked for on the community
 // forum, where the workaround was a helper column holding the display names.
+const renamed = (labels, c) => (Object.prototype.hasOwnProperty.call(labels, c) && String(labels[c]).trim() ? String(labels[c]).trim() : c);
+
 export function relabelGroups(categories, series, labels) {
   if (!labels || typeof labels !== 'object') return { categories, series };
   const out = [];
   const index = new Map();
   const merged = series.map(() => []);
   categories.forEach((c, i) => {
-    const name = Object.prototype.hasOwnProperty.call(labels, c) && String(labels[c]).trim() ? String(labels[c]).trim() : c;
+    const name = renamed(labels, c);
     let at = index.get(name);
     if (at === undefined) { at = out.length; out.push(name); index.set(name, at); merged.forEach((m) => m.push(0)); }
     merged.forEach((m, s) => { m[at] = round((m[at] || 0) + (Number(series[s].data[i]) || 0)); });
   });
   return { categories: out, series: series.map((s, i) => ({ ...s, data: merged[i] })) };
+}
+
+// The same map renames the series of a chart that has a second dimension, where each group of that
+// column is a line or a bar colour with a name in the legend and the tooltip. Same rule as above:
+// two series renamed alike become one, in the place of the first, their numbers added; a series
+// nobody renamed is left exactly as it was. Only for series that ARE groups. With no second
+// dimension the series are measures ("Revenue", "Count"), which "Rename groups" does not name.
+export function relabelSeries(series, labels) {
+  if (!labels || typeof labels !== 'object') return series;
+  const out = [];
+  const index = new Map();
+  const add = (a, b) => (a == null && b == null ? null : round((Number(a) || 0) + (Number(b) || 0)));
+  for (const s of series) {
+    const name = renamed(labels, s.name);
+    const at = index.get(name);
+    if (at === undefined) { index.set(name, out.length); out.push(name === s.name ? s : { ...s, name }); continue; }
+    out[at] = { ...out[at], data: out[at].data.map((v, i) => add(v, s.data[i])) };
+  }
+  return out;
 }
 
 // Put groups in order. mode: 'value' (first series, largest first), 'label' (A to Z, numbers in
@@ -228,6 +249,8 @@ export function groupAggregate(rows, opts) {
     const mode = opts.order || (sortByValue ? 'value' : 'auto');
     ({ categories, series } = shapeGroups(categories, series, { mode, custom: opts.customOrder, choices: choiceOrder(cols, catDim), labels: opts.labels }));
   }
+  // The legend's names, when the second dimension made one. Before 3.19.1 only the categories were renamed.
+  if (seriesDim) series = relabelSeries(series, opts.labels);
   if (limit > 0 && categories.length > limit) {
     // With otherLabel set, the tail is pooled into one final category instead of being dropped —
     // see the call site in charts/echarts-adapter.js for which chart shapes need that.

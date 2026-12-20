@@ -36,7 +36,7 @@ const node = (tag) => {
 };
 globalThis.document = { createElement: node, createTextNode: (t) => ({ nodeType: 3, textContent: t }) };
 
-const { fitMapColumns, followColumnLabel, togglePick, columnPicker } = await import(R('src/builder/block-editor.js'));
+const { fitMapColumns, followColumnLabel, togglePick, columnPicker, renameGroupsHint } = await import(R('src/builder/block-editor.js'));
 const { renameTab, newPage, pointLinkAt } = await import(R('src/builder/index.js'));
 const { newBlock } = await import(R('src/builder/new-block.js'));
 const { DUMMY_DATA } = await import(R('src/data/dummy-data.js'));
@@ -197,6 +197,18 @@ console.log('footer: a link pointed at another page');
   const away = { label: 'Overview', tab: 'tab-1' };
   pointLinkAt(away, tabs, '');
   eq('Custom URL keeps the label and drops the page', [away.label, away.tab, away.href], ['Overview', null, '#']);
+}
+
+console.log('chart: the Rename groups hint says what it renames');
+{
+  const columns = [{ id: 'Month', label: 'Month' }, { id: 'Channel', label: 'Sales channel' }];
+  const one = renameGroupsHint({ chartType: 'column', dims: ['Month'] }, columns);
+  eq('one column: the basic hint, no mention of a legend', /legend/.test(one), false);
+  const two = renameGroupsHint({ chartType: 'line', dims: ['Month', 'Channel'] }, columns);
+  eq('two columns: it also names the column whose groups the legend shows', [two.startsWith(one), two.endsWith(' The same list renames the groups of Sales channel in the legend.')], [true, true]);
+  eq('...by its id when the column is unknown', renameGroupsHint({ chartType: 'bar', dims: ['Month', 'Gone'] }, columns).includes('groups of Gone in the legend'), true);
+  eq('a pie draws only the first column\'s groups, so it says nothing of a legend', renameGroupsHint({ chartType: 'pie', dims: ['Month', 'Channel'] }, columns), one);
+  eq('a breakdown has no chart type or second column', renameGroupsHint({ column: 'Status' }, columns), one);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

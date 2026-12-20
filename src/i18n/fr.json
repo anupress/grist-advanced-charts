@@ -135,6 +135,7 @@
   "Rename groups (optional)": "Renommer les groupes (facultatif)",
   "M = Male\nF = Female": "H = Homme\nF = Femme",
   "One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.": "Un par ligne : la valeur telle qu’elle apparaît, un signe égal, puis le nom à afficher. Deux valeurs renommées pareil sont additionnées.",
+  "The same list renames the groups of {column} in the legend.": "La même liste renomme aussi les groupes de {column} dans la légende.",
   "No columns in this table.": "Aucune colonne dans cette table.",
   "Value column": "Colonne de valeur",
   "  (text)": "  (texte)",

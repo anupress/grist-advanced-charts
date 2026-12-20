@@ -53,6 +53,56 @@ const two = A.groupAggregate(rows, { dims: ['Age', 'Sex'], measures: ['N'], agg:
 eq('renaming works with a series dimension too', two.categories, ['Young', '25–34', '35–44', '45+']);
 eq('...series data stays aligned', two.series.map((s) => `${s.name}:${s.data.join(',')}`), ['M:1,4,5,0', 'F:2,0,3,9']);
 
+// 3.10.15: "Rename groups" also renames the second column's groups, which a chart draws as its legend.
+// It renamed only the first column's, so "Wholesale = Cafés" on a Month and Channel chart did nothing.
+console.log('labels on the series');
+const sales = [
+  { Month: '2026-01', Channel: 'Wholesale', Region: 'North', Revenue: 100 }, { Month: '2026-01', Channel: 'Online', Region: 'North', Revenue: 40 },
+  { Month: '2026-02', Channel: 'Wholesale', Region: 'South', Revenue: 120 }, { Month: '2026-02', Channel: 'Online', Region: 'North', Revenue: 60 },
+  { Month: '2026-02', Channel: 'Retail', Region: 'South', Revenue: 7 },
+];
+const byChannel = (o) => A.groupAggregate(sales, { dims: ['Month', 'Channel'], measures: ['Revenue'], agg: 'sum', cols: [], ...o });
+const shape = (g) => g.series.map((s) => `${s.name}:${s.data.join(',')}`);
+const pick = { Wholesale: 'Cafés', Online: 'Web shop' };
+const plain = byChannel({ temporalDim: 'Month' });
+eq('without labels the legend is the data (what the chart drew before)', shape(plain), ['Wholesale:100,120', 'Online:40,60', 'Retail:0,7']);
+const renamedT = byChannel({ temporalDim: 'Month', labels: pick });
+eq('a date axis: the legend is renamed', shape(renamedT), ['Cafés:100,120', 'Web shop:40,60', 'Retail:0,7']);
+eq('...and the axis is untouched', renamedT.categories, ['2026-01', '2026-02']);
+// A text axis takes the ordering path instead of the date one; both end in the same rename.
+const byRegion = A.groupAggregate(sales, { dims: ['Region', 'Channel'], measures: ['Revenue'], agg: 'sum', cols: [], order: 'value', labels: pick });
+eq('a text axis, largest first: the legend is renamed and the numbers follow their groups', [byRegion.categories, shape(byRegion)], [['South', 'North'], ['Cafés:120,100', 'Web shop:0,100', 'Retail:7,0']]);
+eq('the numbers do not move: the total is the same', byChannel({ temporalDim: 'Month', labels: pick }).total, plain.total);
+eq('a name nobody mentioned, or a blank one, stays as it is', shape(byChannel({ temporalDim: 'Month', labels: { Online: '  ', Missing: 'x' } })), shape(plain));
+const oneName = byChannel({ temporalDim: 'Month', labels: { Wholesale: 'Trade', Online: 'Trade' } });
+eq('two series renamed alike become one, in the first one\'s place', oneName.series.map((s) => s.name), ['Trade', 'Retail']);
+eq('...with their numbers added', oneName.series[0].data, [140, 180]);
+eq('...and nothing is lost', oneName.total, plain.total);
+eq('a series renamed to another series\' name joins it', shape(byChannel({ temporalDim: 'Month', labels: { Online: 'Wholesale' } })), ['Wholesale:140,180', 'Retail:0,7']);
+const both = A.groupAggregate(sales, { dims: ['Channel', 'Region'], measures: ['Revenue'], agg: 'sum', cols: [], labels: { Online: 'Web shop', North: 'Nord' } });
+eq('one list renames both columns\' groups', [both.categories, both.series.map((s) => s.name)], [['Wholesale', 'Web shop', 'Retail'], ['Nord', 'South']]);
+eq('a missing number stays missing when two series are added', A.relabelSeries([{ name: 'a', data: [null, 1] }, { name: 'b', data: [null, 2] }], { b: 'a' }), [{ name: 'a', data: [null, 3] }]);
+eq('relabelSeries does not touch its input', (() => { const s = [{ name: 'a', data: [1] }, { name: 'b', data: [2] }]; A.relabelSeries(s, { b: 'a' }); return s; })(), [{ name: 'a', data: [1] }, { name: 'b', data: [2] }]);
+// Without a second column the series are measures, not groups: a value that happens to match a
+// column's name must not rename it.
+const measures = A.groupAggregate(sales, { dims: ['Channel'], measures: ['Revenue'], agg: 'sum', cols: [], labels: { Revenue: 'Sales', Online: 'Web shop' } });
+eq('a measure keeps its name, the groups still change', [measures.series[0].name, measures.categories], ['Revenue', ['Wholesale', 'Web shop', 'Retail']]);
+eq('a count keeps its name', A.groupAggregate(sales, { dims: ['Channel'], measures: [], agg: 'count', cols: [], labels: { Count: 'Rows' } }).series[0].name, 'Count');
+
+// The chart that gets drawn: every cartesian type reads its names from these series, and the legend
+// is shown only while there is more than one.
+globalThis.document = { getElementById: () => null, documentElement: {} };
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+const { buildOption } = await import(R('src/charts/echarts-adapter.js'));
+const chart = (config) => buildOption({ config: { dims: ['Month', 'Channel'], measures: ['Revenue'], agg: 'sum', ...config } }, { rows: sales, columns: [] });
+for (const chartType of ['column', 'bar', 'line', 'area']) {
+  const o = chart({ chartType, labels: pick });
+  eq(`${chartType}: the legend and the series carry the new names`, o.series.map((s) => s.name), ['Cafés', 'Web shop', 'Retail']);
+}
+eq('stacked: the same', chart({ chartType: 'column', stacked: true, labels: pick }).series.map((s) => [s.name, s.stack]), [['Cafés', 'total'], ['Web shop', 'total'], ['Retail', 'total']]);
+eq('merged into one series, the legend is hidden as for any single series', [chart({ chartType: 'line', labels: { Wholesale: 'All', Online: 'All', Retail: 'All' } }).legend.show, chart({ chartType: 'line', labels: pick }).legend.show], [false, true]);
+eq('a pie shows the first column\'s groups, renamed', chart({ chartType: 'pie', dims: ['Channel'], labels: pick }).series[0].data.map((d) => d.name), ['Cafés', 'Web shop', 'Retail']);
+
 console.log('breakdown');
 const B = await import(R('src/render/breakdown.js'));
 const bd = (o) => B.computeBreakdown(rows, 'Age', { col: AGE, ...o }).shown.map(([n, c]) => `${n}:${c}`);

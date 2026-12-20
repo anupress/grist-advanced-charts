@@ -333,8 +333,21 @@ function groupOrderFields(wb, columns, dim, onChange, onText = onChange) {
       tr('Groups you leave out follow at the end, in the order the rows come.')));
   }
   box.append(field(tr('Rename groups (optional)'), pairsInput(wb.config.labels || null, (v) => { wb.config.labels = v; onText(); }, { placeholder: tr('M = Male\nF = Female') }),
-    tr('One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.')));
+    renameGroupsHint(wb.config, columns)));
   return box;
+}
+
+// What the Rename groups box says it renames. A chart with a second column draws that column's
+// groups as its legend (the series), and the same list renames those too, so the hint names the
+// column; saying so matters because the box sits under the FIRST column's order. A pie or a
+// funnel takes only the first column's groups for its slices, and a breakdown has one column, so
+// neither mentions it. Exported for the tests.
+export function renameGroupsHint(config, columns) {
+  const base = tr('One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.');
+  const second = config?.dims?.[1];
+  if (!second || !CARTESIAN.has(config.chartType)) return base;
+  const label = (columns || []).find((c) => c.id === second)?.label || second;
+  return `${base} ${tr('The same list renames the groups of {column} in the legend.', { column: label })}`;
 }
 
 // Picking appends and unpicking removes, so a list kept this way is in the order it was picked.
