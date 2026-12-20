@@ -16,6 +16,7 @@ import { renderSite } from './render/site.js';
 import { setRememberScope } from './data/slicer.js';
 import { showConsent } from './consent/modal.js';
 import { VERSION } from './version.js';
+import { announceUpdate } from './update-notice.js';
 import { installWidgetHost } from './grist/widget-host.js';
 import { hostThemeForWidgets } from './render/embed.js';
 
@@ -71,6 +72,9 @@ async function boot() {
   // One line in the console that says which build answered. Pages caches the bundle for ten
   // minutes, so "still broken after the fix" needs this to be answerable.
   console.info(`[ANUPRESS] Advanced Charts v${VERSION} · ${live ? 'live document' : 'demo'}`);
+  // Whether this document already had a design, for the update notice. It stays null when that
+  // cannot be told (a failed load, or nothing found without the access to look).
+  let hadDesign = null;
   if (live) {
     try {
       // Which dashboard this widget instance shows, then that dashboard's design. A pointer at a
@@ -85,6 +89,7 @@ async function boot() {
         await bridge.setDashboard('site');
         saved = await bridge.loadConfig();
       }
+      hadDesign = saved ? true : (bridge.accessLevel() === 'full' ? false : null);
       if (saved) {
         app.config = saved;
         const gp = new GristProvider();
@@ -99,6 +104,7 @@ async function boot() {
   maybeStartTour();
   // after the first load: Grist's note that comes with the handshake is the data just read
   if (live) bridge.onDataChange(onLiveChange);
+  if (hadDesign !== null && !isViewer()) announceUpdate({ hadDesign });
 }
 
 // ?template=<id> (demo only) boots straight into an installed template — the same demo-mode apply

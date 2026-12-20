@@ -547,7 +547,7 @@
 
   /* Screen furniture: navigation, the editor, and anything interactive. */
   .ap-header, .ap-footer, .ap-nav, .ap-burger, .ap-header__actions,
-  .ap-drawer, .ap-modal, .ap-toast, .ap-editbar, .ap-edit-tag, .ap-addblock,
+  .ap-drawer, .ap-modal, .ap-toast, .ap-update, .ap-editbar, .ap-edit-tag, .ap-addblock,
   .ap-block__tools, .ap-slider__btn, .ap-slider__dots,
   .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav, .ap-chartcard__save { display: none !important; }
 

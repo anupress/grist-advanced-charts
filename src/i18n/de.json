@@ -663,6 +663,8 @@
   "Undo (Ctrl+Z)": "Rückgängig (Strg+Z)",
   "Redo (Ctrl+Y)": "Wiederholen (Strg+Y)",
   "Settings": "Einstellungen",
+  "What changed": "Was sich geändert hat",
+  "Advanced Charts was updated to {version} automatically.": "Advanced Charts wurde automatisch auf {version} aktualisiert.",
   "Done": "Fertig",
   "Save & Publish": "Speichern & veröffentlichen",
   "Theme & colors": "Design & Farben",

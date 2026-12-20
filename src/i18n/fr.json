@@ -663,6 +663,8 @@
   "Undo (Ctrl+Z)": "Annuler (Ctrl+Z)",
   "Redo (Ctrl+Y)": "Rétablir (Ctrl+Y)",
   "Settings": "Paramètres",
+  "What changed": "Ce qui a changé",
+  "Advanced Charts was updated to {version} automatically.": "Advanced Charts a été mis à jour automatiquement en version {version}.",
   "Done": "Terminé",
   "Save & Publish": "Enregistrer et publier",
   "Theme & colors": "Thème et couleurs",

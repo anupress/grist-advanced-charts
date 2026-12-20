@@ -19,7 +19,7 @@ import { makeBlocksSortable, makeTabsSortable, makePagesSortable } from './dnd.j
 import { openDrawer, closeDrawer, field, textInput, selectInput, checkboxRow, segmented, colorInput, subhead, divider, primaryBtn, ghostBtn } from './ui.js';
 import { heroEditorBody } from './hero-editor.js';
 import { readFileAsDataURL } from './imageutil.js';
-import { VERSION } from '../version.js';
+import { VERSION, WHATS_NEW_URL } from '../version.js';
 import { emptySite } from '../data/default-site.js';
 
 import { tr, trn } from '../i18n.js';
@@ -233,8 +233,12 @@ function openSettingsPanel() {
         tile.addEventListener('click', s.open);
         return tile;
       })),
-      // The build in use, where a person answering "which version do you see?" can find it.
-      el('p', { class: 'ap-muted ap-version', style: { fontSize: '12px', marginTop: '16px' }, text: `Advanced Charts v${VERSION}` }),
+      // The build in use, where a person answering "which version do you see?" can find it, and
+      // beside it what each release changed: releases arrive by themselves, so nothing asks first.
+      el('p', { class: 'ap-muted ap-version', style: { fontSize: '12px', marginTop: '16px' } }, [
+        `Advanced Charts v${VERSION} · `,
+        el('a', { href: WHATS_NEW_URL, target: '_blank', rel: 'noopener noreferrer', text: tr('What changed') }),
+      ]),
     ],
     footer: [ghostBtn(tr('Close'), () => closeDrawer())],
   });

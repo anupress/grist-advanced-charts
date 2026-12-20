@@ -3,6 +3,15 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.19.0 — a short note after each update
+
+- **A note after an update.** Releases reach your dashboard on their own. The first time you open a
+  dashboard after one, a small box names the new version and links to what changed, on anupress.com.
+  It stays until you close it, then stays away until the next release. Only people who can edit see
+  it, and a new dashboard starts without it.
+- **"What changed" in Settings.** The version line under Edit, then Settings, links to the same place.
+- **Everything else is as before.**
+
 ## 3.18.0 — CSV export, no editing for viewers, and safer links
 
 The table export and the view-only change were asked for by a user. The two fixes come from Romain
