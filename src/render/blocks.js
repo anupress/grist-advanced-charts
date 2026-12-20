@@ -63,7 +63,7 @@ function missingTableNotice(block, ctx) {
   const c = block.config || {};
   const wanted = c.table;
   if (!wanted) return null;
-  if (!TABLE_BOUND.has(block.type) && !(block.type === 'progress' && c.mode === 'data')) return null;
+  if (!TABLE_BOUND.has(block.type) && !((block.type === 'progress' || block.type === 'qrcode') && c.mode === 'data')) return null;
   const tables = ctx.provider?.tables?.() || [];
   if (!tables.length) return null; // no schema to judge against (not connected yet) — leave it alone
   if (tables.some((t) => t.id === wanted)) return null;
@@ -132,7 +132,7 @@ function renderInner(block, ctx) {
   else if (block.type === 'invoice') inner = renderInvoice(block, ctx);
   else if (block.type === 'embed') inner = renderEmbed(block);
   else if (block.type === 'widget') inner = renderWidgetBlock(block, ctx);
-  else if (block.type === 'qrcode') inner = renderQRCode(block);
+  else if (block.type === 'qrcode') inner = renderQRCode(block, ctx);
   else if (block.type === 'barcode') inner = renderBarcode(block);
   else if (block.type === 'slicer') inner = renderSlicer(block, ctx);
   else if (block.type === 'countdown') inner = renderCountdown(block);

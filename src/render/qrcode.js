@@ -3,8 +3,10 @@
 // client-side; see qr/encoder.js for why versions are capped at 6 and the correctness testing
 // that went into it.
 
-import { el, fromHTML } from '../util.js';
+import { el, fromHTML, formatCellValue, isStructuredType, fileName, saveBlob, toast } from '../util.js';
 import { encodeQR } from '../qr/encoder.js';
+import { icon } from '../assets/icons.js';
+import { zipParts } from '../zip.js';
 
 import { tr, trn } from '../i18n.js';
 function buildSvg(modCount, modules, pixelSize, fg, bg, label) {
@@ -26,26 +28,155 @@ function buildSvg(modCount, modules, pixelSize, fg, bg, label) {
   );
 }
 
-export function renderQRCode(block) {
+/** Most codes one block draws; the editor clamps to it. */
+export const QR_MAX = 300;
+export const QR_LIMIT = 60;
+
+// What a cell puts in its code. A number is written bare: "1,234" is how it reads, not what it is.
+// A Grist HyperLink cell holds "My site https://example.com", and a phone can only open the address,
+// so the words before it become the name under the code.
+function cellCode(value, col) {
+  const type = String(col?.type || '');
+  const text = (typeof value === 'number' && !isStructuredType(type) && !/^date/i.test(type)
+    ? String(value) : formatCellValue(value, col)).trim();
+  if (!text || col?.widgetOptions?.widget !== 'HyperLink') return { text, label: '' };
+  const cut = text.search(/\S+$/);
+  const url = text.slice(cut);
+  return { text: /^[a-z][\w+.-]*:/i.test(url) ? url : 'https://' + url, label: text.slice(0, cut).trim() };
+}
+
+/** One code per row whose cell holds something, capped: { items: [{ text, label }], total }. */
+export function qrItems(config, provider) {
+  const c = config || {};
+  const cols = provider?.columns?.(c.table) || [];
+  const col = cols.find((x) => x.id === c.column);
+  if (!col) return { items: [], total: 0 };
+  const labelCol = cols.find((x) => x.id === c.labelColumn);
+  // rowId: a printout repeating over this same table asks for one row at a time.
+  const rows = (provider.records(c.table) || []).filter((r) => c.rowId == null || r.id === c.rowId);
+  const all = rows.map((row) => {
+    const code = cellCode(row[col.id], col);
+    return { text: code.text, label: (labelCol && formatCellValue(row[labelCol.id], labelCol)) || code.label };
+  }).filter((x) => x.text);
+  return { items: all.slice(0, Math.min(QR_MAX, Math.max(1, Number(c.limit) || QR_LIMIT))), total: all.length };
+}
+
+/** The column that holds links and the one that names them, as a first guess the author can change. */
+export function guessQrColumns(cols, rows) {
+  const usable = (cols || []).filter((c) => !/^Attachments/i.test(c.type));
+  const isLink = (c) => c.widgetOptions?.widget === 'HyperLink' || (rows || []).slice(0, 50).some((r) => /^(https?:\/\/|www\.)\S+$/i.test(String(r[c.id] ?? '').trim()));
+  const column = usable.find(isLink) || usable.find((c) => /url|link|lien/i.test(c.id)) || usable[0];
+  const rest = usable.filter((c) => c !== column && !isLink(c));
+  const name = rest.find((c) => /name|title|label|nom|titre|libell/i.test(c.id)) || rest.find((c) => String(c.type) === 'Text');
+  return { column: column?.id || null, labelColumn: name?.id || null };
+}
+
+// The code alone, a whole number of pixels per module so every edge is sharp, about 1,000 across:
+// it stays crisp on a poster. Its name goes in the file name, not in the picture.
+function pngOf({ size, modules }, c) {
+  const total = size + 8, px = Math.ceil(1000 / total);
+  const canvas = el('canvas', { width: total * px, height: total * px });
+  const g = canvas.getContext('2d');
+  g.fillStyle = c.bg || '#ffffff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = c.fg || '#000000';
+  modules.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + 4) * px, (y + 4) * px, px, px); }));
+  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('canvas'))), 'image/png'));
+}
+
+/** File names for a set: two rows may share a name, and Windows and macOS ignore case. */
+export function uniqueNames(titles) {
+  const used = new Set();
+  return titles.map((t) => {
+    const base = fileName(t, 'qr-code', '');
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
+    used.add(name.toLowerCase());
+    return name + '.png';
+  });
+}
+
+// Disabled while it works; a failure is said rather than swallowed.
+function downloadButton(attrs, children, run) {
+  const b = el('button', { type: 'button', ...attrs }, children);
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await run(); } catch { toast(tr('The download failed.'), 'err'); }
+    b.disabled = false;
+  });
+  return b;
+}
+
+function saveAll(codes, c) {
+  const names = uniqueNames(codes.map((x) => x.name));
+  return Promise.all(codes.map(async (x, i) => ({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, c)).arrayBuffer()) })))
+    .then((files) => saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(c.caption, 'qr-codes', '.zip')));
+}
+
+// In a set, one long link should not leave a hole: it takes the strongest correction it fits in.
+const LEVELS = ['H', 'Q', 'M', 'L'];
+function encodeFitting(text, level) {
+  let error;
+  for (const l of LEVELS.slice(LEVELS.indexOf(level))) {
+    try { return encodeQR(text, l); } catch (e) { error = e; }
+  }
+  throw error;
+}
+
+/** One code: [picture, download button]. */
+function codeNodes(code, text, caption, size, c) {
+  const label = caption ? tr('QR code: {caption} ({text})', { caption, text }) : tr('QR code for {text}', { text });
+  const name = caption || text;
+  return [
+    buildSvg(code.size, code.modules, size, c.fg || '#000000', c.bg || '#ffffff', label),
+    downloadButton({ class: 'ap-chartcard__save', title: tr('Download as a sharp image'), 'aria-label': tr('Download {title} as an image', { title: name }) },
+      [icon('download')], async () => saveBlob(await pngOf(code, c), fileName(name, 'qr-code', '.png'))),
+  ];
+}
+
+function renderQRSet(block, ctx, size, level) {
+  const c = block.config;
+  const { items, total } = qrItems(c, ctx?.provider);
+  const codes = [];
+  const cells = items.map((it) => {
+    try {
+      const code = encodeFitting(it.text, level);
+      codes.push({ code, name: it.label || it.text });
+      const [picture, save] = codeNodes(code, it.text, it.label, size, c);
+      return [picture, el('div', { class: 'ap-qr__foot' }, [el('div', { class: 'ap-qr__caption', text: it.label || it.text }), save])];
+    } catch (e) {
+      return [el('div', { class: 'ap-qr__empty', text: e.message }), el('div', { class: 'ap-qr__caption', text: it.label || it.text })];
+    }
+  });
+  const all = codes.length > 1 ? downloadButton({ class: 'ap-btn ap-btn--soft ap-btn--sm ap-qrset__all', title: tr('One PNG per code, in a ZIP file') },
+    [icon('download'), el('span', { text: tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c)) : null;
+  return el('div', { class: 'ap-card ap-qrset', dataset: { blockId: block.id } }, [
+    c.caption || all ? el('div', { class: 'ap-qrset__head' }, [c.caption ? el('div', { class: 'ap-qrset__title', text: c.caption }) : null, all]) : null,
+    items.length
+      ? el('div', { class: 'ap-qrset__grid', style: { '--ap-qr-size': size + 'px' } }, cells.map((nodes) => el('div', { class: 'ap-qrset__item' }, nodes)))
+      : el('div', { class: 'ap-qr__empty', text: c.column ? tr('No links in this column yet.') : tr('Choose a table and a column to generate codes.') }),
+    total > items.length
+      ? el('div', { class: 'ap-qr__empty', text: tr('Showing {shown} of {total} codes.', { shown: items.length, total }) }) : null,
+  ]);
+}
+
+export function renderQRCode(block, ctx) {
   const c = block.config || {};
   const text = c.text || '';
   const size = Math.max(80, Math.min(600, Number(c.size) || 200));
-  const level = ['L', 'M', 'Q', 'H'].includes(c.level) ? c.level : 'M';
+  const level = LEVELS.includes(c.level) ? c.level : 'M';
+  if (c.mode === 'data') return renderQRSet(block, ctx, size, level);
 
   let content;
   if (!text.trim()) {
-    content = el('div', { class: 'ap-qr__empty', text: tr('Add a link or text to generate a code.') });
+    content = [el('div', { class: 'ap-qr__empty', text: tr('Add a link or text to generate a code.') })];
   } else {
     try {
-      const { size: modCount, modules } = encodeQR(text, level);
-      const label = c.caption ? tr('QR code: {caption} ({text})', { caption: c.caption, text: text }) : tr('QR code for {text}', { text: text });
-      content = buildSvg(modCount, modules, size, c.fg || '#000000', c.bg || '#ffffff', label);
+      content = codeNodes(encodeQR(text, level), text, c.caption, size, c);
     } catch (e) {
-      content = el('div', { class: 'ap-qr__empty', text: e.message });
+      content = [el('div', { class: 'ap-qr__empty', text: e.message })];
     }
   }
-  return el('div', { class: 'ap-card ap-qr', dataset: { blockId: block.id } }, [
-    content,
-    c.caption ? el('div', { class: 'ap-qr__caption', text: c.caption }) : null,
-  ]);
+  if (c.caption) content.splice(1, 0, el('div', { class: 'ap-qr__caption', text: c.caption }));
+  return el('div', { class: 'ap-card ap-qr', dataset: { blockId: block.id } }, content);
 }

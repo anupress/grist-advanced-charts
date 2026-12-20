@@ -105,8 +105,8 @@ export const BLOCK_CATALOG = [
   },
   {
     type: 'qrcode', category: 'basic', icon: 'qrcode', title: tr('QR code'),
-    desc: tr('A scannable code for a link or text'),
-    info: tr('Generates a QR code for a link or any text, entirely in the visitor\'s browser — nothing is sent anywhere to create it, matching this widget\'s zero-third-party-calls design.'),
+    desc: tr('A scannable code for a link, or one per row of a column'),
+    info: tr('Generates a QR code for a link or any text, or one for every row of a table column, entirely in the visitor\'s browser — nothing is sent anywhere to create it, matching this widget\'s zero-third-party-calls design.'),
   },
   {
     type: 'barcode', category: 'basic', icon: 'barcode', title: tr('Barcode'),

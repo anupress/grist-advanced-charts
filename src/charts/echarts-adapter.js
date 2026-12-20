@@ -9,7 +9,7 @@ import { groupAggregate, scatterPoints, aggregate } from '../stats/aggregate.js'
 const WHOLE_SHAPED = new Set(['pie', 'doughnut', 'treemap']);
 import { getChartType, CARTESIAN, SINGLE_SERIES } from './catalog.js';
 import { currentSeriesColors, readVar } from '../theme/apply.js';
-import { fmtNumber, formatCellValue, pctText, escapeHtml, el } from '../util.js';
+import { fmtNumber, formatCellValue, pctText, escapeHtml, el, fileName, saveBlob } from '../util.js';
 import { fmtValue, isPercent, validPattern } from '../number-format.js';
 
 import { tr, trn } from '../i18n.js';
@@ -420,19 +420,10 @@ export function saveChartImage(container, title) {
     g.fillText(title, 8 * scale, head / 2, out.width - 16 * scale);
   }
   g.drawImage(chart, 0, head);
-  out.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = el('a', { download: imageName(title) });
-    a.href = url;   // set here: el() drops blob: addresses
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-  }, 'image/png');
+  out.toBlob((blob) => { if (blob) saveBlob(blob, imageName(title)); }, 'image/png');
   return true;
 }
-export const imageName = (title) => (String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chart') + '.png';
+export const imageName = (title) => fileName(title, 'chart', '.png');
 
 export function resizeChartsIn(scope) {
   (scope || document).querySelectorAll('.ap-chart, .ap-preview__chart').forEach((c) => {

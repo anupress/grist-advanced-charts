@@ -190,7 +190,10 @@ export function bindBlockToRow(block, row, columns = null) {
   const c = b.config || (b.config = {});
   if (b.type === 'invoice') { c.rowId = row.id; return b; }
   row = columns ? displayRow(row, columns) : row;
-  if (b.type === 'qrcode') {
+  if (b.type === 'qrcode' && c.mode === 'data') {
+    if (c.table === state.repeat.table) c.rowId = row.id;   // this row's own code, not the whole set again
+    if (c.caption) c.caption = interpolate(c.caption, row);
+  } else if (b.type === 'qrcode') {
     c.text = interpolate(c.text, row);
     if (c.caption) c.caption = interpolate(c.caption, row);
   } else if (b.type === 'barcode') {

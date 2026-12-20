@@ -49,6 +49,20 @@ export function fromHTML(htmlStr) {
   return t.content.firstElementChild;
 }
 
+/** A title as a file name, without the characters file systems refuse. */
+export const fileName = (title, fallback, ext) => (String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+  .replace(/\s+/g, ' ').trim().slice(0, 80) || fallback) + ext;
+
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { download: name });
+  a.href = url;   // set here: el() drops blob: addresses
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 export function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
 
 export const uid = (p = 'id') => p + '-' + Math.random().toString(36).slice(2, 9);

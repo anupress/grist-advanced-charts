@@ -151,7 +151,7 @@
 @media (hover: none) { .ap-chartcard__save { opacity: 1; } }
 /* With a mouse it takes no room: it floats beside the label, so titles keep their width. */
 @media (hover: hover) { .ap-chartcard__save { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; background: var(--ap-surface); } }
-.is-editing .ap-chartcard__save, .ap-sheet .ap-chartcard__save { display: none; }
+.is-editing .ap-chartcard__save, .ap-sheet .ap-chartcard__save, .is-editing .ap-qrset__all, .ap-sheet .ap-qrset__all { display: none; }
 .ap-chart { width: 100%; min-height: 280px; flex: 1; }
 .ap-block[data-span="3"] .ap-chart, .ap-block[data-span="4"] .ap-chart { min-height: 220px; }
 
@@ -420,6 +420,24 @@
 .ap-qr svg { max-width: 100%; height: auto; border-radius: 6px; }
 .ap-qr__caption { font-size: var(--ap-fs-sm); color: var(--ap-text-soft); text-align: center; }
 .ap-qr__empty { font-size: var(--ap-fs-sm); color: var(--ap-text-mute); text-align: center; padding: 20px; }
+/* On a single code the button floats in the corner and takes no room, so the block measures what it
+   did before there was one: labels on die-cut sheets depend on it. */
+.ap-qr { position: relative; }
+.ap-qr > .ap-chartcard__save { position: absolute; inset: auto 2px 2px auto; translate: none; margin: 0; }
+/* In a set, the name stays centred under its code, the download button beside it. */
+.ap-qr__foot { position: relative; width: 100%; min-height: 28px; padding: 0 32px; display: flex; align-items: center; justify-content: center; }
+.ap-qr__foot .ap-chartcard__save { position: absolute; inset: 0 0 auto auto; translate: none; margin: 0; }
+
+/* One code per row of a column: as many across as fit at the chosen size. */
+.ap-qrset { padding: 20px; height: 100%; }
+.ap-qrset__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+.ap-qrset__title { font-size: 15px; font-weight: 600; }
+.ap-qrset__all { margin: 0 24px 0 auto; }  /* clear of the block's "+" in the corner */
+.ap-qrset__all svg { width: 14px; height: 14px; }
+.ap-qrset__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ap-qr-size)), 1fr)); gap: 20px 16px; }
+.ap-qrset__item { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; break-inside: avoid; page-break-inside: avoid; }
+.ap-qrset__item svg { max-width: 100%; height: auto; border-radius: 6px; }
+.ap-qrset__item .ap-qr__caption { max-width: 100%; overflow-wrap: anywhere; }
 
 /* ---- Countdown block ---- */
 .ap-countdown { padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; height: 100%; justify-content: center; }
@@ -549,7 +567,7 @@
   .ap-header, .ap-footer, .ap-nav, .ap-burger, .ap-header__actions,
   .ap-drawer, .ap-modal, .ap-toast, .ap-update, .ap-editbar, .ap-edit-tag, .ap-addblock,
   .ap-block__tools, .ap-slider__btn, .ap-slider__dots,
-  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav, .ap-chartcard__save { display: none !important; }
+  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav, .ap-chartcard__save, .ap-qrset__all { display: none !important; }
 
   /* Hidden tabs stay hidden — printing the visible page, not all six of them. */
   .ap-tabpanel[hidden] { display: none !important; }

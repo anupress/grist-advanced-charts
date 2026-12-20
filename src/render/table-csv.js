@@ -4,7 +4,7 @@
 // (French, German), fields are separated by ";" and numbers keep the comma. A byte order mark makes
 // them read accents correctly.
 
-import { el, formatCellValue, numberSymbols, isFiniteNum } from '../util.js';
+import { formatCellValue, numberSymbols, isFiniteNum, fileName, saveBlob } from '../util.js';
 
 const NUMERIC = /^(Numeric|Int|Currency)/i;
 
@@ -40,16 +40,8 @@ export function tableCsv(cols, rows, locale) {
   return '\uFEFF' + [head, ...body].join('\r\n') + '\r\n';
 }
 
-/** The block's title as a file name, without the characters file systems refuse. */
-export const csvName = (title) => (String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
-  .replace(/\s+/g, ' ').trim().slice(0, 80) || 'table') + '.csv';
+export const csvName = (title) => fileName(title, 'table', '.csv');
 
 export function downloadCsv(title, cols, rows) {
-  const url = URL.createObjectURL(new Blob([tableCsv(cols, rows)], { type: 'text/csv;charset=utf-8' }));
-  const a = el('a', { download: csvName(title) });
-  a.href = url;   // set here, so a filter on el()'s link addresses cannot drop the blob: one
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  saveBlob(new Blob([tableCsv(cols, rows)], { type: 'text/csv;charset=utf-8' }), csvName(title));
 }
