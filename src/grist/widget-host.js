@@ -174,7 +174,9 @@ async function welcome(entry) {
   if (lastSettings?.linking) settings.linking = lastSettings.linking;
   post(entry.win, { mtype: CUSTOM, data: { options: options ?? null, settings, fromReady: true } });
   const tableId = entry.table || lastTableId;
-  if (tableId) post(entry.win, { mtype: CUSTOM, data: { tableId, dataChange: true, mappingsChange: true } });
+  // Outside Grist every read is refused, so announcing data would only make the nested widget ask and
+  // fail with an error nobody catches. Left alone, it shows whatever it shows on its own.
+  if (tableId && live()) post(entry.win, { mtype: CUSTOM, data: { tableId, dataChange: true, mappingsChange: true } });
 }
 
 // ---- Up: the nested frames to Grist ----------------------------------------------------------
