@@ -3,6 +3,19 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.21.0 — QR code colours from the table
+
+The colour columns are Romain Thoyer's work.
+
+- **A colour per row.** A QR code block that reads a column can take each row's code colour and
+  background from two more columns: "Code color column" and "Background column" in the block's
+  editor. A cell holds a hex code such as `#000091`, with or without the `#`.
+- **Downloads and labels too.** The PNG and ZIP downloads and printed labels use the same colours.
+- **When a cell's colour is not used.** An empty cell, or anything that is not a hex code, leaves
+  the block's colour. A row whose two colours are too close to tell apart, such as black on navy,
+  keeps both of the block's colours. A reference column gives the colour its cell shows.
+- **Existing blocks do not change.**
+
 ## 3.20.0 — QR codes from a column, and downloads
 
 The QR code additions are Romain Thoyer's work.
