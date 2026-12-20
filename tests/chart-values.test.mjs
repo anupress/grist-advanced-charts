@@ -7,7 +7,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document = { getElementById: () => null, documentElement: {} };
 globalThis.window = {};
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-const { buildOption, imageName } = await import(pathToFileURL(resolve(ROOT, 'src/charts/echarts-adapter.js')).href);
+const { buildOption, imageName, pieRing } = await import(pathToFileURL(resolve(ROOT, 'src/charts/echarts-adapter.js')).href);
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) pass++; else { fail++; console.log(`  FAIL ${name}`); } };
@@ -90,6 +90,23 @@ ok('picture: characters a file cannot have are dropped', imageName('Q1/Q2: a*b?'
   const label = (config) => buildOption({ id: 'n', type: 'chart', config: { chartType: 'column', dims: ['R'], measures: ['S'], agg: 'sum', showValues: true, fullValues: true, ...config } },
     { rows: [{ R: 'North', S: 90314 }], columns: [{ id: 'S', type: 'Numeric' }] }).series[0].label.formatter({ value: 90314, dataIndex: 0, seriesIndex: 0 });
   ok('an unreadable pattern leaves the values as they were', label({ numberFormat: '[Red]0' }) === label({}) && !/K/i.test(label({})));
+}
+
+// The names beside a pie: the ring shrinks to make room for them, and leaves them to the legend when
+// it would get too small (3.19.1). Narrow and tall cards used to show "El…" and "H…".
+{
+  const names = ['Electronics', 'Home'];
+  const pie = (width, height) => buildOption({ id: 'p', type: 'chart', config: { chartType: 'doughnut', dims: ['R'], measures: ['S'], agg: 'sum' } },
+    { rows: [{ R: 'Electronics', S: 3 }, { R: 'Home', S: 1 }], width, height }).series[0];
+  const wide = pie(500, 260), tight = pie(330, 260), tiny = pie(220, 260);
+  ok('a wide card keeps the full ring and its names', wide.radius[1] === '72%' && wide.label.show);
+  ok('a narrow card shrinks the ring to fit the names', parseInt(tight.radius[1], 10) < 72 && tight.label.show);
+  ok('a very narrow card leaves the names to the legend', !tiny.label.show && !tiny.labelLine.show);
+  ok('the hole keeps its share of the ring', Math.abs(parseInt(tight.radius[0], 10) / parseInt(tight.radius[1], 10) - 0.64) < 0.02);
+  ok('a card of unknown size is drawn as before', pie(undefined, undefined).radius[1] === '72%' && pieRing(names, 0, 0).labels);
+  // The room worked out has to hold the name: half the card, less the lines, less the ring.
+  const r = pieRing(names, 330, 260);
+  ok('the longest name fits beside the ring', 165 - 34 - (r.outer / 100) * 130 >= 'Electronics'.length * 6.3 - 1);
 }
 
 console.log(`chart-values: ${pass} passed, ${fail} failed`);

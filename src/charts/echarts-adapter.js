@@ -139,7 +139,7 @@ function chartOption(block, ctx) {
     const data = cats.map((c, i) => ({ name: c, value: g.series[0]?.data[i] ?? 0 }));
     if (type === 'treemap') return treemapOption(data, colors, write.of(0));
     if (type === 'funnel') return funnelOption(data, colors, { showValues: !!cfg.showValues, write });
-    return pieOption(data, colors, type === 'doughnut', write.of(0));
+    return pieOption(data, colors, type === 'doughnut', write.of(0), ctx);
   }
 
   // Cartesian: column / bar / line / area
@@ -210,13 +210,36 @@ function chartOption(block, ctx) {
   };
 }
 
-function pieOption(data, colors, doughnut, say) {
+// How wide a name is drawn at the pie's 11px. Where there is no canvas (the tests), an estimate.
+let ruler = null;
+function textWidth(text) {
+  ruler ||= globalThis.document?.createElement?.('canvas').getContext?.('2d') || null;
+  if (!ruler) return text.length * 6.3;
+  ruler.font = `11px ${chartFont()}`;
+  return ruler.measureText(text).width;
+}
+/**
+ * The names beside a pie need room, and ECharts cuts them to "El…" when a card is narrow for its
+ * height. The ring shrinks to make that room. Where it would get too small to read, the names are
+ * left to the legend underneath, which lists every slice anyway.
+ */
+export function pieRing(names, width, height) {
+  if (!width || !height) return { outer: 72, labels: true };
+  const half = Math.min(width, height) / 2;   // what ECharts takes a radius percentage from
+  const longest = Math.max(0, ...names.map((n) => textWidth(String(n ?? ''))));
+  const room = width / 2 - 34 - longest;      // the label lines, their gap and ECharts' edge margin
+  if (room >= half * 0.72) return { outer: 72, labels: true };
+  if (room >= half * 0.4) return { outer: Math.floor((room / half) * 100), labels: true };
+  return { outer: 72, labels: false };
+}
+function pieOption(data, colors, doughnut, say, size = {}) {
+  const ring = pieRing(data.map((d) => d.name), size.width, size.height);
   return {
     color: colors, tooltip: { ...tooltipCfg('item'), formatter: (p) => `${escapeHtml(p.name)}<br/><b>${escapeHtml(say(p.value))}</b> (${p.percent}%)` },
     legend: { ...legendCfg(true), top: 'bottom', left: 'center' },
-    series: [{ type: 'pie', radius: doughnut ? ['46%', '72%'] : ['0%', '72%'], center: ['50%', '46%'],
+    series: [{ type: 'pie', radius: [doughnut ? `${Math.round(ring.outer * 0.64)}%` : '0%', `${ring.outer}%`], center: ['50%', '46%'],
       avoidLabelOverlap: true, itemStyle: { borderColor: readVar('--ap-surface') || '#fff', borderWidth: 2, borderRadius: 6 },
-      label: { color: axisText(), fontSize: 11 }, labelLine: { length: 8, length2: 8 },
+      label: { show: ring.labels, color: axisText(), fontSize: 11 }, labelLine: { show: ring.labels, length: 8, length2: 8 },
       data, animationType: 'scale', animationEasing: 'elasticOut' }],
   };
 }
@@ -352,7 +375,7 @@ function niceMax(v) { if (v <= 0) return 100; const mag = Math.pow(10, Math.floo
 const registry = new WeakMap(); // container -> instance
 
 export function renderChart(container, block, ctx) {
-  if (!ec()) { container.innerHTML = '<div class="ap-empty">Chart engine unavailable</div>'; return null; }
+  if (!ec()) { container.innerHTML = '<div class="ap-empty">' + tr('Chart engine unavailable') + '</div>'; return null; }
   // Hidden (inactive tab) — mount later when its tab is shown.
   if (container.offsetParent === null && container.clientWidth === 0) return null;
   // Laid out but not sized yet — retry shortly (setTimeout works when backgrounded).
@@ -365,9 +388,10 @@ export function renderChart(container, block, ctx) {
   let inst = registry.get(container);
   if (!inst || inst.isDisposed?.()) { inst = ec().init(container, null, { renderer: 'canvas' }); registry.set(container, inst); }
   let option;
-  try { option = buildOption(block, { ...ctx, width: container.clientWidth }); }
+  try { option = buildOption(block, { ...ctx, width: container.clientWidth, height: container.clientHeight }); }
   catch (e) { container.innerHTML = '<div class="ap-empty">' + tr('Could not build chart') + '</div>'; return inst; }
   inst.setOption(option, true);
+  container._apPie = option.series?.[0]?.type === 'pie';   // its names are fitted again after a resize
   return inst;
 }
 
@@ -414,9 +438,13 @@ export function resizeChartsIn(scope) {
   (scope || document).querySelectorAll('.ap-chart, .ap-preview__chart').forEach((c) => {
     const inst = registry.get(c); if (!inst || inst.isDisposed?.()) return;
     inst.resize();
-    // Whether full numbers stand upright depends on the width, so those charts are drawn again.
+    // Whether full numbers stand upright, and whether a pie has room for its names, depend on the
+    // size, so those charts are drawn again.
     const made = c._apChart;
-    if ((made?.block.config?.fullValues || made?.block.config?.numberFormat) && c.clientWidth) inst.setOption({ ...buildOption(made.block, { ...made.ctx, width: c.clientWidth }), animation: false }, true);
+    if (!made || !c.clientWidth) return;
+    if (made.block.config?.fullValues || made.block.config?.numberFormat || c._apPie) {
+      inst.setOption({ ...buildOption(made.block, { ...made.ctx, width: c.clientWidth, height: c.clientHeight }), animation: false }, true);
+    }
   });
 }
 
