@@ -40,14 +40,14 @@ globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' }); // no them
 const made = [], maps = [];
 const pointsLayer = (cluster) => { const l = { cluster, markers: [], clearLayers() { l.markers = []; }, addLayer(m) { l.markers.push(m); } }; made.push(l); return l; };
 const Lf = {
-  map: () => { const m = { layers: [], setView: () => m, fitBounds() {}, addLayer(l) { m.layers.push(l); }, removeLayer(l) { m.layers = m.layers.filter((x) => x !== l); }, invalidateSize() {} }; maps.push(m); return m; },
+  map: () => { const m = { layers: [], setView: () => m, fitBounds() {}, addLayer(l) { m.layers.push(l); }, removeLayer(l) { m.layers = m.layers.filter((x) => x !== l); }, invalidateSize() {}, on() {} }; maps.push(m); return m; },
   tileLayer: () => ({}),
   marker: (latlng, opts) => { const mk = { latlng, opts, popup: null, bindPopup(h) { mk.popup = h; return mk; } }; return mk; },
   divIcon: (options) => ({ options }),
   point: (x, y) => ({ x, y }),
   layerGroup: () => pointsLayer(null),
   markerClusterGroup: (opts) => pointsLayer(opts),
-  control: { attribution: () => ({ addTo() {} }), layers: () => ({ addTo() {} }) },
+  control: { attribution: () => ({ addTo() {} }), zoom: () => ({ addTo() {} }), layers: () => ({ addTo: () => ({ getContainer: () => null }) }) },
 };
 globalThis.window = { __apLeaflet: Lf };
 

@@ -3,6 +3,7 @@
 
 import { fromHTML } from '../util.js';
 import { ANUPRESS_LOGO } from './brand-logo.js';
+import { tr } from '../i18n.js';
 import { ICON_LIBRARY, ICON_ALIASES, ICON_GROUPS } from './icon-library.js';
 
 const S = (body, opts = '') =>
@@ -90,7 +91,7 @@ const BASIC_ALIASES = {coins: 'money cash revenue euro dollar sales', cart: 'sho
   check: 'done tick ok', code: 'developer html script', countdown: 'timer clock deadline', eye: 'view visible watch', layout: 'page grid dashboard',
   shield: 'security safe secure', sliders: 'settings filter controls', type: 'text font letter', barcode: 'scan label packing parcel'};
 export const ICON_CATEGORIES = [
-  { id: 'basics', name: 'Basics', icons: BASICS.filter((n) => n in ICONS) },
+  { id: 'basics', name: tr('Basics'), icons: BASICS.filter((n) => n in ICONS) },
   ...ICON_GROUPS.filter((g) => ICON_LIBRARY[g.id]).map((g) => ({
     ...g,
     icons: Object.keys(ICON_LIBRARY[g.id]).filter((n) => !(n in ICONS)),

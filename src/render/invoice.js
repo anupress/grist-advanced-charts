@@ -32,7 +32,7 @@ import { tr, trn } from '../i18n.js';
 //   letterhead  tinted strip, business left and mark right, like printed stationery
 //   minimal     hairline rules and no colour, for the most conservative recipient
 export const STYLES = ['classic', 'banded', 'letterhead', 'minimal'];
-export const STYLE_LABELS = { classic: tr('Classic'), banded: tr('Banded'), letterhead: tr('Letterhead'), minimal: 'Minimal' };
+export const STYLE_LABELS = { classic: tr('Classic'), banded: tr('Banded'), letterhead: tr('Letterhead'), minimal: tr('Minimal') };
 
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^0-9.eE+-]/g, '')); return isFinite(n) ? n : 0; };
 const money = (v, cur) => fmtNumber(v, { currency: cur || '$', decimals: 2 });

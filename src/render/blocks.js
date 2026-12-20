@@ -32,6 +32,7 @@ import { applyBlockStyle } from './block-style.js';
 import { splitOf, splitCopies, rootProvider } from '../data/split.js';
 
 import { tr, trn } from '../i18n.js';
+import { blockCatalogEntry } from '../builder/block-catalog.js';
 function blockData(block, ctx) {
   const table = block.config?.table || ctx.config?.dataTable;
   return { table, columns: ctx.provider.columns(table), rows: ctx.provider.records(table) };
@@ -187,7 +188,7 @@ function finishBlock(block, ctx, inner) {
 
   if (ctx.edit?.active) {
     inner.classList.add('ap-editable');
-    inner.append(el('span', { class: 'ap-edit-tag', text: block.type }));
+    inner.append(el('span', { class: 'ap-edit-tag', text: blockCatalogEntry(block.type)?.title || block.type }));
     wrap.append(el('div', { class: 'ap-block__tools' }, [
       // A block inside a Grid block lives in its cell; the page-level drag handle has nothing to
       // offer it, and dragging one out of a cell is not a thing the page grid could mean.

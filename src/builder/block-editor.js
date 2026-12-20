@@ -1084,7 +1084,7 @@ function openTestimonialsEditor(block, ctx) {
     const rebuild = () => {
       wrap.replaceChildren();
       for (let i = 1; i <= 5; i++) {
-        const b = el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', title: `${i} star${i > 1 ? 's' : ''}`, style: { color: i <= (e.rating || 0) ? '#f5a524' : 'var(--ap-text-mute)' } }, [icon('star')]);
+        const b = el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', title: trn('{count} star', '{count} stars', i), style: { color: i <= (e.rating || 0) ? '#f5a524' : 'var(--ap-text-mute)' } }, [icon('star')]);
         b.addEventListener('click', () => { e.rating = i; rebuild(); refreshPreview(); });
         wrap.append(b);
       }
@@ -1957,7 +1957,7 @@ function openInvoiceEditor(block, ctx) {
     hint(tr('The same on every invoice, so they live with the design rather than in a table.')),
     hint(tr('Leave the name or logo blank and the invoice uses the ones from your site header, so it is branded without being configured twice.')),
     field(tr('Business name'), textInput(c.from.name || '', setFrom('name'), { placeholder: tr('From your site header') })),
-    field(tr('Address'), textInput(c.from.address || '', setFrom('address'), { textarea: true, rows: 3, placeholder: '1 Example Street\nCity, Postcode' })),
+    field(tr('Address'), textInput(c.from.address || '', setFrom('address'), { textarea: true, rows: 3, placeholder: tr('1 Example Street\nCity, Postcode') })),
     twoUp(
       field(tr('Email'), textInput(c.from.email || '', setFrom('email'), { placeholder: 'billing@example.com' })),
       field(tr('Phone'), textInput(c.from.phone || '', setFrom('phone'), { placeholder: '+1 (212) 555-0100' })),

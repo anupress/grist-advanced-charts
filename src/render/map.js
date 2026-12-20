@@ -159,7 +159,10 @@ function mountOne(container) {
     // territories sit beside it in the sea, where tiles would show them on the wrong land.
     const bare = c.mode === 'areas' && c.basemap === false;
     if (bare) container.classList.add('ap-map--bare');
-    const map = Lf.map(container, { layers: bare ? [] : [street], worldCopyJump: true, attributionControl: false }).setView([20, 0], 2);
+    const map = Lf.map(container, { layers: bare ? [] : [street], worldCopyJump: true, attributionControl: false, zoomControl: false }).setView([20, 0], 2);
+    // Leaflet's own buttons speak English unless they are given the words.
+    Lf.control.zoom({ zoomInTitle: tr('Zoom in'), zoomOutTitle: tr('Zoom out') }).addTo(map);
+    map.on('popupopen', (e) => e.popup.getElement()?.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label', tr('Close')));
     if (!bare) Lf.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     // The Satellite layer used to hotlink Esri's World_Imagery tiles. Their terms require an ArcGIS
     // account for use in an application — a publicly reachable endpoint is not a grant — so it has
@@ -172,14 +175,17 @@ function mountOne(container) {
     // own server — can point the block at it, and supplies the attribution their provider requires.
     // The licence then sits with the person who actually has it, which is the only arrangement that
     // works for a widget shipped to everyone.
-    const layers = { Street: street, Terrain: topo };
+    const layers = { [tr('Street')]: street, [tr('Terrain')]: topo };
     if (c.tileUrl && /^https:\/\//i.test(c.tileUrl)) {
       layers[c.tileLabel || tr('Satellite')] = Lf.tileLayer(c.tileUrl, {
         attribution: c.tileAttribution || '', maxZoom: 19,
         maxNativeZoom: Number(c.tileMaxZoom) || 19,
       });
     }
-    if (!bare) Lf.control.layers(layers, null, { position: 'bottomright', collapsed: true }).addTo(map);
+    if (!bare) {
+      const switcher = Lf.control.layers(layers, null, { position: 'bottomright', collapsed: true }).addTo(map);
+      switcher.getContainer()?.querySelector('.leaflet-control-layers-toggle')?.setAttribute('title', tr('Layers'));
+    }
     entry = { map, layer: null, labelled: null, areas: null };
     registry.set(container, entry);
   }

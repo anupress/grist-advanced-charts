@@ -979,6 +979,8 @@
 .ap-mm__input { width: 58px; padding: 4px 6px; border: 1px solid var(--ap-border); border-radius: 7px;
   background: var(--ap-bg); color: var(--ap-ink); font: inherit; font-size: 12px; text-align: right; }
 .ap-mm__input:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: 1px; }
+/* 58px suits a number. A list of words ("1 across", in three languages) sizes itself. */
+select.ap-mm__input { width: auto; }
 .ap-mm__unit { opacity: .7; }
 .ap-repeat, .ap-repeat__opts { flex-wrap: wrap; gap: 6px; align-items: center; }
 .ap-repeat__opts[hidden] { display: none; }

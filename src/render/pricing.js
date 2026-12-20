@@ -42,7 +42,7 @@ function renderPlan(p, ctx) {
 
 export function renderPricing(block, ctx) {
   const c = block.config || {};
-  const plans = c.plans?.length ? c.plans : [{ name: 'Plan', price: '$0', period: '/mo', features: [tr('Feature one')], highlighted: false, buttonLabel: tr('Choose'), buttonTarget: null }];
+  const plans = c.plans?.length ? c.plans : [{ name: tr('Plan'), price: '$0', period: tr('/mo'), features: [tr('Feature one')], highlighted: false, buttonLabel: tr('Choose'), buttonTarget: null }];
   return el('div', { class: 'ap-card ap-pricing', dataset: { blockId: block.id } }, [
     c.title ? el('h3', { class: 'ap-pricing__title', text: c.title }) : null,
     el('div', { class: 'ap-pricing__grid' }, plans.map((p) => renderPlan(p, ctx))),

@@ -22,7 +22,7 @@ export function buildFooter(config, opts = {}) {
       f.text ? el('div', { class: 'ap-footer__meta', text: f.text }) : null,
     ]),
     el('div', { class: 'ap-footer__right' }, [links, credit]),
-    opts.editing ? el('span', { class: 'ap-edit-tag', text: 'footer' }) : null,
+    opts.editing ? el('span', { class: 'ap-edit-tag', text: tr('footer') }) : null,
   ]);
   if (opts.editing) inner.addEventListener('click', () => opts.onEditFooter?.());
 

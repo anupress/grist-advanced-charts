@@ -47,7 +47,7 @@ export function buildHero(tab, opts = {}) {
   if (hero.enabled === false) {
     if (!editing) return null;
     const ph = el('section', { class: 'ap-hero-off ap-editable' }, [
-      icon('eye'), el('span', { text: tr('Hero hidden — click to enable / edit') }), el('span', { class: 'ap-edit-tag', text: 'hero' }),
+      icon('eye'), el('span', { text: tr('Hero hidden — click to enable / edit') }), el('span', { class: 'ap-edit-tag', text: tr('hero') }),
     ]);
     ph.addEventListener('click', () => opts.onEditHero?.(tab.id));
     return { el: ph, fullWidth: false };
@@ -59,7 +59,7 @@ export function buildHero(tab, opts = {}) {
 
   if (editing) {
     node.classList.add('ap-editable');
-    node.append(el('span', { class: 'ap-edit-tag', text: 'hero' }));
+    node.append(el('span', { class: 'ap-edit-tag', text: tr('hero') }));
     node.addEventListener('click', (e) => { if (!e.target.closest('.ap-slider__btn, .ap-slider__dot')) opts.onEditHero?.(tab.id); });
   }
   return { el: node, fullWidth };

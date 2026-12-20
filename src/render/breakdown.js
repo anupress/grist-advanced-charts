@@ -50,8 +50,8 @@ export function renderBreakdown(block, ctx) {
 
   const rowList = [];
   shown.forEach(([name, count], i) => rowList.push({ name, count, color: palette[i % palette.length] }));
-  if (otherCount) rowList.push({ name: 'Other', count: otherCount, color: muted });
-  if (empty) rowList.push({ name: 'Empty', count: empty, color: warn });
+  if (otherCount) rowList.push({ name: tr('Other'), count: otherCount, color: muted });
+  if (empty) rowList.push({ name: tr('Empty'), count: empty, color: warn });
 
   const head = el('div', { class: 'ap-bd-head' }, [
     el('div', { style: { minWidth: '0' } }, [

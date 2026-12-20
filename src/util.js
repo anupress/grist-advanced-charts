@@ -302,7 +302,7 @@ export function rowLabel(row, cols) {
   const plain = (cols || []).filter((c) => c && c.id !== 'id' && c.id !== 'manualSort' && !isStructuredType(c.type));
   const named = plain.find((c) => /name|title|label/i.test(c.id)) || plain.find((c) => String(c.type || 'Text') === 'Text');
   const val = named ? row[named.id] : null;
-  return val != null && val !== '' ? String(val) : `Row ${row.id}`;
+  return val != null && val !== '' ? String(val) : tr('Row {id}', { id: row.id });
 }
 
 export function formatCellValue(value, col) {

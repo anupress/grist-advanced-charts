@@ -22,6 +22,8 @@
 // 107 symbols, each 11 modules wide, written as six alternating widths starting with a bar:
 // bar, space, bar, space, bar, space. The stop pattern is the exception at 13 modules over seven
 // widths. Values 0-102 are shared across the three code sets; 103-105 start them; 106 stops.
+import { tr } from '../i18n.js';
+
 const C128_PATTERNS = [
   '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
   '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
@@ -231,10 +233,10 @@ export function encodeEan(value, kind = 'ean13') {
 }
 
 export const SYMBOLOGIES = {
-  code128: { id: 'code128', label: 'Code 128', hint: 'Any text or number. The usual choice for asset tags, batches and internal references.' },
-  ean13: { id: 'ean13', label: 'EAN-13', hint: '12 digits, or 13 with the check digit. Retail products worldwide.' },
-  ean8: { id: 'ean8', label: 'EAN-8', hint: '7 digits, or 8 with the check digit. Small retail packs.' },
-  upca: { id: 'upca', label: 'UPC-A', hint: '11 digits, or 12 with the check digit. Retail in the US and Canada.' },
+  code128: { id: 'code128', label: 'Code 128', hint: tr('Any text or number. The usual choice for asset tags, batches and internal references.') },
+  ean13: { id: 'ean13', label: 'EAN-13', hint: tr('12 digits, or 13 with the check digit. Retail products worldwide.') },
+  ean8: { id: 'ean8', label: 'EAN-8', hint: tr('7 digits, or 8 with the check digit. Small retail packs.') },
+  upca: { id: 'upca', label: 'UPC-A', hint: tr('11 digits, or 12 with the check digit. Retail in the US and Canada.') },
 };
 
 /** One entry point, so a block only has to store which symbology it wants. */

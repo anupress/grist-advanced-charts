@@ -16,6 +16,8 @@
 // Names are the words a person would search for, not the drawing: 'invoice', not 'paper-lines'.
 // The picker searches names and the aliases below, so "money" finds coins, cash and wallet.
 
+import { tr } from '../i18n.js';
+
 export const ICON_LIBRARY = {
 
   // ---- Business, money and finance ----
@@ -731,33 +733,33 @@ export const ICON_ALIASES = {
 
 /** Category order and display names for the picker. */
 export const ICON_GROUPS = [
-  { id: 'finance', name: 'Money & finance' },
-  { id: 'analysis', name: 'Charts & analysis' },
-  { id: 'science', name: 'Science & lab' },
-  { id: 'legal', name: 'Legal' },
-  { id: 'education', name: 'Education' },
-  { id: 'care', name: 'Health & nonprofit' },
-  { id: 'marketing', name: 'Marketing' },
-  { id: 'software', name: 'Software & ops' },
-  { id: 'retail', name: 'Retail & business' },
-  { id: 'sport', name: 'Sport & facilities' },
-  { id: 'food', name: 'Food & hospitality' },
-  { id: 'travel', name: 'Travel & logistics' },
-  { id: 'comms', name: 'Communication' },
-  { id: 'time', name: 'Time & scheduling' },
-  { id: 'documents', name: 'Files & documents' },
-  { id: 'people', name: 'People & teams' },
-  { id: 'devices', name: 'Devices' },
-  { id: 'security', name: 'Security' },
-  { id: 'places', name: 'Buildings & places' },
-  { id: 'tools', name: 'Tools & maintenance' },
-  { id: 'nature', name: 'Nature & weather' },
-  { id: 'media', name: 'Media & creative' },
-  { id: 'hr', name: 'Hiring & people ops' },
-  { id: 'industry', name: 'Industry & manufacturing' },
-  { id: 'property', name: 'Property & real estate' },
-  { id: 'nav', name: 'Arrows & layout' },
-  { id: 'status', name: 'Status & alerts' },
-  { id: 'symbols', name: 'Shapes & symbols' },
+  { id: 'finance', name: tr('Money & finance') },
+  { id: 'analysis', name: tr('Charts & analysis') },
+  { id: 'science', name: tr('Science & lab') },
+  { id: 'legal', name: tr('Legal') },
+  { id: 'education', name: tr('Education') },
+  { id: 'care', name: tr('Health & nonprofit') },
+  { id: 'marketing', name: tr('Marketing') },
+  { id: 'software', name: tr('Software & ops') },
+  { id: 'retail', name: tr('Retail & business') },
+  { id: 'sport', name: tr('Sport & facilities') },
+  { id: 'food', name: tr('Food & hospitality') },
+  { id: 'travel', name: tr('Travel & logistics') },
+  { id: 'comms', name: tr('Communication') },
+  { id: 'time', name: tr('Time & scheduling') },
+  { id: 'documents', name: tr('Files & documents') },
+  { id: 'people', name: tr('People & teams') },
+  { id: 'devices', name: tr('Devices') },
+  { id: 'security', name: tr('Security') },
+  { id: 'places', name: tr('Buildings & places') },
+  { id: 'tools', name: tr('Tools & maintenance') },
+  { id: 'nature', name: tr('Nature & weather') },
+  { id: 'media', name: tr('Media & creative') },
+  { id: 'hr', name: tr('Hiring & people ops') },
+  { id: 'industry', name: tr('Industry & manufacturing') },
+  { id: 'property', name: tr('Property & real estate') },
+  { id: 'nav', name: tr('Arrows & layout') },
+  { id: 'status', name: tr('Status & alerts') },
+  { id: 'symbols', name: tr('Shapes & symbols') },
 ];
 

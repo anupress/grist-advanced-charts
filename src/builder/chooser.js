@@ -41,7 +41,7 @@ export function openBlockChooser({ onPick, onGuided, onTemplates, onLayout, excl
     const glyph = (cols, rows) => el('span', { class: 'ap-laytile__glyph', style: { gridTemplateColumns: `repeat(${cols}, 1fr)` } },
       Array.from({ length: cols * rows }, () => el('i')));
     const tiles = LAYOUTS.map((L) => el('button', {
-      class: 'ap-laytile', type: 'button', title: L.desc, 'aria-label': `${L.cols} by ${L.rows}: ${L.desc}`,
+      class: 'ap-laytile', type: 'button', title: L.desc, 'aria-label': tr('{cols} by {rows}: {desc}', { cols: L.cols, rows: L.rows, desc: L.desc }),
       onClick: () => onLayout(L.cols, L.rows),
     }, [glyph(L.cols, L.rows), el('span', { class: 'ap-laytile__name', text: `${L.cols} × ${L.rows}` }), el('span', { class: 'ap-laytile__desc', text: L.name })]));
     tiles.push(el('button', { class: 'ap-laytile ap-laytile--custom', type: 'button', title: tr('Choose columns and rows yourself, up to 4 × 4'), onClick: () => onLayout(null, null) }, [

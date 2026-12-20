@@ -579,11 +579,12 @@ export function openLayout(opts) {
         const pages = (records && state.repeat.pageEach)
           ? records
           : paginate(sheet, paperOf());
-        const blocks = `${count()} block${count() === 1 ? '' : 's'}`;
+        const blocks = trn('{count} block', '{count} blocks', count());
         const per = records
           ? ' × ' + trn('{count} record', '{count} records', records) + (across > 1 ? ', ' + tr('{n} across', { n: across }) : '')
           : '';
-        pageInfo.textContent = `${blocks}${per} · ${pages} page${pages === 1 ? '' : 's'} of ${paperOf().label}` + leftOutNote();
+        const sheets = trn('{count} page of {paper}', '{count} pages of {paper}', pages, { paper: paperOf().label });
+        pageInfo.textContent = `${blocks}${per} · ${sheets}` + leftOutNote();
       }, 140);
     }, 0);
   }

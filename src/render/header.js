@@ -23,7 +23,7 @@ export function buildHeader(config, opts = {}) {
       h.title ? el('h1', { class: 'ap-brand__name', text: h.title }) : null,
       h.slogan ? el('span', { class: 'ap-brand__slogan', text: h.slogan }) : null,
     ]) : null,
-    opts.editing ? el('span', { class: 'ap-edit-tag', text: 'header' }) : null,
+    opts.editing ? el('span', { class: 'ap-edit-tag', text: tr('header') }) : null,
   ]);
   if (opts.editing) brand.addEventListener('click', () => opts.onEditHeader?.());
 
