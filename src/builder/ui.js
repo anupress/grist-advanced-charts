@@ -5,6 +5,7 @@ import { icon, allIconNames, searchIcons } from '../assets/icons.js';
 import { pickImage, readFileAsDataURL } from './imageutil.js';
 import { getMediaLibrary, addMediaAsset } from './media.js';
 import { peekTable, hidePeek } from './table-peek.js';
+import { THEME_COLORS } from '../theme/apply.js';
 
 import { tr, trn } from '../i18n.js';
 export function field(labelText, control, hint, infoHtml) {
@@ -241,7 +242,7 @@ export function segmented(options, value, onChange) {
 }
 
 export function colorInput(value, onChange) {
-  const node = el('input', { type: 'color', class: 'ap-input-color', value: value || '#6d5efc' });
+  const node = el('input', { type: 'color', class: 'ap-input-color', list: THEME_COLORS, value: value || '#6d5efc' });
   node.addEventListener('input', () => onChange(node.value));
   return node;
 }

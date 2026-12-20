@@ -134,10 +134,20 @@ export function applyTheme(theme = {}, rootEl) {
   document.documentElement.setAttribute('data-mode', mode);
   // expose the active series list for the chart engine
   root._apSeries = pal.series || [];
+  offerColors([theme.primary || pal.primary, theme.accent || pal.accent, ...(pal.series || []), '#161616', '#ffffff']);
   // Embed blocks render into opaque-origin iframes, which cannot read these variables or inherit
   // any colour from the page — so they have to be told. Announced as an event rather than called
   // directly to keep the theme layer free of any dependency on the render layer.
   document.dispatchEvent(new CustomEvent('ap:theme'));
+}
+
+// The theme's colours, offered by every colour input through its `list` attribute; any other colour
+// stays one click away.
+export const THEME_COLORS = 'ap-theme-colors';
+function offerColors(colors) {
+  let list = document.getElementById(THEME_COLORS);
+  if (!list) { list = document.createElement('datalist'); list.id = THEME_COLORS; document.body.append(list); }
+  list.replaceChildren(...[...new Set(colors)].map((c) => { const o = document.createElement('option'); o.value = c; return o; }));
 }
 
 function set(style, k, v) { if (v) style.setProperty(k, v); }

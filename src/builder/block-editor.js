@@ -22,7 +22,7 @@ import { rangeInputs } from '../render/slicer.js';
 import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
 import { normalizeGrid, resizeCells, flattenBlocks, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
-import { currentSeriesColors } from '../theme/apply.js';
+import { currentSeriesColors, THEME_COLORS } from '../theme/apply.js';
 import { openDataEditor } from './data-editor.js';
 import { guessInvoiceConfig, guessInvoiceItems, STYLES, STYLE_LABELS } from '../render/invoice.js';
 import { pickImage, readFileAsDataURL } from './imageutil.js';
@@ -277,7 +277,7 @@ function openChartEditor(block, ctx) {
     if (custom) {
       const row = el('div', { class: 'ap-row', style: { flexWrap: 'wrap' } });
       wb.config.colors.forEach((c, i) => {
-        const inp = el('input', { type: 'color', class: 'ap-input-color', value: c });
+        const inp = el('input', { type: 'color', class: 'ap-input-color', list: THEME_COLORS, value: c });
         inp.addEventListener('input', () => { wb.config.colors[i] = inp.value; refreshPreview(); });
         row.append(inp);
       });
