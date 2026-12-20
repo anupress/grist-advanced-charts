@@ -3,6 +3,22 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.20.0 — QR codes from a column, and downloads
+
+The QR code additions are Romain Thoyer's work.
+
+- **One code per row.** A QR code block can now read a table column: one code per row, with a name
+  under each, narrowed by the page's slicers. A Grist link cell gives its address. Choose "A data
+  column" under "Codes from" in the block's editor.
+- **Downloads.** Each code saves as a sharp PNG, and a set saves as one ZIP of PNGs.
+- **Labels.** A printout repeating over the same table prints each row's own code. A row without a
+  link stays blank.
+- **Longer links.** A code holds up to 666 characters at the default error correction, up from 106
+  (858 at Low). Very long links make dense codes, so give them more size.
+- **Theme colours in the colour pickers.** Every colour picker suggests the current theme's colours.
+  Colours already chosen stay as they are.
+- **French and German error messages.** The QR code and barcode messages now follow your language.
+
 ## 3.19.1 — French and German, legend names and narrow pies
 
 Romain Thoyer reported the row counts that stayed in English.
