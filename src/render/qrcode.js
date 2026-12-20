@@ -45,7 +45,13 @@ function cellCode(value, col) {
   return { text: /^[a-z][\w+.-]*:/i.test(url) ? url : 'https://' + url, label: text.slice(0, cut).trim() };
 }
 
-/** One code per row whose cell holds something, capped: { items: [{ text, label }], total }. */
+// A colour cell holds a hex code, with or without its #. Anything else leaves the block's own colour.
+function cellColor(value) {
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value ?? '').trim());
+  return hex ? '#' + hex[1] : undefined;
+}
+
+/** One code per row whose cell holds something, capped: { items: [{ text, label, fg, bg }], total }. */
 export function qrItems(config, provider) {
   const c = config || {};
   const cols = provider?.columns?.(c.table) || [];
@@ -56,7 +62,7 @@ export function qrItems(config, provider) {
   const rows = (provider.records(c.table) || []).filter((r) => c.rowId == null || r.id === c.rowId);
   const all = rows.map((row) => {
     const code = cellCode(row[col.id], col);
-    return { text: code.text, label: (labelCol && formatCellValue(row[labelCol.id], labelCol)) || code.label };
+    return { text: code.text, label: (labelCol && formatCellValue(row[labelCol.id], labelCol)) || code.label, fg: cellColor(row[c.fgColumn]), bg: cellColor(row[c.bgColumn]) };
   }).filter((x) => x.text);
   return { items: all.slice(0, Math.min(QR_MAX, Math.max(1, Number(c.limit) || QR_LIMIT))), total: all.length };
 }
@@ -110,12 +116,12 @@ function downloadButton(attrs, children, run) {
   return b;
 }
 
-async function saveAll(codes, c) {
+async function saveAll(codes, caption) {
   const names = uniqueNames(codes.map((x) => x.name));
   const files = [];
   // One at a time: a few hundred canvases held together run to gigabytes.
-  for (const [i, x] of codes.entries()) files.push({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, c)).arrayBuffer()) });
-  saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(c.caption, 'qr-codes', '.zip'));
+  for (const [i, x] of codes.entries()) files.push({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, x.colors)).arrayBuffer()) });
+  saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(caption, 'qr-codes', '.zip'));
 }
 
 // In a set, one long link should not leave a hole: it takes the strongest correction it fits in.
@@ -152,8 +158,9 @@ function renderQRSet(block, ctx, size, level) {
   const cells = items.map((it) => {
     try {
       const code = encodeFitting(it.text, level);
-      codes.push({ code, name: it.label || it.text });
-      const [picture, save] = codeNodes(code, it.text, it.label, size, c);
+      const colors = { fg: it.fg || c.fg, bg: it.bg || c.bg };
+      codes.push({ code, name: it.label || it.text, colors });
+      const [picture, save] = codeNodes(code, it.text, it.label, size, colors);
       return [picture, el('div', { class: 'ap-qr__foot' }, [el('div', { class: 'ap-qr__caption', text: it.label || it.text }), save])];
     } catch (e) {
       return [el('div', { class: 'ap-qr__empty', text: e.message }), el('div', { class: 'ap-qr__caption', text: it.label || it.text })];
@@ -162,7 +169,7 @@ function renderQRSet(block, ctx, size, level) {
   const all = codes.length > 1 ? downloadButton({ class: 'ap-btn ap-btn--soft ap-btn--sm ap-qrset__all', title: tr('One PNG per code, in a ZIP file') },
     [icon('download'), el('span', { text: total > items.length
       ? tr('Download these {total} codes', { total: codes.length })
-      : tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c)) : null;
+      : tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c.caption)) : null;
   return el('div', { class: 'ap-card ap-qrset' + (oneRow ? ' ap-qrset--row' : ''), dataset: { blockId: block.id } }, [
     c.caption || all ? el('div', { class: 'ap-qrset__head' }, [c.caption ? el('div', { class: 'ap-qrset__title', text: c.caption }) : null, all]) : null,
     items.length

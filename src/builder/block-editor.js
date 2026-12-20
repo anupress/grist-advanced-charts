@@ -1630,13 +1630,16 @@ function openQRCodeEditor(block, ctx) {
     const cols = provider.columns(table) || [];
     if (!wb.config.column) Object.assign(wb.config, guessQrColumns(cols, rows));
     const options = cols.map((c) => ({ value: c.id, label: c.label }));
+    const colorColumn = (label, key) => field(label, selectInput([{ value: '', label: tr('— same for all codes —') }, ...options], wb.config[key] || '', (v) => { if (v) wb.config[key] = v; else delete wb.config[key]; refreshPreview(); }));
     sourceHost.replaceChildren(...[
-      field(tr('Data table'), tablePicker(provider, table, (v) => { wb.config.table = v; wb.config.column = null; wb.config.labelColumn = null; drawSource(); })),
+      field(tr('Data table'), tablePicker(provider, table, (v) => { wb.config.table = v; wb.config.column = null; wb.config.labelColumn = null; delete wb.config.fgColumn; delete wb.config.bgColumn; drawSource(); })),
       editDataRow(() => wb.config.table, ctx, () => openQRCodeEditor(wb, ctx)),
       twoUp(
         field(tr('Link or text column'), selectInput(options, wb.config.column, (v) => { wb.config.column = v; refreshPreview(); })),
         field(tr('Name under each code'), selectInput([{ value: '', label: tr('— the link itself —') }, ...options], wb.config.labelColumn || '', (v) => { wb.config.labelColumn = v || null; refreshPreview(); })),
       ),
+      twoUp(colorColumn(tr('Code color column'), 'fgColumn'), colorColumn(tr('Background column'), 'bgColumn')),
+      el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '-4px 0 12px' }, text: tr('A hex code per row, such as #000091. An empty cell keeps the color chosen below. Phones read a dark code on a light background best.') }),
       field(tr('Show at most'), textInput(String(wb.config.limit ?? QR_LIMIT), (v) => { wb.config.limit = clamp(Number(v) || QR_LIMIT, 1, QR_MAX); refreshPreview(); }, { type: 'number' }),
         tr('One code per row, skipping empty cells. The page\'s slicers decide which rows show. A link too long for the chosen error correction uses a lower one.')),
     ].filter(Boolean));
@@ -1646,7 +1649,7 @@ function openQRCodeEditor(block, ctx) {
     if (v === 'data') {
       wb.config.mode = 'data'; wb.config.table = wb.config.table || provider.defaultTable();
       if ((wb.span || 3) === 3) wb.span = 12;   // a sheet of codes needs the room one code does not
-    } else for (const k of ['mode', 'table', 'column', 'labelColumn', 'limit']) delete wb.config[k];   // a leftover table would put this block in a slicer's reach
+    } else for (const k of ['mode', 'table', 'column', 'labelColumn', 'fgColumn', 'bgColumn', 'limit']) delete wb.config[k];   // a leftover table would put this block in a slicer's reach
     drawSource(); refreshPreview();
   };
   const body = [

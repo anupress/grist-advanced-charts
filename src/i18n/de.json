@@ -1462,5 +1462,9 @@
   "Code 128 needs some text to encode": "Code 128 braucht Text zum Kodieren",
   "Code 128 here supports printable ASCII only, not {char}": "Code 128 kann hier nur druckbare ASCII-Zeichen, nicht {char}",
   "An EAN or UPC code is digits only": "Ein EAN- oder UPC-Code besteht nur aus Ziffern",
-  "{kind} needs {digits} digits (or {more} with the check digit), got {got}": "{kind} braucht {digits} Ziffern (oder {more} mit Prüfziffer), eingegeben sind {got}"
+  "{kind} needs {digits} digits (or {more} with the check digit), got {got}": "{kind} braucht {digits} Ziffern (oder {more} mit Prüfziffer), eingegeben sind {got}",
+  "— same for all codes —": "— für alle gleich —",
+  "Code color column": "Spalte für die Codefarbe",
+  "Background column": "Spalte für den Hintergrund",
+  "A hex code per row, such as #000091. An empty cell keeps the color chosen below. Phones read a dark code on a light background best.": "Ein Hex-Code pro Zeile, etwa #000091. Eine leere Zelle behält die unten gewählte Farbe. Telefone lesen einen dunklen Code auf hellem Grund am besten."
 }
