@@ -283,7 +283,9 @@ export function mountCalendars(scope) {
     async function poll() {
       if (inFlight) return;
       inFlight = true;
-      try { s.setRows(await s.ctx.provider.refresh(s.table)); } finally { inFlight = false; }
+      // Read back through the block's own provider. refresh() hands over the whole table, and drawing
+      // that dropped the page's slicers from the calendar 15 seconds after they were picked.
+      try { await s.ctx.provider.refresh(s.table); s.setRows(s.ctx.provider.records(s.table) || []); } finally { inFlight = false; }
     }
 
     const intervalId = setInterval(() => {

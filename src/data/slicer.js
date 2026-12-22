@@ -534,3 +534,20 @@ export function slicerOptions(base, table, column, { limit = 200, keep = null } 
   }
   return shown;
 }
+
+/**
+ * Every value an author can pick in a block's editor ("Rows to use", "Copies to show"), in an order
+ * worth reading: a Choice column's own list, numbers by value, the rest by name. Both values of a
+ * toggle and every entry of a Choice list are offered before any row holds them (marked `missing`).
+ * `refs` offers every row a Reference column can point at, since a split makes a copy of each.
+ */
+export function columnChoices(base, table, column, { keep = [], refs = false } = {}) {
+  const col = (base.columns(table) || []).find((c) => c.id === column) || null;
+  const bool = /^Bool/i.test(String(col?.type || ''));
+  const list = Array.isArray(col?.widgetOptions?.choices) ? col.widgetOptions.choices.map(String) : [];
+  const listed = bool ? ['false', 'true'] : refs && isRef(col) ? (base.records(col.refTable) || []).map((r) => r.id) : list;
+  const place = new Map(list.map((c, i) => [c, i]));
+  const after = bool ? (a, b) => (a.key < b.key ? -1 : 1) : periodOrder(col);
+  return slicerOptions(base, table, column, { limit: Infinity, keep: [...listed, ...keep] })
+    .sort((a, b) => (place.get(a.key) ?? place.size) - (place.get(b.key) ?? place.size) || after(a, b));
+}

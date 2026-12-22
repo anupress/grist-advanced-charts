@@ -103,6 +103,31 @@ eq('stacked: the same', chart({ chartType: 'column', stacked: true, labels: pick
 eq('merged into one series, the legend is hidden as for any single series', [chart({ chartType: 'line', labels: { Wholesale: 'All', Online: 'All', Retail: 'All' } }).legend.show, chart({ chartType: 'line', labels: pick }).legend.show], [false, true]);
 eq('a pie shows the first column\'s groups, renamed', chart({ chartType: 'pie', dims: ['Channel'], labels: pick }).series[0].data.map((d) => d.name), ['Cafés', 'Web shop', 'Retail']);
 
+// 3.23.0 (GitHub issue 15): the second column's groups took their place from the rows in view, so a
+// slicer or a split could swap two of them and their colours.
+console.log('order of the second column');
+const DCOLS = [{ id: 'Month', type: 'Text' }, { id: 'Weekend', type: 'Bool' }, { id: 'N', type: 'Numeric' }, { id: 'Sex', type: 'Choice', widgetOptions: { choices: ['F', 'M'] } }];
+const days = [
+  { Month: '1', Weekend: false, Sex: 'M', N: 1 }, { Month: '1', Weekend: true, Sex: 'F', N: 2 },
+  { Month: '2', Weekend: true, Sex: 'F', N: 4 }, { Month: '2', Weekend: false, Sex: 'M', N: 8 },
+];
+const second = (list, o = {}) => A.groupAggregate(list, { dims: ['Month', 'Weekend'], measures: ['N'], agg: 'sum', cols: DCOLS, ...o }).series.map((s) => `${s.name}:${s.data.join(',')}@${s.slot}`);
+const feb = days.slice(2);
+eq('whole table: as the rows come', second(days), ['false:1,8@0', 'true:2,4@1']);
+eq('February alone starts with a weekend, and keeps the order all the same', second(feb, { allRows: days, tableRows: days }), ['false:8@0', 'true:4@1']);
+eq('a group left on its own keeps its place', second(days.filter((r) => r.Weekend), { allRows: days, tableRows: days }), ['true:2,4@1']);
+eq('without the rest of the table, as it was', second(feb), ['true:4@0', 'false:8@1']);
+eq('the block\'s own filter keeps the table\'s order too', second(feb, { allRows: feb, tableRows: days }), ['false:8@0', 'true:4@1']);
+eq('...and a group it leaves out takes no colour', second(days.filter((r) => r.Weekend), { allRows: days.filter((r) => r.Weekend), tableRows: days }), ['true:2,4@0']);
+eq('my own order', second(days, { seriesOrder: 'custom', seriesCustom: ['true'] }), ['true:2,4@0', 'false:1,8@1']);
+eq('...typed as Yes and No', second(days, { seriesOrder: 'custom', seriesCustom: ['Yes', 'No'] }), ['true:2,4@0', 'false:1,8@1']);
+eq('...or by the new names', second(days, { seriesOrder: 'custom', seriesCustom: ['Weekend'], labels: { Ja: 'Weekend', nein: 'Weekday' } }), ['Weekend:2,4@0', 'Weekday:1,8@1']);
+eq('A to Z', second(days, { dims: ['Month', 'Sex'], seriesOrder: 'label' }), ['F:2,4@0', 'M:1,8@1']);
+eq('the column\'s Choice list', second(days, { dims: ['Month', 'Sex'], seriesOrder: 'choice' }), ['F:2,4@0', 'M:1,8@1']);
+eq('two renamed alike share one place', second(days, { labels: { Yes: 'Day', No: 'Day' } }), ['Day:3,12@0']);
+eq('a toggle on the axis answers to Yes and No too', A.groupAggregate(days, { dims: ['Weekend'], measures: ['N'], cols: DCOLS, order: 'custom', customOrder: ['Yes'], labels: { Yes: 'Weekend' } }).categories, ['Weekend', 'false']);
+eq('a text column that says Yes is no toggle', A.groupAggregate([{ T: 'true', N: 1 }, { T: 'maybe', N: 2 }], { dims: ['T'], measures: ['N'], labels: { Yes: 'Sure' } }).categories, ['true', 'maybe']);
+
 console.log('breakdown');
 const B = await import(R('src/render/breakdown.js'));
 const bd = (o) => B.computeBreakdown(rows, 'Age', { col: AGE, ...o }).shown.map(([n, c]) => `${n}:${c}`);

@@ -15,9 +15,13 @@
 // A Reference column makes one copy per row of the table it points at, in that table's own order
 // of names: a ledger with no invoices this year still appears when empty copies are shown, which
 // is the whole point of a budget overview.
+//
+// Since 3.23.0 the author can also say which copies, in which order and under which name (issue 15:
+// a card for the promo days alone, where a split by a toggle gave No first and then Yes).
 
-import { formatCategory } from '../util.js';
+import { formatCategory, toggleWord } from '../util.js';
 import { filteredProvider } from './slicer.js';
+import { onlyOf, ownRows } from './own-rows.js';
 
 /** The block types that can be split: the three that draw one figure or one chart from a table. */
 export const SPLITTABLE = new Set(['chart', 'progress', 'stat']);
@@ -38,7 +42,9 @@ export function splitOf(block) {
   const span = SPANS.has(Number(s.span)) ? Number(s.span) : SPLIT_DEFAULT.span;
   const limit = Math.min(SPLIT_MAX, Math.max(1, Number(s.limit) || SPLIT_DEFAULT.limit));
   const empty = s.empty === 'show' || s.empty === 'hide' ? s.empty : (block.type === 'chart' ? 'hide' : 'show');
-  return { column: String(s.column), span, limit, empty };
+  // The values picked for a copy, in the order picked. `rest` adds all the others after them.
+  const picked = Array.isArray(s.values) ? s.values.map(String) : [];
+  return { column: String(s.column), span, limit, empty, ...(picked.length ? { values: picked, rest: !!s.rest } : {}) };
 }
 
 /** The provider under every slicer wrapper: the document whole, for the list of values. */
@@ -57,25 +63,50 @@ const cellValues = (v) => {
 const alpha = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * The values a block splits into: { key, value, label }, A to Z by label, capped.
+ * What the author calls a value, or null. "Rename copies" goes first. Then a chart's "Rename groups",
+ * when the split is by a column the chart itself shows, so a chart keeps its names when it is split.
+ * By any other column that list means something else: "true = Weekend" is no name for a promo day.
+ * Typed as the value shows or as it is stored, and a toggle by Yes and No or true and false.
+ */
+function givenName(block, v, isRef) {
+  const c = block.config;
+  const toggle = v.key === 'true' || v.key === 'false';
+  const shown = block.type === 'chart' && (c.dims || []).slice(0, 2).includes(c.split.column);
+  for (const list of [c.split.names, shown ? c.labels : null]) {
+    if (!list || typeof list !== 'object') continue;
+    const hit = Object.entries(list).find(([typed, name]) => String(name).trim()
+      && (typed === v.label || (!isRef && typed === v.key) || (toggle && toggleWord(typed) === v.key)));
+    if (hit) return String(hit[1]).trim();
+  }
+  return null;
+}
+
+/**
+ * The values a block splits into: { key, value, label }, A to Z by label or as picked, capped.
  *
  * For a Reference column, the rows of the table it points at — every one, whether or not a row of
  * the block's table points at it. Otherwise the distinct values present in the block's table, read
  * whole: the page's slicers decide what each copy shows, never whether it exists, so a copy does not
- * vanish and reappear as a reader clicks chips.
+ * vanish and reappear as a reader clicks chips. The block's own filter does decide: it is the
+ * author's, and a chart kept to two regions makes two copies.
+ *
+ * Two values given the same name share one copy, their rows together (`keys` holds both), as two
+ * groups renamed alike do in a chart. Rows of a Reference stay apart, since each has its own target.
  */
 export function splitValues(block, provider) {
   const s = splitOf(block);
   const table = block.config?.table;
   if (!s || !table || !provider) return [];
-  const base = rootProvider(provider);
+  const base = ownRows(block, rootProvider(provider));
   const col = (base.columns(table) || []).find((c) => c.id === s.column);
   if (!col) return [];
   const label = (v) => formatCategory(v, col) || String(v);
-  const out = [];
-  const refRows = col.refTable ? (base.records(col.refTable) || []) : [];
+  const found = [];
+  const refRows = col.refTable ? (rootProvider(provider).records(col.refTable) || []) : [];
   if (refRows.length) {
-    for (const row of refRows) out.push({ key: String(row.id), value: row.id, label: label(row.id) });
+    const own = onlyOf(block);
+    const kept = own?.column === s.column ? (id) => own.values.has(String(id)) === (own.is === 'one') : () => true;
+    for (const row of refRows) if (kept(row.id)) found.push({ key: String(row.id), value: row.id, label: label(row.id) });
   } else {
     const seen = new Set();
     for (const row of base.records(table) || []) {
@@ -84,11 +115,28 @@ export function splitValues(block, provider) {
         const k = String(v);
         if (seen.has(k)) continue;
         seen.add(k);
-        out.push({ key: k, value: v, label: label(v) });
+        found.push({ key: k, value: v, label: label(v) });
       }
     }
+    // A picked value no row holds yet keeps its copy: a card for promo days reads 0 before the first.
+    if (!col.refTable) for (const k of s.values || []) if (!seen.has(k)) { seen.add(k); found.push({ key: k, value: k, label: label(k) }); }
   }
-  return out.sort((a, b) => alpha(a.label, b.label)).slice(0, s.limit);
+  const out = [];
+  const byName = new Map();
+  for (const v of found) {
+    const given = givenName(block, v, !!col.refTable);
+    const one = given ? { ...v, label: given } : v;
+    const twin = col.refTable ? null : byName.get(one.label);
+    if (twin && (given || twin.given)) { twin.keys.push(v.key); twin.given = true; continue; }
+    const entry = { ...one, keys: [v.key], given: !!given };
+    byName.set(entry.label, entry);
+    out.push(entry);
+  }
+  out.sort((a, b) => alpha(a.label, b.label));
+  if (!s.values) return out.slice(0, s.limit);
+  // What was picked is shown whatever "Show at most" says; that caps the ones nobody chose.
+  const first = [...new Set(s.values.map((k) => out.find((v) => v.keys.includes(k))).filter(Boolean))].slice(0, SPLIT_MAX);
+  return s.rest ? [...first, ...out.filter((v) => !first.includes(v))].slice(0, Math.max(s.limit, first.length)) : first;
 }
 
 /**
@@ -110,7 +158,7 @@ export function splitCopies(block, ctx) {
     delete copy.config.split;
     if (block.type === 'stat') copy.config.label = v.label; else copy.config.title = v.label;
     if (col?.refTable) copy.config.splitRef = { table: col.refTable, id: v.value };
-    const provider = filteredProvider(ctx.provider, [{ id: `${block.id}~split`, table, column: s.column, values: new Set([v.key]) }]);
+    const provider = filteredProvider(ctx.provider, [{ id: `${block.id}~split`, table, column: s.column, values: new Set(v.keys) }]);
     const rows = provider.records(table) || [];
     return { ...v, block: copy, ctx: { ...ctx, provider }, rows };
   }).filter((c) => s.empty === 'show' || c.rows.length > 0);

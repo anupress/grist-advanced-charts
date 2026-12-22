@@ -116,6 +116,42 @@ const block = (type, split, extra = {}) => ({ id: 'b1', type, span: 4, config: {
   eq('the root provider is found through the wrappers', S.rootProvider(filteredProvider(year2026, [])) === provider, true);
 }
 
+// ---- which copies, in which order, under which name (3.23.0, GitHub issue 15) ---------------------
+{
+  const labels = (b, p = provider) => S.splitValues(b, p).map((v) => v.label);
+  eq('picks are kept in splitOf only when there are some', S.splitOf(block('stat', { column: 'Status', values: [] })), { column: 'Status', span: 3, limit: 30, empty: 'show' });
+  eq('...with whether the others follow', S.splitOf(block('stat', { column: 'Status', values: ['Sent'], rest: true })), { column: 'Status', span: 3, limit: 30, empty: 'show', values: ['Sent'], rest: true });
+  eq('one picked: only that copy', labels(block('stat', { column: 'Status', values: ['Sent'] })), ['Sent']);
+  eq('in the order picked', labels(block('stat', { column: 'Status', values: ['Sent', 'Draft'] })), ['Sent', 'Draft']);
+  eq('then the others, A to Z', labels(block('stat', { column: 'Status', values: ['Sent'], rest: true })), ['Sent', 'Draft', 'Paid']);
+  eq('"Show at most" never cuts what was picked', labels(block('stat', { column: 'Status', values: ['Sent', 'Paid'], limit: 1 })), ['Sent', 'Paid']);
+  eq('it caps the others', labels(block('stat', { column: 'Status', values: ['Sent'], rest: true, limit: 2 })), ['Sent', 'Draft']);
+  eq('a picked value no row has yet keeps its place', labels(block('stat', { column: 'Status', values: ['Late', 'Paid'] })), ['Late', 'Paid']);
+  eq('a Reference by its rows, in the order picked', labels(block('progress', { column: 'Ledger', values: ['3', '1'] })), ['Project Gamma', 'Project Alpha']);
+  eq('a row deleted since has no copy', labels(block('progress', { column: 'Ledger', values: ['9', '1'] })), ['Project Alpha']);
+
+  eq('copies are renamed', labels(block('stat', { column: 'Status', names: { Paid: 'Settled', Draft: 'Not sent' } })), ['Not sent', 'Sent', 'Settled']);
+  const twins = S.splitCopies(block('stat', { column: 'Status', names: { Paid: 'Out', Sent: 'Out' } }), { provider, config: {} });
+  eq('two named alike share a copy, their rows together', twins.map((c) => `${c.label}:${c.rows.map((r) => r.id)}`), ['Draft:14', 'Out:10,11,12,13']);
+  eq('a copy is titled by its new name', twins[1].block.config.label, 'Out');
+  eq('ledgers named alike stay apart, each with its own target', S.splitValues(block('progress', { column: 'Ledger', names: { 'Project Alpha': 'X', 'Project Beta': 'X' } }), provider).length, 3);
+
+  // A toggle: titled Yes and No in the reader's language, stored as true and false.
+  const DAYS = { columns: [{ id: 'Promo', type: 'Bool' }, { id: 'Weekend', type: 'Bool' }, { id: 'Month', type: 'Text' }, { id: 'N', type: 'Numeric' }],
+    records: [{ id: 1, Promo: false, Weekend: false, Month: '1', N: 1 }, { id: 2, Promo: true, Weekend: true, Month: '2', N: 2 }] };
+  const days = { columns: () => DAYS.columns, records: () => DAYS.records, tables: () => [{ id: 'Invoices' }] };
+  const by = (type, split, extra) => labels(block(type, split, extra), days);
+  eq('a toggle still gives No, then Yes', by('stat', { column: 'Promo' }), ['No', 'Yes']);
+  eq('the promo days alone', by('stat', { column: 'Promo', values: ['true'], names: { Yes: 'Promo day' } }), ['Promo day']);
+  for (const [yes, no] of [['Yes', 'No'], ['ja', 'nein'], ['Oui', 'Non'], ['true', 'false']]) {
+    eq(`a toggle named by ${yes} and ${no}`, by('stat', { column: 'Promo', names: { [yes]: 'Promo day', [no]: 'Regular day' } }), ['Promo day', 'Regular day']);
+  }
+  const names = { Yes: 'Weekend', No: 'Weekday' };
+  eq('a chart split by its own second column keeps its names', by('chart', { column: 'Weekend' }, { dims: ['Month', 'Weekend'], labels: names }), ['Weekday', 'Weekend']);
+  eq('"Rename copies" goes first', by('chart', { column: 'Weekend', names: { Yes: 'Sat and Sun' } }, { dims: ['Month', 'Weekend'], labels: names }), ['Sat and Sun', 'Weekday']);
+  eq('split by a column it does not show, the chart\'s names say nothing', by('chart', { column: 'Promo' }, { dims: ['Month', 'Weekend'], labels: names }), ['No', 'Yes']);
+}
+
 // ---- wired in -----------------------------------------------------------------------------------
 {
   const blocks = readFileSync(_resolve(ROOT, 'src/render/blocks.js'), 'utf8');
@@ -125,7 +161,7 @@ const block = (type, split, extra = {}) => ({ id: 'b1', type, span: 4, config: {
   ok('or from a column of its rows', /c\.targetMode === 'data' && c\.targetColumn/.test(blocks) && /c\.targetAgg \|\| 'max'/.test(blocks));
   ok('and formats the figures against that target', /fmtProgress\(n, target,/.test(blocks));
   const editor = readFileSync(_resolve(ROOT, 'src/builder/block-editor.js'), 'utf8');
-  eq('the three editors offer the split', (editor.match(/splitFields\(wb, provider, (update|\(\) => \{ buildDyn\(\); refreshPreview\(\); \})\)/g) || []).length, 3);
+  eq('the three editors offer the split', (editor.match(/splitFields\(wb, provider, (update|\(\) => \{ buildDyn\(\); refreshPreview\(\); \}), refreshPreview\)/g) || []).length, 3);
   ok('the progress editor offers the target\'s source', /field\(tr\('Target comes from'\), segmented\(/.test(editor));
   ok('a split dropped with the table also drops a target that needed it', /if \(wb\.config\.targetMode === 'ref'\) wb\.config\.targetMode = 'manual';/.test(editor));
   const css = readFileSync(_resolve(ROOT, 'src/styles/site.css'), 'utf8');

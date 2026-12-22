@@ -98,6 +98,17 @@
 .ap-colpill { appearance: none; -webkit-appearance: none; background: var(--ap-surface); color: var(--ap-text); font: inherit; font-size: var(--ap-fs-sm); display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--ap-border); cursor: pointer; transition: all .12s; }
 .ap-colpill:hover { border-color: var(--ap-primary); }
 .ap-colpill.is-on { background: color-mix(in srgb, var(--ap-primary) 12%, var(--ap-surface)); border-color: var(--ap-primary); color: var(--ap-link); font-weight: 600; }
+/* Chips to pick a column's values from ("Rows to use", "Copies to show"). A long list scrolls in its
+   own box, so the settings under it stay within reach. */
+.ap-pickvalues__box { display: grid; gap: 8px; }
+.ap-pickvalues { max-height: 190px; overflow: auto; padding: 2px; }
+.ap-pickvalues .ap-slicer__chip { padding: 6px 12px; }
+/* Copies come in the order picked, so a picked one shows its number where the tick would be. */
+.ap-pickvalues.is-ordered .ap-slicer__chip.is-active::before { content: attr(data-place); width: auto; height: auto; margin: 0; border: 0; transform: none; font-variant-numeric: tabular-nums; opacity: .8; }
+.ap-pickvalues__more { font-size: 12px; }
+.ap-pickvalues__more:empty { display: none; }
+.ap-rowsfield__count { font-size: 12px; margin: -6px 0 14px; }
+.ap-rowsfield__count:empty { display: none; }
 .ap-coltype { margin-left: auto; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; background: var(--ap-bg-soft); color: var(--ap-text-mute); }
 
 /* live preview box inside drawer */

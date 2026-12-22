@@ -98,7 +98,8 @@ export function layoutStyleSection(wb, ctx, refresh) {
       el('span', { class: 'ap-muted', text: 'px' }),
       bcPick,
     ]), tr('Width in pixels and colour. Blank keeps the theme border.')));
-    parts.push(field(tr('Corner radius (pixels)'), numBox(st.radius, (v) => set('radius', v), { min: 0, max: 80, placeholder: tr('Theme') }), tr('0 gives square corners.')));
+    parts.push(field(tr('Corner radius (pixels)'), numBox(st.radius, (v) => set('radius', v), { min: 0, max: 80, placeholder: tr('Theme') }),
+      tr('0 gives square corners.') + (wb.type === 'chart' ? ' ' + tr('This is the card; the bars have their own Square corners option above.') : '')));
     parts.push(field(tr('Shadow'), segmented(SHADOWS.map((s) => ({ value: s, label: SHADOW_LABELS[s] })), st.shadow || 'default', (v) => set('shadow', v === 'default' ? null : v))));
 
     parts.push(subhead(tr('Visibility')));

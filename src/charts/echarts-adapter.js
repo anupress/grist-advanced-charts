@@ -102,6 +102,20 @@ export function buildOption(block, ctx) {
   return { ...option, textStyle: { fontFamily: chartFont(), ...option.textStyle } };
 }
 
+/**
+ * One colour per group of a second column: the colour of its place among all of them, so "true" stays
+ * green when a slicer leaves it on its own. With more groups than colours two of them share one, and a
+ * slicer can leave just those two: the later one then takes a colour nobody in view has.
+ */
+export function groupColors(series, colors) {
+  const want = series.map((s, i) => (s.slot ?? i) % colors.length);
+  if (series.length > colors.length) return want.map((k) => colors[k]);
+  const taken = new Set();
+  const first = want.map((k) => (taken.has(k) ? null : (taken.add(k), k)));
+  const spare = colors.map((_, k) => k).filter((k) => !taken.has(k));
+  return first.map((k) => colors[k ?? spare.shift()]);
+}
+
 function chartOption(block, ctx) {
   const cfg = block.config || {};
   const rows = ctx.rows || [];
@@ -123,6 +137,7 @@ function chartOption(block, ctx) {
     cols: ctx.columns,
     sortByValue: cfg.sortByValue ?? SINGLE_SERIES.has(type), limit: cfg.limit || 0,
     order: cfg.order, customOrder: cfg.customOrder, labels: cfg.labels,
+    seriesOrder: cfg.seriesOrder, seriesCustom: cfg.seriesCustom, allRows: ctx.allRows, tableRows: ctx.tableRows,
     // A pie or doughnut asserts parts-of-a-whole by its shape, so truncating the tail draws a
     // complete circle out of incomplete data — an 8-category pie limited to 5 showed 83% of the
     // total and looked like all of it. Pooling the remainder keeps the circle honest. Bars and
@@ -182,6 +197,18 @@ function chartOption(block, ctx) {
   const upright = full && !isBar && labelPx > slot;
   if (upright) Object.assign(valueLabel, { rotate: 90, verticalAlign: 'middle', align: stacked && !isLineish ? 'center' : 'left' });
   const fit = full ? { labelLayout: { hideOverlap: true } } : {};
+  // Only the outer end of a bar is rounded. In a stack that is the last segment with something in it,
+  // above zero and below it: rounded one by one, each segment left a notch under the next (issue 15).
+  const round = cfg.squareBars ? 0 : 6;
+  const outer = isBar ? [0, round, round, 0] : [round, round, 0, 0];
+  const outerBelow = isBar ? [round, 0, 0, round] : [0, 0, round, round];
+  const ends = stacked && round && !isLineish ? cats.map((_, i) => {
+    const end = { above: -1, below: -1 };
+    g.series.forEach((s, si) => { const v = Number(s.data[i]) || 0; if (v > 0) end.above = si; else if (v < 0) end.below = si; });
+    return end;
+  }) : null;
+  const segment = (v, si, i) => (ends[i].above === si ? { value: v, itemStyle: { borderRadius: outer } }
+    : ends[i].below === si ? { value: v, itemStyle: { borderRadius: outerBelow } } : v);
   const series = g.series.map((s, si) => {
     const tooltip = { valueFormatter: (v) => (cfg.dims?.[0] ? write.of(measureOf({ seriesIndex: si })) : write.all)(v) };
     if (isLineish) {
@@ -190,12 +217,12 @@ function chartOption(block, ctx) {
         areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
         stack: stacked ? 'total' : undefined, emphasis: { focus: 'series' }, tooltip, label: valueLabel, ...fit };
     }
-    return { name: s.name, type: 'bar', data: s.data, stack: stacked ? 'total' : undefined,
-      barMaxWidth: 46, itemStyle: { borderRadius: isBar ? [0, 6, 6, 0] : [6, 6, 0, 0] }, emphasis: { focus: 'series' }, tooltip, label: valueLabel, ...fit };
+    return { name: s.name, type: 'bar', data: ends ? s.data.map((v, i) => segment(v, si, i)) : s.data, stack: stacked ? 'total' : undefined,
+      barMaxWidth: 46, itemStyle: { borderRadius: ends ? 0 : outer }, emphasis: { focus: 'series' }, tooltip, label: valueLabel, ...fit };
   });
 
   return {
-    color: colors, animationDuration: 600, animationEasing: 'cubicOut',
+    color: cfg.dims?.[1] && g.series.length ? groupColors(g.series, colors) : colors, animationDuration: 600, animationEasing: 'cubicOut',
     // A value after the longest horizontal bar needs room the plain grid does not leave, and so
     // does an upright one above the tallest column.
     grid: { ...baseGrid(showLegend), ...(valueLabel && isBar && !stacked ? { right: full ? Math.max(48, labelPx + 8) : 48 } : {}),

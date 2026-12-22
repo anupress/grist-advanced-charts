@@ -30,6 +30,7 @@ import { renderCalendar } from './calendar.js';
 import { normalizeGrid } from '../data/grid.js';
 import { applyBlockStyle } from './block-style.js';
 import { splitOf, splitCopies, rootProvider } from '../data/split.js';
+import { ownRows } from '../data/own-rows.js';
 
 import { tr, trn } from '../i18n.js';
 import { blockCatalogEntry } from '../builder/block-catalog.js';
@@ -40,13 +41,22 @@ function blockData(block, ctx) {
 const aggLabel = (id) => AGGREGATIONS.find((a) => a.id === id)?.label || tr('Sum');
 const colLabel = (cols, id) => cols.find((c) => c.id === id)?.label || id;
 
+// What a chart with a second column needs to keep each group's place and colour whatever is in view:
+// its rows before the page's slicers and a split, and the whole table. The editor's preview asks for
+// the same, or it would show another order than the page.
+export function groupRows(block, provider, table) {
+  if (!block.config?.dims?.[1]) return {};
+  const root = rootProvider(provider);
+  return { allRows: ownRows(block, root, table).records(table), tableRows: root.records(table) };
+}
+
 // A breakdown shown as a chart = a count-by-category chart over its column.
 function breakdownAsChart(block) {
   const c = block.config || {};
   return { id: block.id, span: block.span, type: 'chart', config: {
     table: c.table, title: c.title, subtitle: c.subtitle, chartType: c.chartType || 'doughnut',
     dims: [c.column], measures: [], agg: 'count', order: c.order || 'value', customOrder: c.customOrder, labels: c.labels,
-    limit: c.limit, colors: c.colors } };
+    limit: c.limit, colors: c.colors, only: c.only } };
 }
 
 // Block types that read rows from a table; everything else (text, spacer, qrcode, …) renders the
@@ -83,7 +93,11 @@ function missingTableNotice(block, ctx) {
   ]);
 }
 
-export function renderBlock(block, ctx) {
+export function renderBlock(block, page) {
+  // The rows the author kept it to, under everything else: the card, its copies, the preview in the
+  // editor and the printout all come through here.
+  const own = ownRows(block, page.provider, block.config?.table || page.config?.dataTable);
+  const ctx = own === page.provider ? page : { ...page, provider: own };
   const notice = missingTableNotice(block, ctx);
   if (notice) return finishBlock(block, ctx, notice);
   // A split block is the block many times over: the whole row, with the copies flowing inside it
@@ -317,7 +331,10 @@ function renderChartCard(block, ctx) {
 
   const card = el('div', { class: 'ap-card ap-chartcard', dataset: { blockId: block.id } }, [head]);
   if (!rows.length) card.append(el('div', { class: 'ap-empty' }, [ fromHTML(EMPTY_ART), el('div', { text: tr('No data to display yet.') }) ]));
-  else { card.append(chartEl); chartEl._apChart = { block, ctx: { rows, columns, table } }; }
+  else {
+    card.append(chartEl);
+    chartEl._apChart = { block, ctx: { rows, columns, table, ...groupRows(block, ctx.provider, table) } };
+  }
   return card;
 }
 

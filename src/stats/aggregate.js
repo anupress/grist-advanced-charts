@@ -1,7 +1,7 @@
 // Pure-JS statistics engine (no server). Group-by + aggregation, KPI deltas, and the
 // numeric helpers behind the spreadsheet-style stats. Operates on plain row objects.
 
-import { formatCellValue, isStructuredType } from '../util.js';
+import { formatCellValue, isStructuredType, toggleWord } from '../util.js';
 
 import { tr, trn } from '../i18n.js';
 export const AGGREGATIONS = [
@@ -131,6 +131,15 @@ export function relabelSeries(series, labels) {
   return out;
 }
 
+// A toggle's groups are "true" and "false", and a typed list may say Yes and No instead. Both are
+// read as the groups' own names, so either works in "My own order" and in "Rename groups".
+const isToggle = (groups) => groups.some((g) => g !== '—') && groups.every((g) => g === 'true' || g === 'false' || g === '—');
+const orderFor = (groups, list) => (Array.isArray(list) && isToggle(groups) ? list.map((x) => toggleWord(x) ?? x) : list);
+const namesFor = (groups, labels) => (labels && typeof labels === 'object' && isToggle(groups)
+  ? Object.fromEntries(Object.entries(labels).map(([k, v]) => [toggleWord(k) ?? k, v])) : labels);
+const aliasIn = (labels) => (labels && typeof labels === 'object'
+  ? (c) => (Object.prototype.hasOwnProperty.call(labels, c) ? labels[c] : null) : null);
+
 // Put groups in order. mode: 'value' (first series, largest first), 'label' (A to Z, numbers in
 // numeric order), 'custom' (the given list first, in that order, anything else after in source
 // order), 'choice' (the column's Choice list), 'source' (as the rows came). 'auto' is source
@@ -165,17 +174,21 @@ export function orderGroups(categories, series, { mode = 'auto', custom = [], ch
 // Choice list refers to; renaming afterwards keeps each group's place (a merged group takes the
 // place of its first member). A custom list may name a group by its old or its new name.
 export function shapeGroups(categories, series, { mode = 'auto', custom = [], choices = null, labels = null } = {}) {
-  const aliasOf = labels && typeof labels === 'object' ? (c) => (Object.prototype.hasOwnProperty.call(labels, c) ? labels[c] : null) : null;
-  const g = orderGroups(categories, series, { mode, custom, choices, aliasOf });
-  return relabelGroups(g.categories, g.series, labels);
+  const names = namesFor(categories, labels);
+  const g = orderGroups(categories, series, { mode, custom: orderFor(categories, custom), choices, aliasOf: aliasIn(names) });
+  return relabelGroups(g.categories, g.series, names);
 }
 
 /**
  * Group rows and aggregate.
  * opts: { dims:[catDim, seriesDim?], measures:[...], agg, sortByValue, limit, temporalDim,
- *         order, customOrder, labels }
+ *         order, customOrder, labels, seriesOrder, seriesCustom, allRows, tableRows }
  * `sortByValue` is the older spelling of order: 'value' and still works.
- * Returns: { categories:[...], series:[{name, data:[...]}], total }
+ * `seriesOrder` and `seriesCustom` are order and customOrder for the second column. Its groups keep
+ * their place whatever is in view: `tableRows`, the whole table, says which comes first, and
+ * `allRows`, the chart's rows before the page's slicers and a split, which ones the chart has.
+ * Returns: { categories:[...], series:[{name, data:[...], slot?}], total }. With a second column, `slot`
+ * is a group's place among all the chart has: its colour.
  */
 export function groupAggregate(rows, opts) {
   const { dims = [], measures = [], agg = 'sum', sortByValue = false, limit = 0, cols = null, precise = false } = opts;
@@ -206,12 +219,21 @@ export function groupAggregate(rows, opts) {
   sortCategories(cats, temporal);
 
   let series;
+  let placed = [];
+  let seriesNames = null;
   if (seriesDim) {
     // Pivot first measure across the series dimension.
     const measure = measures[0];
-    const sNames = [];
-    const sSet = new Set();
-    for (const r of rows) { const k = seriesKey(r[seriesDim]); if (!sSet.has(k)) { sSet.add(k); sNames.push(k); } }
+    // The groups take their place from the whole table. Taken from the rows in view, it went to
+    // whichever came first, so a slicer or a split could swap two groups and their colours: purple
+    // was "false" on five cards and "true" on the sixth (issue 15).
+    const groupsIn = (list) => new Set((list || []).map((r) => seriesKey(r[seriesDim])));
+    const here = groupsIn(rows);
+    const own = opts.allRows ? groupsIn(opts.allRows) : here;
+    const all = [...new Set([...(opts.tableRows === opts.allRows ? own : groupsIn(opts.tableRows)), ...own, ...here])];
+    seriesNames = namesFor(all, opts.labels);
+    placed = orderGroups(all, [], { mode: opts.seriesOrder || 'auto', custom: orderFor(all, opts.seriesCustom),
+      choices: choiceOrder(cols, seriesDim), aliasOf: aliasIn(seriesNames) }).categories.filter((sn) => own.has(sn) || here.has(sn));
     const bucket = new Map(); // `${cat}||${s}` -> values[]
     for (const r of rows) {
       const ck = catKey(r[catDim]); const sk = seriesKey(r[seriesDim]);
@@ -219,7 +241,7 @@ export function groupAggregate(rows, opts) {
       if (!bucket.has(key)) bucket.set(key, []);
       bucket.get(key).push(measure ? r[measure] : 1);
     }
-    series = sNames.map((sn) => ({
+    series = placed.filter((sn) => here.has(sn)).map((sn) => ({
       name: sn,
       data: cats.map((c) => rnd(aggregate(bucket.get(c + '||' + sn) || [], measure ? agg : 'count'))),
     }));
@@ -250,7 +272,10 @@ export function groupAggregate(rows, opts) {
     ({ categories, series } = shapeGroups(categories, series, { mode, custom: opts.customOrder, choices: choiceOrder(cols, catDim), labels: opts.labels }));
   }
   // The legend's names, when the second dimension made one. Before 3.19.1 only the categories were renamed.
-  if (seriesDim) series = relabelSeries(series, opts.labels);
+  if (seriesDim) {
+    const legend = [...new Set(placed.map((n) => (seriesNames ? renamed(seriesNames, n) : n)))];
+    series = relabelSeries(series, seriesNames).map((s) => ({ ...s, slot: legend.indexOf(s.name) }));
+  }
   if (limit > 0 && categories.length > limit) {
     // With otherLabel set, the tail is pooled into one final category instead of being dropped —
     // see the call site in charts/echarts-adapter.js for which chart shapes need that.

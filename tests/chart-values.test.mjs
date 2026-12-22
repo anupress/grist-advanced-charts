@@ -109,5 +109,30 @@ ok('picture: characters a file cannot have are dropped', imageName('Q1/Q2: a*b?'
   ok('the longest name fits beside the ring', 165 - 34 - (r.outer / 100) * 130 >= 'Electronics'.length * 6.3 - 1);
 }
 
+// Rounded ends of a stack, square bars and steady colours (3.23.0, GitHub issue 15).
+{
+  const { groupColors } = await import(pathToFileURL(resolve(ROOT, 'src/charts/echarts-adapter.js')).href);
+  const data = [{ M: '1', W: 'a', N: 5 }, { M: '1', W: 'b', N: 3 }, { M: '2', W: 'a', N: 4 }, { M: '3', W: 'a', N: 2 }, { M: '3', W: 'b', N: -6 }];
+  const made2 = (config, rows2 = data, more = {}) => buildOption({ config: { chartType: 'column', dims: ['M', 'W'], measures: ['N'], agg: 'sum', ...config } }, { rows: rows2, columns: [], ...more });
+  const ends = (o) => o.series.map((s) => s.data.map((d) => (d && typeof d === 'object' ? d.itemStyle.borderRadius.join('') : '-')).join(' ')).join(' | ');
+  const stack = made2({ stacked: true });
+  ok('stacked: only the last segment above zero, and the last below, is rounded', ends(stack) === '- 6600 6600 | 6600 - 0066');
+  ok('...and the rest of the stack is square', stack.series.every((s) => s.itemStyle.borderRadius === 0));
+  ok('...the values are still there', stack.series[1].data[0].value === 3 && stack.series[0].data[0] === 5);
+  ok('sideways: the same, to the right and to the left', ends(made2({ stacked: true, chartType: 'bar' })) === '- 0660 0660 | 0660 - 6006');
+  ok('side by side: every bar is rounded, as before', made2({}).series.every((s) => s.itemStyle.borderRadius.join('') === '6600' && s.data.every((d) => typeof d === 'number')));
+  ok('square corners', ['column', 'bar'].every((chartType) => [true, false].every((stacked) => made2({ chartType, stacked, squareBars: true }).series.every((s) => s.itemStyle.borderRadius.join('') === '0000' && s.data.every((d) => typeof d === 'number')))));
+  ok('a stacked area has no ends to round', made2({ chartType: 'area', stacked: true }).series.every((s) => s.data.every((d) => typeof d === 'number')));
+
+  const own = { colors: ['#1', '#2', '#3'] };
+  ok('one color per group, in order', made2(own).color.join() === '#1,#2');
+  ok('a group on its own keeps its color', made2(own, data.filter((r) => r.W === 'b'), { allRows: data, tableRows: data }).color.join() === '#2');
+  ok('without a second column the palette is handed over whole', made2({ ...own, dims: ['M'] }).color.join() === '#1,#2,#3');
+  const at = (...slots) => groupColors(slots.map((slot) => ({ slot })), ['#1', '#2', '#3']).join();
+  ok('the first and the fourth of four would share a color: the later one takes a free one', at(0, 3) === '#1,#2');
+  ok('...not one that is taken', at(0, 1, 3) === '#1,#2,#3');
+  ok('more groups than colors: they repeat, as before', at(0, 1, 2, 3) === '#1,#2,#3,#1');
+}
+
 console.log(`chart-values: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

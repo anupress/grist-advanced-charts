@@ -318,6 +318,8 @@ const geoCol = (cols, pattern) => cols.find((x) => pattern.test(x.id) || pattern
 // table, "does this block's column still exist on it" is the same question either way.
 function repairBlockColumns(b, cols) {
   const has = (id) => id != null && cols.some((x) => x.id === id);
+  // Its own filter names a column of the table it was written for. Kept without one, it leaves no rows.
+  if (b.config.only && !has(b.config.only.column)) delete b.config.only;
   if (b.type === 'stat') {
     if (!has(b.config.column)) b.config.column = measureCol(cols)?.id ?? null;
     // A deltaBy pointing at a column this table doesn't have yields no trend and no sparkline,

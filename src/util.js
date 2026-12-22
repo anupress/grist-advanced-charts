@@ -407,6 +407,18 @@ export function formatCategory(value, col) {
   return formatCellValue(value, col);
 }
 
+// A toggle's two values as people write them. A chart calls its groups "true" and "false", a split
+// titles its copies "Yes" and "No" in the reader's language, and either may be typed into an order or
+// a list of names. Every language the widget speaks counts, whatever the reader's: a dashboard
+// written in German is also opened in French.
+const YES = new Set(['true', 'yes', 'ja', 'oui', '1']);
+const NO = new Set(['false', 'no', 'nein', 'non', '0']);
+/** 'true' or 'false' for a word that names one of a toggle's values, else null. */
+export function toggleWord(text) {
+  const w = String(text ?? '').trim().toLowerCase();
+  return YES.has(w) ? 'true' : NO.has(w) ? 'false' : null;
+}
+
 // Replace %placeholders in a template with values (numbers are locale-formatted).
 export function interpolate(template, vars) {
   return String(template == null ? '' : template).replace(/%(\w+)/g, (m, k) => {

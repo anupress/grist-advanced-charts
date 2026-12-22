@@ -3,6 +3,30 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.23.0 — Only some rows, and groups that keep their colours
+
+Asked for in GitHub issue 15.
+
+- **Rows to use.** A chart, stat card, progress bar, breakdown, data table, map or calendar can use
+  only some of its table's rows: the values you pick, all but those, or a range of dates or numbers.
+  A stat card can now show promo days alone.
+- **Pick the copies of a split.** Show only the values you pick, in the order you pick them. "Rename
+  copies" gives each copy its own title, such as "Promo day" for Yes.
+- **Order of a chart's second column.** Its groups can follow A to Z, the column's Choice list or
+  your own order. The first group takes the first colour and sits at the bottom of a stack.
+- **Groups keep their colours.** A slicer or a split could swap two groups of a second column, and
+  their colours with them. Each group now keeps its place in the whole table.
+- **Split charts keep their names.** A chart split by one of its own columns titles the copies with
+  the names from "Rename groups".
+- **Yes and No.** For a toggle column, the lists for your own order and for renaming now understand
+  Yes and No as well as true and false.
+- **Rounded at the ends only.** In a stack, only the outer end of the bar is rounded. "Square corners
+  on the bars" turns the rounding off.
+- **Calendar.** The refresh every 15 seconds no longer brings back the events a slicer had hidden.
+- **What changes on existing dashboards.** Stacked bars lose the rounding inside the stack. A chart
+  with a second column may show its groups in another order, or in other colours, while a slicer or a
+  split narrows it.
+
 ## 3.22.0 — Manuals and other printed documents
 
 Asked for on the Grist community forum, for product manuals.
