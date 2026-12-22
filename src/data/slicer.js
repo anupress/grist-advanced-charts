@@ -99,7 +99,7 @@ const inRange = (values) => {
     return Number.isFinite(n) && (!from || n >= Number(from)) && (!to || n <= Number(to));
   };
 };
-export function clearAll() { selections.clear(); }
+export function clearAll() { selections.clear(); followed.clear(); lifted.clear(); }
 
 /**
  * The name a slicer's choice is kept under: its own id, or its table and column when the author
@@ -211,7 +211,7 @@ export function resetSlicerDefaults() { initialised.clear(); }
 // ---- value matching -------------------------------------------------------------------------
 
 // Grist's list tuple ['L', a, b] is any-of; a scalar is itself; 0 is an empty reference.
-function cellValues(v) {
+export function cellValues(v) {
   if (v == null || v === '') return [];
   if (Array.isArray(v)) return (v[0] === 'L' ? v.slice(1) : v).filter((x) => x != null && x !== '');
   return [v];
@@ -282,15 +282,152 @@ export function resolveFilter(slicer, targetTable, targetCols, base) {
  * block that reads two tables (an Invoice, say) gets the right answer for each.
  *
  * A slicer never filters itself, and slicers do not filter each other: the chips you have not
- * chosen yet should stay visible, or you could never widen a selection once narrowed.
+ * chosen yet should stay visible, or you could never widen a selection once narrowed. A slicer
+ * can ask to offer only choices that fit the others, per slicer (cascadeFor below).
  */
 export function slicersFor(block, tab) {
   return flattenBlocks(tab?.blocks)
     .filter((b) => b.type === 'slicer' && b.id !== block.id && block.type !== 'slicer' && hasSelection(slicerKey(b)))
     .filter((b) => !Array.isArray(b.config?.targets) || b.config.targets.includes(block.id))
-    .map((b) => ({ id: b.id, table: b.config.table, column: b.config.column, values: getSelection(slicerKey(b)),
-      ...(b.config.range ? { range: true } : {}),
+    .map((b) => ({ ...filterOf(b),
       ...(b.config.required && block.config?.lookback > 1 ? { lookback: Number(block.config.lookback) } : {}) }));
+}
+
+// A slicer's choice as the {table, column, values} resolveFilter takes.
+const filterOf = (b) => ({ id: b.id, table: b.config.table, column: b.config.column, values: getSelection(slicerKey(b)),
+  ...(b.config.range ? { range: true } : {}) });
+
+/** Every slicer on a page that has a choice, whichever blocks it filters. */
+export function activeSlicers(tab) {
+  return flattenBlocks(tab?.blocks).filter((b) => b.type === 'slicer' && b.config && hasSelection(slicerKey(b))).map(filterOf);
+}
+
+// ---- choices that fit the other slicers -----------------------------------------------------------
+//
+// Asked for on the community forum (December 2026): pick a country and the city slicer should offer
+// that country's cities. A slicer set to it (config.cascade) lists the values in the rows the other
+// slicers on its page leave, so a choice can be widened again from the slicer that narrowed it.
+
+/**
+ * The other slicers that narrow this one's choices: every other one with a choice, except one further
+ * down the page that always keeps a value. That one cannot be cleared, so narrowing by it would leave
+ * this slicer offering only what the other already has. A slicer with two ends lists nothing.
+ */
+export function cascadeFor(slicerBlock, tab) {
+  if (!slicerBlock?.config?.cascade || slicerBlock.config.range) return [];
+  const own = slicerKey(slicerBlock);
+  const all = flattenBlocks(tab?.blocks);
+  const at = all.findIndex((b) => b.id === slicerBlock.id);
+  return all
+    .filter((b, i) => b.type === 'slicer' && b.config && slicerKey(b) !== own && hasSelection(slicerKey(b))
+      && !(b.config.required && at >= 0 && i > at))
+    .map(filterOf);
+}
+
+/**
+ * Drop from each such slicer the picked values the others no longer leave (a city still picked
+ * after the country changed), and give one that always keeps a value the newest that fits.
+ * `lead` is the slicer the reader just changed: its choice stands, and the others give way. A value
+ * the data no longer has at all stays, shown as missing, as on any slicer.
+ */
+export function settleCascades(tab, base, lead = null) {
+  if (!base) return;
+  // Later slicers first: on a page, the one above is the wider choice, and the one below gives way.
+  // One that follows Grist's selected row keeps that row's value on a plain redraw, and gives way
+  // like any other once the reader picks something else.
+  const cascading = flattenBlocks(tab?.blocks)
+    .filter((b) => b.type === 'slicer' && b.config?.cascade && (lead || !b.config.follow) && !b.config.range && b.config.table && b.config.column).reverse();
+  // a few rounds: dropping one choice can change what another offers
+  for (let round = 0; round < 4; round++) {
+    let changed = false;
+    for (const s of cascading) {
+      const id = slicerKey(s);
+      const others = id === lead ? [] : cascadeFor(s, tab);
+      if (!others.length) continue;
+      const { table, column, required } = s.config;
+      const left = slicerOptions(filteredProvider(base, others), table, column, { limit: Infinity });
+      const fits = new Set(left.map((o) => o.key));
+      const inData = new Set(slicerOptions(base, table, column, { limit: Infinity }).map((o) => o.key));
+      const picked = [...getSelection(id)];
+      let keep = picked.filter((v) => fits.has(v) || !inData.has(v));
+      if (required && !keep.length && left.length) {
+        const col = (base.columns(table) || []).find((c) => c.id === column) || null;
+        keep = [left.sort(periodOrder(col)).pop().key];
+      }
+      if (keep.join('\n') !== picked.join('\n')) { setSelection(id, keep); changed = true; }
+    }
+    if (!changed) break;
+  }
+}
+
+// ---- the row selected in Grist ---------------------------------------------------------------------
+//
+// A slicer set to follow it (config.follow) takes the selected row's value in its column when the
+// selection is in its table, or the selected row itself when its column refers to that table. Taken
+// once per selected row, so the reader can still pick another value until the selection moves.
+const followed = new Map();   // slicer key -> the selected row it last took
+const lifted = new Map();     // page id -> the selected row whose hiding filters it has lifted
+
+/** The values a following slicer takes from the selected row, or null when it has none to take. */
+export function followValues(block, selected, provider) {
+  const { table, column } = block?.config || {};
+  if (!selected || !table || !column) return null;
+  if (selected.table === table) {
+    const row = (provider.records(table) || []).find((r) => r.id === selected.rowId);
+    const values = row ? cellValues(row[column]) : [];
+    return values.length ? values.map(key) : null;
+  }
+  const col = (provider.columns(table) || []).find((c) => c.id === column);
+  return col?.refTable === selected.table ? [key(selected.rowId)] : null;
+}
+
+/** Give each following slicer on a page a newly selected row's value; true when a choice changed. */
+export function applyFollow(tab, selected, provider) {
+  if (!selected || !provider) return false;
+  let changed = false;
+  const blocks = flattenBlocks(tab?.blocks);
+  const row = `${selected.table}#${selected.rowId}`;
+  const followers = new Set();
+  for (const b of blocks) {
+    if (b.type !== 'slicer' || !b.config?.follow || b.config.range) continue;
+    const id = slicerKey(b);
+    const values = followValues(b, selected, provider);
+    if (!values) continue;
+    followers.add(id);
+    if (followed.get(id) === row) continue;
+    followed.set(id, row);
+    const before = [...getSelection(id)].join('\n');
+    setSelection(id, values);
+    if (values.join('\n') !== before) changed = true;
+  }
+  // Per page, not per slicer: two pages can share one following choice and have filters of their own.
+  if (followers.size && lifted.get(tab.id) !== row) {
+    lifted.set(tab.id, row);
+    if (liftHiding(blocks, followers, selected, provider)) changed = true;
+  }
+  return changed;
+}
+
+// A filter that would hide the row just picked in Grist gives way, since the reader asked to see
+// it: cleared, or, where one always keeps a value, moved to the newest value that shows the row.
+function liftHiding(blocks, took, selected, provider) {
+  const cols = provider.columns(selected.table) || [];
+  const row = (provider.records(selected.table) || []).find((r) => r.id === selected.rowId);
+  if (!row) return false;
+  const shows = (filter) => { const pred = resolveFilter(filter, selected.table, cols, provider); return !pred || pred(row); };
+  let changed = false;
+  for (const s of blocks) {
+    if (s.type !== 'slicer' || !s.config?.table || !s.config.column) continue;
+    const id = slicerKey(s);
+    if (took.has(id) || !hasSelection(id) || shows(filterOf(s))) continue;
+    if (!s.config.required || s.config.range) { clearSelection(id); changed = true; continue; }
+    const { table, column } = s.config;
+    const order = periodOrder((provider.columns(table) || []).find((c) => c.id === column) || null);
+    const fits = slicerOptions(provider, table, column, { limit: Infinity }).sort((a, b) => order(b, a))
+      .find((o) => shows({ table, column, values: new Set([o.key]) }));
+    if (fits) { setSelection(id, [fits.key]); changed = true; }
+  }
+  return changed;
 }
 
 /**

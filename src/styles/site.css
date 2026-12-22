@@ -571,7 +571,7 @@
   .ap-header, .ap-footer, .ap-nav, .ap-burger, .ap-header__actions,
   .ap-drawer, .ap-modal, .ap-toast, .ap-update, .ap-editbar, .ap-edit-tag, .ap-addblock,
   .ap-block__tools, .ap-slider__btn, .ap-slider__dots,
-  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav, .ap-chartcard__save, .ap-qrset__all { display: none !important; }
+  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav .ap-btn, .ap-chartcard__save, .ap-qrset__all { display: none !important; }
 
   /* Hidden tabs stay hidden — printing the visible page, not all six of them. */
   .ap-tabpanel[hidden] { display: none !important; }
@@ -951,6 +951,8 @@
 .ap-block__pick { position: absolute; top: 8px; right: 8px; z-index: 5; opacity: 0; transition: opacity .15s; }
 .ap-block { position: relative; }
 .ap-block:hover .ap-block__pick, .ap-block__pick:focus-within { opacity: 1; }
+/* a page break is one thin line: its button sits on the line, clear of the block below */
+.ap-block--pagebreak > .ap-block__pick { top: 50%; transform: translateY(-50%); }
 .ap-pickbtn.is-on { opacity: 1; background: var(--ap-primary); color: #fff; border-color: var(--ap-primary); }
 .ap-block:has(.ap-pickbtn.is-on) .ap-block__pick { opacity: 1; }
 .ap-block:has(.ap-pickbtn.is-on) { outline: 2px solid var(--ap-primary); outline-offset: 3px; border-radius: var(--ap-radius); }
@@ -1063,6 +1065,19 @@ select.ap-mm__input { width: auto; }
 /* The block fills whatever slot its item was given; the item owns the width now. */
 .ap-sheet__item .ap-block { grid-column: auto !important; width: 100%; }
 .ap-sheet__item .ap-block .ap-card { height: 100%; }
+/* The sheet shows what will print, and paper has nothing to click: a calendar keeps its month but
+   not its arrows, and an invoice keeps its picker (it chooses which invoice prints) but not its own
+   print button. A data table's buttons and pager are left out by the table itself. */
+.ap-sheet .ap-calendar__nav .ap-btn, .ap-sheet .ap-invoice__print { display: none; }
+
+/* A Page break block: a marked line on screen; on paper only the new sheet it starts. */
+.ap-pagebreak { display: flex; align-items: center; gap: 10px; color: var(--ap-text-mute); font-size: 10px;
+  font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ap-pagebreak::before, .ap-pagebreak::after { content: ''; flex: 1; border-top: 1px dashed var(--ap-border); }
+@media print {
+  .ap-block--pagebreak, .ap-sheet__item.is-pagebreak { display: none !important; }
+  .ap-block--pagebreak + .ap-block, .ap-sheet__item.is-newpage, .ap-newpage { break-before: page; page-break-before: always; }
+}
 
 /* Where the printer will really break, drawn where it will really happen. */
 .ap-sheet__break { position: relative; height: 0; margin: 8px 0; border-top: 1px dashed #b8bec9; }

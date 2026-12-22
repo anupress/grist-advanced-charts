@@ -11,7 +11,7 @@
 //   Get started   — "how do I do this with my data?"      (the five steps, privacy, FAQ)
 //
 // It also doubles as the sensible starting point once a real user begins editing, and as the
-// coverage net for the block library: every one of the 26 block types and all 11 chart types
+// coverage net for the block library: every one of the 27 block types and all 11 chart types
 // appear here, each in a place where it makes sense rather than dumped on one "showcase" page.
 
 import {
@@ -245,7 +245,7 @@ const BASE_SITE = {
           iconBlock('e2', 'target', 'l', TEAL, '#ffffff', 'center', 3),
           iconBlock('e3', 'shield', 'l', '#7048e8', '#ffffff', 'center', 3),
           iconBlock('e4', 'star', 'l', '#e64980', '#ffffff', 'center', 3),
-          counter('e5', 'Block types', 0, 26, {}, 3),
+          counter('e5', 'Block types', 0, 27, {}, 3),
           counter('e6', 'Chart types', 0, 11, {}, 3),
           counter('e7', 'Starter templates', 0, 9, {}, 3),
           counter('e8', 'Servers in the middle', 0, 0, {}, 3),
@@ -261,11 +261,11 @@ const BASE_SITE = {
           { name: 'A second reviewer', quote: 'Add as many as you like. They wrap onto their own row on a narrow screen.', rating: 4, photoData: null },
         ], 6),
         { id: 'e13', type: 'pricing', span: 8, config: { title: 'Pricing tables, if you need one', plans: [
-          { name: 'Advanced Charts', price: '$0', period: 'forever', features: ['All 26 block types', 'All 11 chart types', '9 starter templates', 'Open source and self-hostable'], highlighted: true, buttonLabel: 'Read the guide', buttonTarget: urlTarget(GUIDE) },
+          { name: 'Advanced Charts', price: '$0', period: 'forever', features: ['All 27 block types', 'All 11 chart types', '9 starter templates', 'Open source and self-hostable'], highlighted: true, buttonLabel: 'Read the guide', buttonTarget: urlTarget(GUIDE) },
           { name: 'Your dashboard', price: 'Yours', period: 'to keep', features: ['Lives in your own document', 'No account, no sign-up', 'No analytics, no tracking', 'Works on self-hosted Grist'], highlighted: false, buttonLabel: 'Get started', buttonTarget: tabTarget('tab-start') },
         ] } },
         { id: 'e14', type: 'countdown', span: 4, config: { title: 'Countdowns for launches & deadlines', targetDate: new Date(Date.now() + 21 * 86400000).toISOString(), expiredText: 'The date has passed — this message replaces the timer.', color: VIOLET } },
-        { id: 'e15', type: 'divider', span: 12, config: { style: 'dashed', thickness: 1, color: null } },
+        { id: 'e15', type: 'pagebreak', span: 12, config: {} },
         text('e16', 'And a sandbox for anything else',
           'The embed block takes your own HTML, CSS and JavaScript and runs it in a sandboxed frame — useful for an iframe, a third-party snippet, or something small like the calculator below. It is given no access to your Grist document unless you switch that on, and then your code can use the Grist plugin API exactly as a custom widget would.'),
         calcEmbed('e17', {

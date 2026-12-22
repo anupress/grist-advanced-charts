@@ -19,7 +19,8 @@ export function renderAccordion(block, ctx) {
   const rows = items.map((it, i) => {
     const summary = el('summary', { class: 'ap-accordion__q', text: it.q || tr('Question') });
     if (suppressToggle) summary.addEventListener('click', (e) => e.preventDefault());
-    return el('details', { class: 'ap-accordion__item', open: openFirst && i === 0 }, [
+    // on the printout sheet every answer is open: paper cannot unfold them
+    return el('details', { class: 'ap-accordion__item', open: !!ctx.sheet || (openFirst && i === 0) }, [
       summary,
       el('div', { class: 'ap-accordion__a', text: it.a || '' }),
     ]);

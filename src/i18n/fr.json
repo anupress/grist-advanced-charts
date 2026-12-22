@@ -1466,5 +1466,21 @@
   "— same for all codes —": "— la même pour tous —",
   "Code color column": "Colonne de la couleur du code",
   "Background column": "Colonne de la couleur du fond",
-  "A hex code per row, such as #000091. An empty cell, or two colors too close to scan, keeps the colors chosen below. Phones read a dark code on a light background best.": "Un code hexadécimal par ligne, comme #000091. Avec une cellule vide ou un contraste trop faible, les couleurs choisies plus bas s’appliquent. Un code foncé sur un fond clair se lit le mieux au téléphone."
+  "A hex code per row, such as #000091. An empty cell, or two colors too close to scan, keeps the colors chosen below. Phones read a dark code on a light background best.": "Un code hexadécimal par ligne, comme #000091. Avec une cellule vide ou un contraste trop faible, les couleurs choisies plus bas s’appliquent. Un code foncé sur un fond clair se lit le mieux au téléphone.",
+  "Page break": "Saut de page",
+  "Start a new page when printing": "Commencer une nouvelle page à l’impression",
+  "A new sheet of paper starts here when the page, or a printout that includes it, is printed. On screen it is a thin dashed line.": "Une nouvelle feuille commence ici quand vous imprimez la page, ou une mise en page imprimable qui contient ce saut. À l’écran, ce n’est qu’une fine ligne en pointillés.",
+  "%ColumnID shows that column of the record the page is about: the one a slicer picks, or in a printout with Repeat, each copy's row.": "%ColumnID affiche cette colonne de l’enregistrement dont parle la page : celui que choisit un filtre ou, dans une impression avec « Répéter », la ligne de chaque copie.",
+  "Only offer choices that fit the other slicers": "Ne proposer que les choix compatibles avec les autres filtres",
+  "Follow the row selected in Grist": "Suivre la ligne sélectionnée dans Grist",
+  "When a row is selected in the table this widget is on, the slicer picks that row's value, or the row itself if its column refers to that table. Use “Select by” in Grist to link the widget to the table.": "Quand une ligne est sélectionnée dans la table du widget, le filtre prend sa valeur, ou la ligne elle-même si sa colonne renvoie à cette table. Liez le widget à la table avec « Sélection par » dans Grist.",
+  "A new sheet of paper starts after this line when the page, or a printout that includes it, is printed.": "Après cette ligne, une nouvelle feuille commence quand vous imprimez la page, ou une mise en page imprimable qui contient ce saut.",
+  "Add page break": "Ajouter un saut de page",
+  "Edit page break": "Modifier le saut de page",
+  "Title and slogan can show a column of the record the page is about, as %ColumnID. A slicer on the page picks the record.": "Le titre et le slogan peuvent afficher une colonne de l’enregistrement dont parle la page, avec %ColumnID. C’est un filtre de la page qui choisit l’enregistrement.",
+  "Start on a new page": "Commencer sur une nouvelle page",
+  "Each copy's tables show only its rows: rows that point at the record, rows it points at, or the record itself. Untick to show every row.": "Les tableaux de chaque copie n’affichent que ses lignes : celles qui renvoient à l’enregistrement, celles vers lesquelles il renvoie, ou lui-même. Décochez pour tout afficher.",
+  "Linked rows only": "Lignes liées uniquement",
+  "No choices fit the other filters.": "Aucun choix ne correspond aux autres filtres.",
+  "Follows the row selected in Grist.": "Suit la ligne sélectionnée dans Grist."
 }

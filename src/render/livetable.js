@@ -91,9 +91,13 @@ export function renderLiveTable(block, ctx) {
   const maxRows = Number(c.maxRows) > 0 ? Number(c.maxRows) : 0;
   const sourceRows = ctx.provider.records(c.table) || [];
   const allRows = maxRows ? sourceRows.slice(0, maxRows) : sourceRows;
-  const searchable = c.searchable !== false;
-  const sortable = c.sortable !== false;
-  const pageSize = Math.max(1, Number(c.pageSize) || 10);
+  // The printable layout's sheet shows the page as it will print: every row, and no pager, search
+  // box or buttons (a printed page has nothing to click; the Print table and Export CSV buttons
+  // used to show there, reported on the Grist community forum, December 2026).
+  const onSheet = !!ctx.sheet;
+  const searchable = c.searchable !== false && !onSheet;
+  const sortable = c.sortable !== false && !onSheet;
+  const pageSize = onSheet ? Math.max(1, allRows.length) : Math.max(1, Number(c.pageSize) || 10);
   const highlightMap = buildHighlightMap(c.highlights);
   // Row identity in "natural" (as-loaded) order, keyed by object reference — stable across
   // sort/search since those only filter/reorder this same array, never clone its row objects.
@@ -258,7 +262,7 @@ export function renderLiveTable(block, ctx) {
 
   redraw();
 
-  const isLivePage = ctx.edit === null;
+  const isLivePage = ctx.edit === null && !onSheet;
 
   // A masthead that exists only on paper.
   //
@@ -272,7 +276,7 @@ export function renderLiveTable(block, ctx) {
     el('div', { class: 'ap-livetable__reportbrand' }, [
       el('span', { class: 'ap-livetable__reportlogo' },
         [brand.logoData ? el('img', { src: brand.logoData, alt: '' }) : brandLogo(34)]),
-      el('span', { class: 'ap-livetable__reportname', text: brand.title || '' }),
+      el('span', { class: 'ap-livetable__reportname', text: ctx.brandName ?? brand.title ?? '' }),
     ]),
     el('div', { class: 'ap-livetable__reportmeta' }, [
       el('div', { class: 'ap-livetable__reporttitle', text: c.title || c.table || tr('Report') }),
@@ -312,7 +316,7 @@ export function renderLiveTable(block, ctx) {
       printBtn ? el('div', { class: 'ap-livetable__actions' }, [printBtn, csvBtn]) : null,
     ]) : null,
     el('div', { class: 'ap-livetable__scroll' }, [table]),
-    pager,
+    onSheet ? null : pager,
   ]);
 
   // Same isolation the Invoice block uses: mark this block, let the print stylesheet hide the

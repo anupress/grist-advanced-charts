@@ -64,6 +64,7 @@ export const ICONS = {
   countdown: S('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'),
   timeline: S('<path d="M4 4v16"/><circle cx="4" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="4" cy="13" r="2" fill="currentColor" stroke="none"/><circle cx="4" cy="20" r="2" fill="currentColor" stroke="none"/><path d="M9 6h11M9 13h11M9 20h11"/>'),
   divider: S('<path d="M4 12h4M10 12h4M16 12h4"/>'),
+  pagebreak: S('<path d="M6 3v4a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V3M6 21v-4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v4M3 12h2M9 12h2M13 12h2M19 12h2"/>'),
   pricing: S('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5"/><circle cx="16.5" cy="15.5" r="2.5"/>'),
   coins: S('<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.6 2.7 3 6 3M15 13v4c0 1.6-2.7 3-6 3s-6-1.4-6-3v-4"/><ellipse cx="15" cy="13" rx="6" ry="3"/>'),
   users: S('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.2a3.2 3.2 0 0 1 0 6.2M18 20a5.5 5.5 0 0 0-3-4.9"/>'),

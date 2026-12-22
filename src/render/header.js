@@ -78,6 +78,8 @@ function fitMenu(header, brand, nav) {
     void nav.offsetWidth;
     nav.style.transition = '';
   };
+  // the site name can change with the record a page is about (%Column), which changes no width
+  header.apRefit = () => { if (header.clientWidth) fit(); };
   new ResizeObserver(() => {
     const w = header.clientWidth;
     if (!w || w === lastWidth) return;

@@ -72,7 +72,7 @@ export async function connect(timeoutMs = 4000) {
   try {
     const api = g();
     const hostAnswered = new Promise((resolve) => {
-      try { api.on('message', (msg) => { noteAccess(msg); resolve(true); }); } catch { /* no event bus: only ready() can tell us */ }
+      try { api.on('message', (msg) => { noteAccess(msg); noteSelection(msg); resolve(true); }); } catch { /* no event bus: only ready() can tell us */ }
     });
     // ready() may itself return a promise in a future API; accept either, but never rely on it.
     const readyRet = api.ready({ requiredAccess: 'full' });
@@ -101,6 +101,21 @@ function noteAccess(msg) {
   const level = msg?.settings?.accessLevel;
   if (typeof level === 'string' && level) _access = level;
 }
+
+// The row selected in the table this widget is on. Grist sends {tableId, rowId} whenever the cursor
+// moves (what grist.onRecord listens for), and "Select by" keeps that in step with another widget.
+// Kept from the first message, so a row selected before the page was drawn is not lost.
+let _selected = null;
+const selectionListeners = new Set();
+function noteSelection(msg) {
+  if (!msg?.tableId || !msg.rowId || msg.rowId === 'new') return;
+  const rowId = Number(msg.rowId);
+  if (_selected && _selected.table === msg.tableId && _selected.rowId === rowId) return;
+  _selected = { table: msg.tableId, rowId };
+  for (const cb of selectionListeners) { try { cb(_selected); } catch (e) { console.warn('[ANUPRESS] selection listener failed', e); } }
+}
+export const selectedRow = () => _selected;
+export function onSelectedRow(cb) { selectionListeners.add(cb); return () => selectionListeners.delete(cb); }
 
 // Confirm the widget holds the access a write needs. There is no second ask to make (see connect),
 // so this reads the level Grist reported; a widget still at read-only access gets a plain answer

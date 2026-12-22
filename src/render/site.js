@@ -17,8 +17,9 @@ import { resizeChartsIn, wireGlobalResize } from '../charts/echarts-adapter.js';
 import { icon } from '../assets/icons.js';
 import { selectButton, mountTray } from '../print/printout.js';
 import { isPrintable } from '../print/printable.js';
-import { slicersFor, filteredProvider, applySlicerDefaults, slicerKey } from '../data/slicer.js';
+import { slicersFor, filteredProvider, applySlicerDefaults, applyFollow, settleCascades, slicerKey } from '../data/slicer.js';
 import { flattenBlocks } from '../data/grid.js';
+import { bindTokens, pageVars, fillText } from '../data/record.js';
 
 import { tr, trn } from '../i18n.js';
 export function renderSite(opts) {
@@ -34,6 +35,8 @@ export function renderSite(opts) {
 
   let activeTabId = (config.tabs?.[0]?.id) || null;
   const panels = new Map();
+  // %Column values per page, from the record its slicers pick (data/record.js)
+  const pageWords = new Map();
   const mounted = new Set();
 
   const header = buildHeader(config, {
@@ -56,17 +59,24 @@ export function renderSite(opts) {
   const footer = buildFooter(config, { editing, onNav: showTab, onEditFooter: edit?.onEditFooter });
 
   root.append(header, main, footer);
+  paintWords(activeTabId);
 
   // mount charts of the initial tab after layout settles. setTimeout (not rAF) so it still
   // fires when the page is backgrounded (e.g. an inactive Grist tab / headless preview).
   setTimeout(() => mountTab(activeTabId), 0);
 
-  function buildPanel(tab) {
+  function buildPanel(tab, lead = null) {
     // Before any block reads its rows: a slicer's defaults (or the reader's remembered choice)
-    // have to be in place, or the first paint would show the whole table and then jump.
+    // have to be in place, or the first paint would show the whole table and then jump. A slicer
+    // following Grist's selected row takes its value, and one offering only what fits the others
+    // drops a choice they no longer leave.
     applySlicerDefaults(tab, { readerChoice: !editing, provider });
+    applyFollow(tab, opts.selectedRow?.(), provider);
+    settleCascades(tab, provider, lead);
+    const vars = pageVars(tab, provider);
+    pageWords.set(tab.id, vars);
     const children = [];
-    const heroInfo = tab.hero ? buildHero(tab, { editing, onEditHero: edit?.onEditHero }) : null;
+    const heroInfo = tab.hero ? buildHero(heroWith(tab, vars), { editing, onEditHero: edit?.onEditHero }) : null;
     if (heroInfo?.fullWidth) children.push(heroInfo.el); // full-width slider, edge to edge
 
     const container = el('div', { class: 'ap-container' });
@@ -78,7 +88,7 @@ export function renderSite(opts) {
     // pickButton is only handed over on a live, non-editing page: in edit mode the block already
     // carries its own controls, and someone arranging a design is not the person assembling a
     // printout. Passed as a factory so blocks.js never has to import the printout module.
-    const shared = { config, onNav: showTab, tabId: tab.id,
+    const shared = { config, onNav: showTab, tabId: tab.id, brandName: fillText(config.header?.title, vars),
       // An embedded frame (HTML/CSS/JS, Widget) prints as a blank rectangle, so it gets no control.
       pickButton: editing ? null : (b) => (isPrintable(b) ? selectButton(b) : null),
       // What a slicer calls when its selection changes. Only on a live page: in the editor the
@@ -94,12 +104,32 @@ export function renderSite(opts) {
     // nothing selected that is the real provider itself, so a page with no slicers pays nothing.
     for (const block of tab.blocks || []) {
       const ctx = { ...shared, provider: filteredProvider(provider, slicersFor(block, tab)) };
-      grid.append(renderBlock(block, ctx));
+      grid.append(renderBlock(bindTokens(block, vars), ctx));
     }
     if (editing) grid.append(addBlockTile(tab.id, edit));
     container.append(grid);
     children.push(container);
     return el('section', { class: 'ap-tabpanel', dataset: { tab: tab.id } }, children);
+  }
+
+  // A page's hero may name the record's columns too ("Manual for %Name").
+  function heroWith(tab, vars) {
+    const h = tab.hero;
+    if (!JSON.stringify([tab.title, h.title, h.subtitle, h.slides]).includes('%')) return tab;
+    const say = (s) => fillText(s, vars);
+    return { ...tab, hero: { ...h, title: say(h.title || tab.title), subtitle: say(h.subtitle),
+      slides: h.slides?.map((s) => s && { ...s, title: say(s.title), subtitle: say(s.subtitle) }) } };
+  }
+
+  // The header and footer are one for the whole site, so they say what the page shown is about.
+  function paintWords(id) {
+    const vars = pageWords.get(id) || {};
+    let changed = false;
+    const paint = (node, text) => { if (node && typeof text === 'string' && text.includes('%')) { node.textContent = fillText(text, vars); changed = true; } };
+    paint(root.querySelector('.ap-brand__name'), config.header?.title);
+    paint(root.querySelector('.ap-brand__slogan'), config.header?.slogan);
+    paint(root.querySelector('.ap-footer__meta'), config.footer?.text);
+    if (changed) header.apRefit?.();
   }
 
   function addBlockTile(tabId, edit) {
@@ -112,7 +142,7 @@ export function renderSite(opts) {
   // A choice shared between pages (slicerKey) redraws every page that shows it, not only this one.
   function refreshTabs(id, key) {
     for (const t of config.tabs || []) {
-      if (t.id === id || flattenBlocks(t.blocks).some((b) => b.type === 'slicer' && slicerKey(b) === key)) refreshTab(t.id);
+      if (t.id === id || flattenBlocks(t.blocks).some((b) => b.type === 'slicer' && slicerKey(b) === key)) refreshTab(t.id, key);
     }
   }
 
@@ -124,18 +154,18 @@ export function renderSite(opts) {
    * the editor does on every change. The scroll position is kept, because a reader who clicked a
    * chip halfway down the page should still be halfway down the page.
    */
-  function refreshTab(id) {
+  function refreshTab(id, lead) {
     const tab = (config.tabs || []).find((t) => t.id === id);
     const old = panels.get(id);
     if (!tab || !old) return;
     const scroller = root.closest('.ap-scroll') || document.scrollingElement || document.documentElement;
     const y = scroller.scrollTop;
-    const fresh = buildPanel(tab);
+    const fresh = buildPanel(tab, lead);
     fresh.hidden = old.hidden;
     old.replaceWith(fresh);
     panels.set(id, fresh);
     scroller.scrollTop = y;
-    if (id === activeTabId) setTimeout(() => mountTab(id), 0);
+    if (id === activeTabId) { paintWords(id); setTimeout(() => mountTab(id), 0); }
   }
 
   function showTab(id) {
@@ -145,6 +175,7 @@ export function renderSite(opts) {
     header.querySelectorAll('.ap-nav__link').forEach((a) =>
       a.classList.toggle('is-active', a.dataset.tab === id));
     header.querySelector('#ap-nav')?.classList.remove('is-open');
+    paintWords(id);
     setTimeout(() => mountTab(id), 0);
   }
 

@@ -99,6 +99,11 @@ export const BLOCK_CATALOG = [
     info: tr('A simple horizontal rule to visually separate content — choose solid, dashed or dotted, and pick a color and thickness.'),
   },
   {
+    type: 'pagebreak', category: 'basic', icon: 'pagebreak', title: tr('Page break'),
+    desc: tr('Start a new page when printing'),
+    info: tr('A new sheet of paper starts here when the page, or a printout that includes it, is printed. On screen it is a thin dashed line.'),
+  },
+  {
     type: 'countdown', category: 'basic', icon: 'countdown', title: tr('Countdown timer'),
     desc: tr('A live countdown to a date & time'),
     info: tr('Counts down to a date and time you set — days, hours, minutes and seconds tick live in the visitor\'s browser. Good for deadlines, launches or offer end-dates.'),

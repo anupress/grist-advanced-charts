@@ -131,6 +131,7 @@ export function openBlockEditor(block, ctx) {
   if (block.type === 'countdown') return openCountdownEditor(block, ctx);
   if (block.type === 'timeline') return openTimelineEditor(block, ctx);
   if (block.type === 'divider') return openDividerEditor(block, ctx);
+  if (block.type === 'pagebreak') return openPageBreakEditor(block, ctx);
   if (block.type === 'pricing') return openPricingEditor(block, ctx);
   if (block.type === 'calendar') return openCalendarEditor(block, ctx);
   return openChartEditor(block, ctx);
@@ -521,7 +522,8 @@ function openTextEditor(block, ctx) {
   const wb = clone(block); wb.config = wb.config || {};
   const body = [
     field(tr('Heading'), textInput(wb.config.heading || '', (v) => { wb.config.heading = v; }, { placeholder: tr('Section heading') })),
-    field(tr('Body (basic HTML allowed)'), textInput(wb.config.html || '', (v) => { wb.config.html = v; }, { textarea: true, placeholder: tr('Write something friendly…') })),
+    field(tr('Body (basic HTML allowed)'), textInput(wb.config.html || '', (v) => { wb.config.html = v; }, { textarea: true, placeholder: tr('Write something friendly…') }),
+      tr('%ColumnID shows that column of the record the page is about: the one a slicer picks, or in a printout with Repeat, each copy\'s row.')),
     widthField(wb, ctx, 12),
   ];
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
@@ -1465,6 +1467,7 @@ function openSlicerEditor(block, ctx) {
         ),
         checkboxRow(tr('Show how many rows each choice has'), wb.config.showCounts !== false, (v) => { wb.config.showCounts = v; refreshPreview(); }),
         checkboxRow(tr('Always keep one value'), !!wb.config.required, (v) => { if (v) wb.config.required = true; else delete wb.config.required; refreshPreview(); }),
+        checkboxRow(tr('Only offer choices that fit the other slicers'), !!wb.config.cascade, (v) => { if (v) wb.config.cascade = true; else delete wb.config.cascade; refreshPreview(); }),
       ]),
     ].filter(Boolean));
   };
@@ -1503,6 +1506,8 @@ function openSlicerEditor(block, ctx) {
     subhead(tr('When the page opens')),
     defaultsHost,
     checkboxRow(tr('Remember each reader\'s last choice on their device'), !!wb.config.remember, (v) => { wb.config.remember = v; refreshPreview(); }),
+    checkboxRow(tr('Follow the row selected in Grist'), !!wb.config.follow, (v) => { if (v) wb.config.follow = true; else delete wb.config.follow; refreshPreview(); }),
+    el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '-4px 0 8px' }, text: tr('When a row is selected in the table this widget is on, the slicer picks that row\'s value, or the row itself if its column refers to that table. Use “Select by” in Grist to link the widget to the table.') }),
     subhead(tr('What it filters')),
     field(tr('Blocks'), segmented([{ value: 'auto', label: tr('Automatic') }, { value: 'custom', label: tr('Choose') }],
       Array.isArray(wb.config.targets) ? 'custom' : 'auto', (v) => {
@@ -1757,6 +1762,15 @@ function openDividerEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add divider') : tr('Edit divider'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
+}
+
+// ---------------- Page break ----------------
+// Nothing to set: the editor says what it does, and Apply puts it on the page.
+function openPageBreakEditor(block, ctx) {
+  const wb = clone(block); wb.config = wb.config || {};
+  const body = [el('p', { class: 'ap-muted', text: tr('A new sheet of paper starts after this line when the page, or a printout that includes it, is printed.') })];
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add page break') : tr('Edit page break'), body, footer, wb, ctx, null);
 }
 
 // ---------------- Pricing table editor ----------------

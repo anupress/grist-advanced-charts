@@ -11,7 +11,8 @@
 
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder, getRange, setRange, rangeKey, rangeOf } from '../data/slicer.js';
+import { getSelection, toggleValue, clearSelection, slicerOptions, resolveFilter, rememberSelection, slicerKey, periodOrder, getRange, setRange, rangeKey, rangeOf, cascadeFor, filteredProvider } from '../data/slicer.js';
+import { flattenBlocks } from '../data/grid.js';
 
 import { tr, trn } from '../i18n.js';
 const CHIP_LIMIT = 12;   // above this a row of chips stops being scannable and becomes a wall
@@ -95,14 +96,18 @@ export function renderSlicer(block, ctx) {
   // changing somewhere further down the page, which a reader could easily miss — or misread as
   // the page being wrong. Counted on the slicer's own table with its own selection, so it is exact.
   const allRows = base.records(table) || [];
-  let shown = allRows.length;
+  // Set to offer only what fits the others: the choices and counts come from the rows they leave.
+  const tab = c.cascade ? (ctx.config?.tabs || []).find((t) => flattenBlocks(t.blocks).some((b) => b.id === block.id)) : null;
+  const choices = filteredProvider(base, cascadeFor(block, tab));
+  const scoped = choices === base ? allRows : (choices.records(table) || []);
+  let shown = scoped.length;
   if (selected.size) {
     const pred = resolveFilter({ table, column, values: selected, range: !!c.range }, table, base.columns(table) || [], base);
-    if (pred) shown = allRows.filter(pred).length;
+    if (pred) shown = scoped.filter(pred).length;
   }
   const tail = el('div', { class: 'ap-slicer__tail' }, [
     c.showCounts === false ? null : el('div', { class: 'ap-slicer__status', role: 'status', 'aria-live': 'polite' },
-      selected.size
+      selected.size || scoped.length < allRows.length
         ? [el('strong', { text: String(shown) }), el('span', { text: ' ' + trn('of {count} row', 'of {count} rows', allRows.length) })]
         : [el('span', { text: trn('All {count} row', 'All {count} rows', allRows.length) })]),
     selected.size && !c.required
@@ -122,7 +127,7 @@ export function renderSlicer(block, ctx) {
 
   // The picked values are always offered, even ones the data no longer has, so whatever is
   // narrowing the page can be seen and unticked.
-  let options = slicerOptions(base, table, column, { keep: selected, ...(c.required ? { limit: Infinity } : {}) });
+  let options = slicerOptions(choices, table, column, { keep: selected, ...(c.required ? { limit: Infinity } : {}) });
   // Always one value (a week, a year): newest first, since that is where the page opens, and the
   // newest 200 rather than the 200 most frequent, which in a year of daily rows were the oldest.
   if (c.required) {
@@ -132,7 +137,7 @@ export function renderSlicer(block, ctx) {
   const style = c.style === 'chips' || c.style === 'dropdown' ? c.style : (options.length > CHIP_LIMIT ? 'dropdown' : 'chips');
 
   if (!options.length) {
-    card.append(el('div', { class: 'ap-qr__empty', text: tr('No values in this column yet.') }));
+    card.append(el('div', { class: 'ap-qr__empty', text: scoped.length < allRows.length ? tr('No choices fit the other filters.') : tr('No values in this column yet.') }));
     return card;
   }
 
@@ -177,5 +182,6 @@ export function renderSlicer(block, ctx) {
 
   card.append(tail);
   if (c.hint) card.append(el('div', { class: 'ap-slicer__hint', text: c.hint }));
+  if (c.follow && !ctx.sheet) card.append(el('div', { class: 'ap-slicer__hint', text: tr('Follows the row selected in Grist.') }));
   return card;
 }

@@ -13,7 +13,7 @@ import { askDashboardForWidget } from './builder/dashboard-choice.js';
 import { TEMPLATES } from './data/templates/index.js';
 import { TEMPLATE_SAMPLE_DATA } from './data/templates/sample-data.js';
 import { renderSite } from './render/site.js';
-import { setRememberScope } from './data/slicer.js';
+import { setRememberScope, applyFollow } from './data/slicer.js';
 import { showConsent } from './consent/modal.js';
 import { VERSION } from './version.js';
 import { announceUpdate } from './update-notice.js';
@@ -66,6 +66,25 @@ async function liveRedraw() {
   finally { liveBusy = false; }
 }
 
+// A slicer set to follow Grist's selected row takes its value when the selection moves, and the page
+// is redrawn where it is. Waits, like a live change, while a printout or the editor is open.
+let followTimer = null;
+function onSelectedRow() {
+  clearTimeout(followTimer);
+  followTimer = setTimeout(followSelection, 120);
+}
+function followSelection() {
+  if (!app.live || editing) return;
+  if (document.querySelector('.ap-layout, .ap-drawer, .ap-calendar__popover:not([hidden])')) { followTimer = setTimeout(followSelection, 1000); return; }
+  let changed = false;
+  for (const tab of app.config.tabs || []) if (applyFollow(tab, bridge.selectedRow(), app.provider)) changed = true;
+  if (!changed) return;
+  const scroller = root.closest('.ap-scroll') || document.scrollingElement || document.documentElement;
+  const y = scroller.scrollTop;
+  renderView();
+  scroller.scrollTop = y;
+}
+
 async function boot() {
   // Timed handshake: true only when actually embedded in a live Grist document.
   const live = await bridge.connect();
@@ -104,6 +123,7 @@ async function boot() {
   maybeStartTour();
   // after the first load: Grist's note that comes with the handshake is the data just read
   if (live) bridge.onDataChange(onLiveChange);
+  if (live) bridge.onSelectedRow(onSelectedRow);
   if (hadDesign !== null && !isViewer()) announceUpdate({ hadDesign });
 }
 
@@ -157,6 +177,7 @@ function drawView() {
   if (saved) app.config.theme = { ...(app.config.theme || {}), mode: saved };
   app.siteApi = renderSite({
     root, config: app.config, provider: app.provider,
+    selectedRow: () => bridge.selectedRow(),
     // Someone who may only view the document gets the page without the ways to change it.
     onEnterEdit: isViewer() ? null : startEdit,
     // Saving a printable layout writes a new page into the design, so it needs the same full

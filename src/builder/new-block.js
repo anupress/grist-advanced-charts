@@ -87,6 +87,7 @@ export function newBlock(type, { table, provider }) {
   if (type === 'countdown') return blk(4, { title: '', targetDate: new Date(Date.now() + 7 * 86400000).toISOString(), expiredText: tr('This has ended.'), color: null });
   if (type === 'timeline') return blk(12, { title: tr('Our history'), items: [{ date: '', title: tr('Milestone one'), description: '' }] });
   if (type === 'divider') return blk(12, { style: 'solid', thickness: 1, color: null });
+  if (type === 'pagebreak') return blk(12, {});
   if (type === 'pricing') return blk(12, { title: tr('Choose your plan'), plans: [
     { name: tr('Basic'), price: '$9', period: tr('/mo'), features: [tr('Feature one'), tr('Feature two')], highlighted: false, buttonLabel: tr('Choose'), buttonTarget: link() },
     { name: 'Pro', price: '$29', period: tr('/mo'), features: [tr('Everything in Basic'), tr('Feature three'), tr('Feature four')], highlighted: true, buttonLabel: tr('Choose'), buttonTarget: link() },

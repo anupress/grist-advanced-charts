@@ -447,7 +447,7 @@ function addBlockInGrid(gridId, cell) {
   const put = (nb) => { delete nb.__isNew; (grid.config.cells ||= [])[cell] = nb; joinChosenSlicers(nb, found.tab, provider); mark(tr('Added {type} to a cell', { type: nb.type })); rerender(); };
   const inGrid = { cols: grid.config?.cols || 1, rows: grid.config?.rows || 1 };
   openBlockChooser({
-    exclude: ['grid'], title: tr('Add to this cell'),
+    exclude: ['grid', 'pagebreak'], title: tr('Add to this cell'),
     onPick: (type) => { closeDrawer(); openBlockEditor(defaultBlock(type), { provider, site: working, tabId: found.tab.id, inGrid, onApply: put }); },
     onGuided: () => { closeDrawer(); openGuidedWizard({ provider, onCreate: put }); },
     onTemplates: () => { closeDrawer(); openTemplatesPanel(); },
@@ -511,7 +511,8 @@ function openHeaderPanel() {
     ]),
     divider(),
     field(tr('Site title'), textInput(h.title || '', (v) => { h.title = v; mark(); rerenderSoon(); }, { placeholder: tr('Your brand') })),
-    field(tr('Slogan'), textInput(h.slogan || '', (v) => { h.slogan = v; mark(); rerenderSoon(); }, { placeholder: tr('A short tagline') })),
+    field(tr('Slogan'), textInput(h.slogan || '', (v) => { h.slogan = v; mark(); rerenderSoon(); }, { placeholder: tr('A short tagline') }),
+      tr('Title and slogan can show a column of the record the page is about, as %ColumnID. A slicer on the page picks the record.')),
   ], footer: settingsFooter() });
 }
 function logoThumb(h) {

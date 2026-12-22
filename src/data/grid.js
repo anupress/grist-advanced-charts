@@ -25,7 +25,7 @@ export function normalizeGrid(config) {
   const rows = clampDim(c.rows, 2);
   const want = cols * rows;
   const cells = (Array.isArray(c.cells) ? c.cells : []).slice(0, want)
-    .map((b) => (b && typeof b === 'object' && b.type && b.type !== 'grid' ? b : null));
+    .map((b) => (b && typeof b === 'object' && b.type && b.type !== 'grid' && b.type !== 'pagebreak' ? b : null));
   while (cells.length < want) cells.push(null);
   return { ...c, cols, rows, cells, gap: GRID_GAPS.includes(c.gap) ? c.gap : 'normal' };
 }

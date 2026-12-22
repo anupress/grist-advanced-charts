@@ -19,14 +19,16 @@
 // a published page is exactly who wants this. Saving the arrangement back into the design writes to
 // the document, so that stays behind Edit.
 
-import { el, clone, uid, toast, interpolate, formatCellValue } from '../util.js';
+import { el, clone, uid, toast } from '../util.js';
 import { flattenBlocks } from '../data/grid.js';
+import { bindTokens, displayRow, recordProvider, pageVars, fillText, OWN_ROW } from '../data/record.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
 import { mountMaps, settleMapsForPrint } from '../render/map.js';
 import { mountCounters } from '../render/counter.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
+import { planPages } from './pages.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
 import { splitOf } from '../data/split.js';
 import { tr, trn } from '../i18n.js';
@@ -85,7 +87,7 @@ const state = {
   margin: DEFAULT_MARGIN_MM,
   // Repeat the selected blocks once per row of a table. Off by default, because the ordinary
   // printout is one document rather than a run of them.
-  repeat: { table: null, limit: 50, across: 1, pageEach: false },
+  repeat: { table: null, limit: 50, across: 1, pageEach: false, linked: true },
   // blockId -> { span, columns, maxRows }. Overrides live here rather than on the block itself:
   // narrowing a table for one printout must not narrow it on the page it came from.
   opts: {},
@@ -161,49 +163,27 @@ export function blockForSheet(config, id) {
 export const ACROSS = [1, 2, 3, 4, 6];
 export const REPEAT_MAX = 500;   // one careless run should not send a thousand labels to a printer
 
-/**
- * A row as its cells read: a reference by the name it shows, a date as a date. A label template
- * "%Product × %Quantity" printed "9 × 2", the product's row id, the same mistake 3.10.1 fixed for
- * invoice lines (found building the Glutbohne case study, 3.10.6). The id stays as it is.
- */
-export function displayRow(row, columns) {
-  const out = { ...row };
-  for (const col of columns || []) if (col.id in row && col.id !== 'id') out[col.id] = formatCellValue(row[col.id], col);
-  return out;
-}
+// A row as its cells read: a label template "%Product × %Quantity" printed "9 × 2", the product's
+// row id, the same mistake 3.10.1 fixed for invoice lines (found building the Glutbohne case study,
+// 3.10.6). It lives in data/record.js now, which pages use too.
+export { displayRow };
 
 /**
  * One block, bound to one row.
  *
- * Only blocks that mean something for a single record are rebound. A chart of a whole table means
- * the same thing beside every label, so it is left alone rather than being made to look per-row.
- *
  * The Invoice block already selects its row by id, so batch invoicing needs nothing from that
- * renderer — it just gets told which row it is this time.
- *
- * Text and captions interpolate %Column tokens against the row, which is the same syntax the
- * dynamic subtitles already use. The interpolation happens before renderText sanitizes, so a cell
- * containing markup is disarmed exactly as any other config value would be.
+ * renderer — it just gets told which row it is this time. So does a QR code block reading the
+ * repeated table. Text, captions and titles interpolate %Column tokens against the row (data/
+ * record.js), inside a Grid block too; `base` supplies values the row has no column for.
  */
-export function bindBlockToRow(block, row, columns = null) {
+export function bindBlockToRow(block, row, columns = null, base = {}) {
   const b = clone(block);
-  const c = b.config || (b.config = {});
-  if (b.type === 'invoice') { c.rowId = row.id; return b; }
-  row = columns ? displayRow(row, columns) : row;
-  if (b.type === 'qrcode' && c.mode === 'data') {
-    if (c.table === state.repeat.table) c.rowId = row.id;   // this row's own code, not the whole set again
-    if (c.caption) c.caption = interpolate(c.caption, row);
-  } else if (b.type === 'qrcode') {
-    c.text = interpolate(c.text, row);
-    if (c.caption) c.caption = interpolate(c.caption, row);
-  } else if (b.type === 'barcode') {
-    c.value = interpolate(c.value, row);
-    if (c.caption) c.caption = interpolate(c.caption, row);
-  } else if (b.type === 'text') {
-    if (c.heading) c.heading = interpolate(c.heading, row);
-    if (c.html) c.html = interpolate(c.html, row);
+  for (const x of flattenBlocks([b])) {
+    const c = x.config || (x.config = {});
+    if (x.type === 'invoice') c.rowId = row.id;
+    else if (x.type === 'qrcode' && c.mode === 'data' && c.table === state.repeat.table) c.rowId = row.id;   // this row's own code, not the whole set again
   }
-  return b;
+  return bindTokens(b, { ...base, ...(columns ? displayRow(row, columns) : row) });
 }
 
 /**
@@ -385,47 +365,53 @@ function marginMm() {
  * Blocks already carry break-inside:avoid, so a block never splits — the browser moves a block that
  * would overflow onto the next page whole. That makes the break points computable rather than
  * guessable: walk the blocks in order, accumulate heights, and start a new page whenever the next
- * one would not fit. The lines drawn here are therefore the real ones, which is the difference
- * between a preview and a picture of a preview.
+ * one would not fit, or where a Page break says so (print/pages.js). The lines drawn here are
+ * therefore the real ones, which is the difference between a preview and a picture of a preview.
  */
-function paginate(sheet, paper) {
-  const pageH = (paper.h - marginMm() * 2) * (96 / 25.4); // mm of printable height, in CSS px
-  sheet.querySelectorAll('.ap-sheet__break').forEach((n) => n.remove());
-  const items = [...sheet.children].filter((n) => !n.classList.contains('ap-sheet__break'));
-  const gap = parseFloat(getComputedStyle(sheet).rowGap || '0') || 0;
-
+function rowsOf(nodes) {
   // Group by visual row before measuring anything. The sheet is a 12-column grid, so two half-width
   // blocks — or six labels across — occupy ONE row of paper between them. Adding their heights up
   // one after another was counting the same vertical space twice and reporting pages that would
-  // never be printed. Items sharing an offsetTop share a row.
-  //
-  // All the grouping happens before a single break is inserted, because a break is itself a
-  // full-width grid item: inserting one mid-walk moves everything below it and invalidates the
-  // offsets the rest of the walk is reading.
+  // never be printed. Items sharing a top share a row.
   const rows = [];
-  for (const item of items) {
-    const top = item.offsetTop;
-    const h = item.getBoundingClientRect().height;
+  for (const item of nodes) {
+    const box = item.getBoundingClientRect();
+    // a page break takes no room on paper: it only sends what follows to a new page
+    if (item.classList.contains('is-pagebreak') || item.classList.contains('ap-block--pagebreak')) continue;
+    const forced = item.classList.contains('is-newpage') || item.classList.contains('ap-newpage');
     const last = rows[rows.length - 1];
-    if (last && Math.abs(last.top - top) < 2) { last.h = Math.max(last.h, h); last.items.push(item); }
-    else rows.push({ top, h, items: [item] });
+    if (last && Math.abs(last.top - box.top) < 2) { last.h = Math.max(last.h, box.height); last.forced ||= forced; }
+    else rows.push({ top: box.top, h: box.height, forced, first: item });
   }
+  return rows;
+}
 
-  const marks = [];
-  let used = 0;
-  let pages = 1;
-  for (const row of rows) {
-    if (used > 0 && used + row.h > pageH) {
-      marks.push({ before: row.items[0], page: ++pages });
-      used = row.h + gap;
-    } else {
-      used += row.h + gap;
-    }
-  }
-  for (const m of marks) {
-    sheet.insertBefore(el('div', { class: 'ap-sheet__break' }, [el('span', { text: tr('page {page}', { page: m.page }) })]), m.before);
+// A copy with a page break inside it is measured block by block; any other is one unit.
+const unitsOf = (sheet) => [...sheet.children].filter((n) => !n.classList.contains('ap-sheet__break'))
+  .flatMap((n) => (n.classList.contains('ap-sheet__record') && n.dataset.across === '1' && n.querySelector(':scope > .ap-newpage') ? [...n.children] : [n]));
+
+function paginate(sheet, paper) {
+  const pageH = (paper.h - marginMm() * 2) * (96 / 25.4); // mm of printable height, in CSS px
+  sheet.querySelectorAll('.ap-sheet__break').forEach((n) => n.remove());
+  const gap = parseFloat(getComputedStyle(sheet).rowGap || '0') || 0;
+  // All the measuring happens before a single break is inserted, because a break is itself a
+  // full-width grid item: inserting one mid-walk moves everything below it and invalidates the
+  // positions the rest of the walk is reading.
+  const rows = rowsOf(unitsOf(sheet));
+  const { pages, breaks } = planPages(rows, pageH, gap);
+  for (const b of breaks) {
+    const before = rows[b.index].first;
+    before.parentNode.insertBefore(el('div', { class: 'ap-sheet__break' }, [el('span', { text: tr('page {page}', { page: b.page }) })]), before);
   }
   return pages;
+}
+
+// Each copy starting its own page: the pages every copy takes, added up.
+function pagesPerRecord(sheet, paper) {
+  const pageH = (paper.h - marginMm() * 2) * (96 / 25.4);
+  const gap = parseFloat(getComputedStyle(sheet).rowGap || '0') || 0;
+  return [...sheet.querySelectorAll(':scope > .ap-sheet__record')]
+    .reduce((n, rec) => n + planPages(rowsOf([...rec.children]), pageH, gap).pages, 0);
 }
 
 export function openLayout(opts) {
@@ -470,14 +456,16 @@ export function openLayout(opts) {
       pageInfo.textContent = '';
       return;
     }
+    // `sheet` says this is paper: blocks leave out their screen controls.
     // Repeat mode binds each block to one record of the chosen table, so it reads the table whole.
-    const ctx = { provider, config, edit: null };
+    const ctx = { provider, config, edit: null, sheet: true };
     // Everything else reads its rows through the slicers of the page it was collected from, exactly
     // as the page does. It used to get the bare provider, so a page narrowed to "41 of 404 rows"
     // printed every block for all 404 while the slicer beside them still showed the selection
     // (reported on the Grist community forum, 2026-10-13).
     const ctxFor = (found) => {
-      const c = { provider: filteredProvider(provider, slicersFor(found.block, found.tab)), config, edit: null };
+      const c = { provider: filteredProvider(provider, slicersFor(found.block, found.tab)), config, edit: null, sheet: true,
+        brandName: fillText(config.header?.title, pageVars(found.tab, provider)) };
       // A Grid block prints its cells narrowed on their own terms, as on the page.
       c.cellContext = (child) => ({ ...c, nested: true, provider: filteredProvider(provider, slicersFor(child, found.tab)) });
       return c;
@@ -487,6 +475,9 @@ export function openLayout(opts) {
     // A run of labels is not a document, so it gets no letterhead. The header belongs on the one
     // printout that reads as a page from the site; stamping it above forty address labels would
     // waste the first label and puzzle everyone.
+    // %Column in the letterhead: the record of the page the first block came from.
+    const firstTab = selection().map((id) => findBlock(config, id)).find(Boolean)?.tab || null;
+    const letterhead = firstTab ? pageVars(firstTab, provider) : {};
     if (!rows.length) {
       // The site's own header and footer, so the printout reads as the site rather than as a
       // detached grid of cards. Rendered as static marks — the nav and its buttons would be dead
@@ -495,8 +486,8 @@ export function openLayout(opts) {
       sheet.append(el('div', { class: 'ap-sheet__header' }, [
         el('span', { class: 'ap-sheet__logo' }, [h.logoData ? el('img', { src: h.logoData, alt: '' }) : brandLogo(34)]),
         el('div', {}, [
-          el('div', { class: 'ap-sheet__name', text: h.title || '' }),
-          h.slogan ? el('div', { class: 'ap-sheet__slogan', text: h.slogan }) : null,
+          el('div', { class: 'ap-sheet__name', text: fillText(h.title, letterhead) || '' }),
+          h.slogan ? el('div', { class: 'ap-sheet__slogan', text: fillText(h.slogan, letterhead) }) : null,
         ]),
       ]));
     }
@@ -508,6 +499,7 @@ export function openLayout(opts) {
       const across = state.repeat.pageEach ? 1
         : (ACROSS.includes(state.repeat.across) ? state.repeat.across : 1);
       const repeatCols = provider?.columns?.(state.repeat.table) || [];
+      let broke = false;   // carried on, so a break ending one copy starts the next on a new page
       for (const row of rows) {
         const rec = el('div', {
           class: 'ap-sheet__record' + (state.repeat.pageEach ? ' is-page' : ''),
@@ -516,7 +508,20 @@ export function openLayout(opts) {
         for (const id of selection()) {
           const found = blockForSheet(config, id);
           if (!found) continue;
-          rec.append(renderBlock(bindBlockToRow(found.block, row, repeatCols), ctx));
+          // Each copy is about its row, so its tables show the rows that belong to it, narrowed by
+          // the page's slicers as on the page. An invoice finds its own row and lines by id, so it
+          // reads the document whole.
+          const read = (block) => {
+            if (block.type === 'invoice') return provider;
+            const page = filteredProvider(provider, slicersFor(block, found.tab));
+            return state.repeat.linked !== false ? recordProvider(page, state.repeat.table, row, { own: OWN_ROW.has(block.type) }) : page;
+          };
+          const c = { ...ctx, provider: read(found.block) };
+          c.cellContext = (child) => ({ ...c, nested: true, provider: read(child) });
+          const node = renderBlock(bindBlockToRow(found.block, row, repeatCols, pageVars(found.tab, provider)), c);
+          if (found.block.type === 'pagebreak') broke = true;
+          else { if (broke || optsFor(id).newPage) node.classList.add('ap-newpage'); broke = false; }
+          rec.append(node);
         }
         sheet.append(rec);
       }
@@ -525,29 +530,35 @@ export function openLayout(opts) {
       return;
     }
 
+    let broke = false;
     for (const id of selection()) {
       const found = blockForSheet(config, id);
       if (!found) continue;
       const span = found.block.span || 12;
-      const wrap = el('div', { class: 'ap-sheet__item', dataset: { blockId: id, span: String(span) } });
+      // a Page break, or this block's own option, starts it on a new page
+      const isBreak = found.block.type === 'pagebreak';
+      const starts = !isBreak && (broke || !!optsFor(id).newPage);
+      broke = isBreak;
+      const wrap = el('div', { class: 'ap-sheet__item' + (isBreak ? ' is-pagebreak' : '') + (starts ? ' is-newpage' : ''),
+        dataset: { blockId: id, span: String(span) } });
       wrap.append(
         el('div', { class: 'ap-sheet__tools' }, [
           el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-drag-handle', type: 'button',
             title: tr('Drag to reorder'), 'aria-label': tr('Drag to reorder') }, [icon('grip')]),
-          el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button',
+          isBreak ? null : el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button',
             title: tr('Size and contents on the page'), 'aria-label': tr('Options for this block'),
             onClick: (e) => { e.stopPropagation(); toggleOptions(wrap, id, found.block); } }, [icon('sliders')]),
           el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-btn--danger', type: 'button',
             title: tr('Take out of the printout'), 'aria-label': tr('Take out of the printout'),
             onClick: () => { remove(id); draw(); } }, [icon('trash')]),
         ]),
-        renderBlock(found.block, ctxFor(found)),
+        renderBlock(bindTokens(found.block, pageVars(found.tab, provider)), ctxFor(found)),
       );
       sheet.append(wrap);
     }
 
     const f = config.footer || {};
-    if (f.text) sheet.append(el('div', { class: 'ap-sheet__footer', text: f.text }));
+    if (f.text) sheet.append(el('div', { class: 'ap-sheet__footer', text: fillText(f.text, letterhead) }));
 
     // Put the open options panel back. Rebuilding the sheet is what destroys it, so restoring it
     // here is what makes "try a width, look, try another" possible without reopening anything.
@@ -580,7 +591,7 @@ export function openLayout(opts) {
         // One record per page is a decision, not a measurement, so it is counted rather than
         // paginated — the break is forced in CSS and the ruler would only agree with itself.
         const pages = (records && state.repeat.pageEach)
-          ? records
+          ? pagesPerRecord(sheet, paperOf())
           : paginate(sheet, paperOf());
         const blocks = trn('{count} block', '{count} blocks', count());
         const per = records
@@ -662,7 +673,10 @@ export function openLayout(opts) {
         }, [icon('check'), el('span', { text: tr('Keep') })]),
       ]),
     ]);
-    const body = [head];
+    const body = [head, el('label', { class: 'ap-mm ap-sheet__newpage' }, [
+      el('input', { type: 'checkbox', checked: !!o.newPage, onChange: (e) => { setOpt(id, { newPage: e.target.checked }); draw(); } }),
+      el('span', { text: tr('Start on a new page') }),
+    ])];
 
     if (blockOnSheet.type === 'livetable') {
       const table = blockOnSheet.config.table;
@@ -840,8 +854,14 @@ export function openLayout(opts) {
   pageEach.addEventListener('change', () => { state.repeat.pageEach = pageEach.checked; syncAcross(); draw(); });
   syncAcross();
 
+  // Off: every copy shows the whole table, as before each copy read its own rows.
+  const linkedOnly = el('input', { type: 'checkbox', checked: state.repeat.linked !== false });
+  linkedOnly.addEventListener('change', () => { state.repeat.linked = linkedOnly.checked; draw(); });
+
   repeatOpts.append(limitField, acrossSelect,
-    el('label', { class: 'ap-mm' }, [pageEach, el('span', { text: tr('Own page') })]));
+    el('label', { class: 'ap-mm' }, [pageEach, el('span', { text: tr('Own page') })]),
+    el('label', { class: 'ap-mm', title: tr('Each copy\'s tables show only its rows: rows that point at the record, rows it points at, or the record itself. Untick to show every row.') },
+      [linkedOnly, el('span', { text: tr('Linked rows only') })]));
 
   tableSelect.addEventListener('change', () => {
     state.repeat.table = tableSelect.value || null;
@@ -888,8 +908,14 @@ export function openLayout(opts) {
 
   if (canSave) {
     footerBtns[1].addEventListener('click', () => {
-      const blocks = selection().map((id) => findBlock(config, id)).filter((f) => f && isPrintable(f.block))
-        .map((f) => ({ ...clone(f.block), id: uid('blk') })); // new ids: the originals still live on their own pages
+      const blocks = [];
+      for (const id of selection()) {
+        const f = findBlock(config, id);
+        if (!f || !isPrintable(f.block)) continue;
+        // "Start on a new page" is a Page break on the saved page
+        if (optsFor(id).newPage && blocks.length && blocks.at(-1).type !== 'pagebreak') blocks.push({ id: uid('blk'), type: 'pagebreak', span: 12, config: {} });
+        blocks.push({ ...clone(f.block), id: uid('blk') });   // new ids: the originals still live on their own pages
+      }
       if (!blocks.length) { toast(tr('Nothing selected to save.'), 'err'); return; }
       onSaveLayout({
         id: uid('tab'),

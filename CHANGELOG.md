@@ -3,6 +3,28 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.22.0 — Manuals and other printed documents
+
+Asked for on the Grist community forum, for product manuals.
+
+- **The record's values in your text.** Write `%ColumnID` (the column's ID, not its label) in a text,
+  a block title, the header, slogan, footer or banner. A slicer that narrows its table to one row, or
+  picks one row through a reference column, names the record. In a Repeat printout each copy uses its
+  own row; a Repeat printout still has no header or footer.
+- **Only its own rows.** In a Repeat printout, each copy's tables show only the rows linked to its
+  record. Untick "Linked rows only" in the print layout to turn this off.
+- **Page breaks.** A new "Page break" block starts a new sheet. In the print layout, a block can also
+  "Start on a new page".
+- **Cascading slicers.** "Only offer choices that fit the other slicers" narrows a slicer's choices by
+  what the others have picked.
+- **Follow the selected row.** A slicer can "Follow the row selected in Grist" (link the widget with
+  "Select by"). If a filter would hide that row, the filter is lifted.
+- **Cleaner paper.** The printout no longer shows the "Print table" and "Export CSV" buttons, page
+  arrows or sort arrows, and accordion answers print open.
+- **What changes on existing dashboards.** A Repeat printout whose tables link to the repeated table
+  now shows each record's rows only. On a page where a slicer names one record, a `%` word that is a
+  column ID is now replaced with that record's value.
+
 ## 3.21.0 — QR code colours from the table
 
 The colour columns are Romain Thoyer's work.

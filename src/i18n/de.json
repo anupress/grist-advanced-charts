@@ -1466,5 +1466,21 @@
   "— same for all codes —": "— für alle gleich —",
   "Code color column": "Codefarbe aus Spalte",
   "Background column": "Hintergrund aus Spalte",
-  "A hex code per row, such as #000091. An empty cell, or two colors too close to scan, keeps the colors chosen below. Phones read a dark code on a light background best.": "Ein Hex-Code pro Zeile, etwa #000091. Bei leerer Zelle oder zu wenig Kontrast gelten die unten gewählten Farben. Handys lesen einen dunklen Code auf hellem Grund am besten."
+  "A hex code per row, such as #000091. An empty cell, or two colors too close to scan, keeps the colors chosen below. Phones read a dark code on a light background best.": "Ein Hex-Code pro Zeile, etwa #000091. Bei leerer Zelle oder zu wenig Kontrast gelten die unten gewählten Farben. Handys lesen einen dunklen Code auf hellem Grund am besten.",
+  "Page break": "Seitenumbruch",
+  "Start a new page when printing": "Beim Drucken eine neue Seite beginnen",
+  "A new sheet of paper starts here when the page, or a printout that includes it, is printed. On screen it is a thin dashed line.": "Beim Drucken beginnt hier ein neues Blatt, ob Sie die Seite drucken oder ein Drucklayout, in dem der Umbruch steht. Auf dem Bildschirm sehen Sie eine dünne gestrichelte Linie.",
+  "%ColumnID shows that column of the record the page is about: the one a slicer picks, or in a printout with Repeat, each copy's row.": "%ColumnID zeigt diese Spalte des Datensatzes, um den es auf der Seite geht. Das ist der, den ein Datenschnitt wählt, oder in einem Ausdruck mit „Wiederholen“ die Zeile der jeweiligen Kopie.",
+  "Only offer choices that fit the other slicers": "Nur Werte anbieten, die zu den anderen Datenschnitten passen",
+  "Follow the row selected in Grist": "Der in Grist ausgewählten Zeile folgen",
+  "When a row is selected in the table this widget is on, the slicer picks that row's value, or the row itself if its column refers to that table. Use “Select by” in Grist to link the widget to the table.": "Wird in der Tabelle des Widgets eine Zeile ausgewählt, übernimmt der Datenschnitt deren Wert, oder die Zeile selbst, wenn seine Spalte auf diese Tabelle verweist. Verknüpfen Sie das Widget in Grist über „Auswählen nach“ mit der Tabelle.",
+  "A new sheet of paper starts after this line when the page, or a printout that includes it, is printed.": "Nach dieser Linie beginnt beim Drucken ein neues Blatt, ob Sie die Seite drucken oder ein Drucklayout, in dem der Umbruch steht.",
+  "Add page break": "Seitenumbruch hinzufügen",
+  "Edit page break": "Seitenumbruch bearbeiten",
+  "Title and slogan can show a column of the record the page is about, as %ColumnID. A slicer on the page picks the record.": "Titel und Slogan können mit %ColumnID eine Spalte des Datensatzes zeigen, um den es auf der Seite geht. Welcher das ist, bestimmt ein Datenschnitt auf der Seite.",
+  "Start on a new page": "Auf neuer Seite beginnen",
+  "Each copy's tables show only its rows: rows that point at the record, rows it points at, or the record itself. Untick to show every row.": "Die Tabellen jeder Kopie zeigen nur die zugehörigen Zeilen: Zeilen, die auf den Datensatz verweisen, Zeilen, auf die er verweist, oder den Datensatz selbst. Ohne Haken erscheinen alle Zeilen.",
+  "Linked rows only": "Nur verknüpfte Zeilen",
+  "No choices fit the other filters.": "Kein Wert passt zu den anderen Filtern.",
+  "Follows the row selected in Grist.": "Folgt der in Grist ausgewählten Zeile."
 }

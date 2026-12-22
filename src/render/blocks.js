@@ -138,11 +138,17 @@ function renderInner(block, ctx) {
   else if (block.type === 'countdown') inner = renderCountdown(block);
   else if (block.type === 'timeline') inner = renderTimeline(block);
   else if (block.type === 'divider') inner = renderDivider(block);
+  else if (block.type === 'pagebreak') inner = renderPageBreak(block);
   else if (block.type === 'pricing') inner = renderPricing(block, ctx);
   else if (block.type === 'calendar') inner = renderCalendar(block, ctx);
   else if (block.type === 'grid') inner = renderGridBlock(block, ctx);
   else inner = renderChartCard(block, ctx);
   return inner;
+}
+
+// Where the next sheet of paper starts (the print rules in site.css). On screen, a marked line.
+function renderPageBreak(block) {
+  return el('div', { class: 'ap-pagebreak', dataset: { blockId: block.id } }, [el('span', { text: tr('Page break') })]);
 }
 
 // A Grid block: a panel of cells, each holding one whole block rendered through renderBlock, so a
@@ -180,7 +186,8 @@ function renderGridBlock(block, ctx) {
 // Grid wrapper + (in edit mode) the per-block chrome. Shared by the normal render path and the
 // "needs a table" notice above, so an unconfigured block is still draggable/editable/deletable.
 function finishBlock(block, ctx, inner) {
-  const wrap = el('div', { class: 'ap-block' + (ctx.nested ? ' ap-block--nested' : ''), dataset: { span: String(block.span || 12), blockId: block.id } }, [inner]);
+  const wrap = el('div', { class: 'ap-block' + (ctx.nested ? ' ap-block--nested' : '') + (block.type === 'pagebreak' ? ' ap-block--pagebreak' : ''),
+    dataset: { span: String(block.span || 12), blockId: block.id } }, [inner]);
   // The block's own layout and style options: margin, order, row span and visibility on the
   // wrapper, padding, background, border and shadow on the card. Cell spans are applied by the
   // grid that owns the cell.
