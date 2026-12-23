@@ -3,6 +3,33 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.1 — Tables print as you see them, and printouts follow the page
+
+Reported on the Grist community forum, by someone printing manuals.
+
+- **No extra line above a table.** A printout, or a page printed as a whole, put "1 row · 23 Dec 2026"
+  above every table, and the table's name in Grist where it had no title. The preview showed neither.
+  Now a table prints its title, if it has one, and its rows.
+- **"Print table" keeps its heading.** That sheet has only the table on it, so it still names your
+  site, the table, the number of rows and the date.
+- **A moved block moves in the printout too.** If you moved a Page break or any other block after picking
+  it, **Arrange & print** kept the old order until the widget was opened again. Now the printout follows
+  the page. A block you delete leaves it, and an order you made by hand on the sheet stays for the rest.
+- **A Page break goes where it is on the page**, even if you pick it last. It used to go to the end.
+- **The sheet draws a table the way it prints.** It showed the table in a frame and cut long texts off,
+  while on paper they broke into lines. So the table was taller on paper and pushed what came after it to
+  the next page, often the footer. Now both are the same size.
+- **Page breaks in Firefox.** A printout that would fit on one page ignored its page breaks there.
+- **Nothing of the selection on paper.** A page printed while blocks were picked for a printout came out
+  with the rings and check marks around them and the bar at the bottom.
+- **A search is still mentioned.** If a word is in a table's search box while you print the page, the
+  paper says "filtered on …" above that table, because rows are missing from it.
+- **No empty page from a section.** "Print table" and the invoice's Print button gave an empty page when
+  the table or invoice was inside a section, or hidden on tablets.
+- **What changes on existing dashboards.** The number of rows and the date are gone from printouts and
+  printed pages. "Print table" is the way to get them on paper. In **Arrange & print** a table has no
+  frame, as on paper.
+
 ## 3.24.0 — Blocks that move, and paper that matches the preview
 
 Asked for on the Grist community forum, for printed manuals.

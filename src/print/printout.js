@@ -13,7 +13,8 @@
 // words are "add to printout", "3 selected", "Printable layout", "Print".
 //
 // What comes out is the site as a document: the real header, the blocks you chose in the order you
-// put them, the real footer, on a page the size you asked for. Not a screenshot of a dashboard.
+// put them (print/order.js), the real footer, on a page the size you asked for. Not a screenshot of a
+// dashboard.
 //
 // Who can do what was a deliberate split. Anyone can select, arrange and print — a client browsing
 // a published page is exactly who wants this. Saving the arrangement back into the design writes to
@@ -31,6 +32,7 @@ import { mountAttachmentImages, settleImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { planPages } from './pages.js';
+import { pagesOf, placed, followed } from './order.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
 import { splitOf } from '../data/split.js';
 import { tr, trn } from '../i18n.js';
@@ -84,7 +86,9 @@ export const SPANS = [
 ];
 
 const state = {
-  ids: [],              // block ids, in the order they were added
+  ids: [],              // block ids, in the order of the sheet
+  pages: null,          // the pages as they were when last drawn (print/order.js)
+  edited: false,        // a page was changed while something was picked
   paper: 'a4',          // a PAPERS id, a STOCKS id, or 'custom'
   custom: { w: 100, h: 150 },
   margin: DEFAULT_MARGIN_MM,
@@ -104,14 +108,35 @@ export const selection = () => [...state.ids];
 export const isSelected = (id) => state.ids.includes(id);
 export const count = () => state.ids.length;
 
-export function toggle(id) {
-  const i = state.ids.indexOf(id);
-  if (i >= 0) state.ids.splice(i, 1); else state.ids.push(id);
+const pick = (ids) => { state.ids = ids; if (!ids.length) state.edited = false; };
+const without = (id) => state.ids.filter((x) => x !== id);
+
+/**
+ * Pick a block, or take it out again. It goes to the end of the sheet. `inPlace` puts it where it is
+ * on its page instead, which is what a Page break is about; and once the page has been edited while
+ * something was picked, every block goes there, because the sheet follows the page from then on.
+ */
+export function toggle(id, inPlace = false) {
+  if (isSelected(id)) pick(without(id));
+  else pick(inPlace || state.edited ? placed(state.ids, id, state.pages || []) : [...state.ids, id]);
   notify();
   return isSelected(id);
 }
-export function remove(id) { const i = state.ids.indexOf(id); if (i >= 0) { state.ids.splice(i, 1); notify(); } }
-export function clear() { state.ids = []; notify(); }
+export function remove(id) { if (isSelected(id)) { pick(without(id)); notify(); } }
+export function clear() { pick([]); notify(); }
+
+/** The pages have been drawn, maybe after an edit: the printout follows what was changed on them. */
+export function followPages(config) {
+  const was = state.pages;
+  state.pages = pagesOf(config);
+  if (!was || !state.ids.length) return;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (state.pages.some((p) => was.some((w) => w.id === p.id && !same(w, p)))) state.edited = true;
+  const next = followed(state.ids, was, state.pages);
+  if (same(next, state.ids)) return;
+  pick(next);
+  notify();   // the blocks are drawn by now, with their check marks as they were
+}
 export function reorder(ids) { state.ids = ids.filter((x) => state.ids.includes(x)); notify(); }
 
 export const optsFor = (id) => state.opts[id] || {};
@@ -249,7 +274,7 @@ export function selectButton(block, onToggled) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const blockEl = btn.closest('.ap-block');
-    toggle(block.id);
+    toggle(block.id, block.type === 'pagebreak');
     sync();
     // The tray has re-rendered by now (it listens to the same change), so a token can fly to
     // where the count really is.
@@ -303,6 +328,7 @@ function flyToTray(fromEl) {
  * collecting from carries no extra furniture.
  */
 export function mountTray(root, config, provider, onSaveLayout) {
+  followPages(config);
   let tray = root.querySelector('.ap-tray');
   if (!tray) {
     tray = el('div', { class: 'ap-tray', hidden: true });

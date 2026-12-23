@@ -23,6 +23,7 @@
 import { el, fmtNumber, clone, formatCellValue } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { sanitizeToFragment } from '../security/sanitize.js';
+import { printOne } from './print-one.js';
 
 import { tr, trn } from '../i18n.js';
 // Four masthead treatments. They share one document body — only the top of the page changes,
@@ -361,26 +362,7 @@ export function renderInvoice(block, ctx) {
   ]);
 
   // Printing an invoice should produce the invoice, not the dashboard it happens to live on.
-  // The page-level Print button prints everything, which is right for a ledger; here the intent is
-  // narrower, so the block marks itself as the target and the print stylesheet hides its
-  // neighbours. The flag is cleared on afterprint, and also on a timer, because a user who cancels
-  // the dialog fires afterprint on most browsers but not reliably on all of them — and a page
-  // stuck in print-only mode would look broken.
-  printBtn.addEventListener('click', () => {
-    if (!isLivePage) return;
-    const root = document.getElementById('anupress-root') || document.body;
-    const wrapper = card.closest('.ap-block') || card;
-    wrapper.classList.add('is-printtarget');
-    root.setAttribute('data-print-only', '1');
-    const clear = () => {
-      root.removeAttribute('data-print-only');
-      wrapper.classList.remove('is-printtarget');
-      window.removeEventListener('afterprint', clear);
-    };
-    window.addEventListener('afterprint', clear);
-    setTimeout(clear, 60000); // belt and braces if afterprint never arrives
-    window.print();
-  });
+  printBtn.addEventListener('click', () => { if (isLivePage) printOne(card); });
 
   return card;
 }

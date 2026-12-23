@@ -590,7 +590,7 @@
   /* Screen furniture: navigation, the editor, and anything interactive. */
   .ap-header, .ap-footer, .ap-nav, .ap-burger, .ap-header__actions,
   .ap-drawer, .ap-modal, .ap-toast, .ap-update, .ap-editbar, .ap-edit-tag, .ap-addblock,
-  .ap-block__tools, .ap-slider__btn, .ap-slider__dots,
+  .ap-block__tools, .ap-block__pick, .ap-tray, .ap-slider__btn, .ap-slider__dots,
   .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav .ap-btn, .ap-chartcard__save, .ap-qrset__all { display: none !important; }
 
   /* Hidden tabs stay hidden — printing the visible page, not all six of them. */
@@ -601,6 +601,8 @@
   /* Blocks fade in on the screen. A browser that drew no frame since then, on a busy computer say,
      has them at the start of that, and only the header came out of the printer. */
   .ap-tabpanel, .ap-block { animation: none; }
+  /* The ring around a block picked for a printout. */
+  .ap-block { outline: none !important; }
 
   /* Cards: flat on paper. Shadows and tinted panels waste toner and print muddy. */
   .ap-card, .ap-hero, .ap-livetable, .ap-timeline, .ap-pricing, .ap-testimonials {
@@ -640,7 +642,12 @@
 
   /* The card wrapper adds nothing to a printed ledger. */
   .ap-livetable { border: none !important; padding: 0 !important; }
-  .ap-livetable__title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+
+  /* Of the head only the title goes on paper: the search box and the buttons cannot be used there.
+     What someone had typed in the search box is said in words, or rows would be missing silently. */
+  .ap-livetable__actions, .ap-livetable__head.is-untitled { display: none !important; }
+  .ap-livetable__head { break-after: avoid; page-break-after: avoid; }
+  .ap-livetable__searched:not(:empty) { display: block; font-size: 10px; color: #5a6270; }
 
   /* ---- Invoice ---- */
   /* The chooser strip is a screen control; the document is what prints. */
@@ -692,19 +699,21 @@
   /* Status pills and the accent rule are the only colour worth spending ink on. */
   .ap-invoice__status { border: 1px solid #999; }
 
-  /* ---- A printed table is a report, not a screenshot of a card ---- */
-  .ap-livetable__report {
-    display: flex !important; align-items: flex-start; justify-content: space-between; gap: 20px;
+  /* ---- A table printed on its own is a report, not a screenshot of a card ----
+     Only then does it bring a heading: logo, site name, title, row count and date. On a printed page
+     and in a printout it did too until 3.24.1, and the preview did not show it. */
+  [data-print-only] .is-printtarget .ap-livetable__report {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
     padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #333;
   }
+  /* The heading says all that these two say. */
+  [data-print-only] .is-printtarget :is(.ap-livetable__head, .ap-livetable__searched) { display: none; }
   .ap-livetable__reportbrand { display: flex; align-items: center; gap: 10px; }
   .ap-livetable__reportlogo img, .ap-livetable__reportlogo svg { max-height: 30px; max-width: 130px; width: auto; }
   .ap-livetable__reportname { font-weight: 800; font-size: 13px; }
   .ap-livetable__reportmeta { text-align: right; }
   .ap-livetable__reporttitle { font-weight: 700; font-size: 14px; }
   .ap-livetable__reportdate { font-size: 10px; color: #5a6270; margin-top: 3px; }
-  /* The screen header duplicates the report one, and the search box cannot be used on paper. */
-  .ap-livetable__head, .ap-livetable__print { display: none !important; }
 
   /* Like the invoice, a ledger prints on white whatever the screen was showing. */
   .ap-livetable {
@@ -719,13 +728,13 @@
      and the sheet loses the shadow and padding that made it look like paper on screen, because on
      paper the page margin is doing that job. */
   body.ap-printing-layout > *:not(.ap-layout) { display: none !important; }
-  body.ap-printing-layout .ap-layout { position: static; background: #fff; }
+  /* A block, not a flexible box: Firefox starts no new page inside one that fits on a single page, so
+     a short printout ignored its page breaks there. */
+  body.ap-printing-layout .ap-layout { position: static; display: block; background: #fff; }
   body.ap-printing-layout .ap-layout__bar,
   body.ap-printing-layout .ap-layout__foot,
   body.ap-printing-layout .ap-sheet__tools,
-  body.ap-printing-layout .ap-sheet__break,
-  body.ap-printing-layout .ap-block__pick,
-  body.ap-printing-layout .ap-tray { display: none !important; }
+  body.ap-printing-layout .ap-sheet__break { display: none !important; }
   body.ap-printing-layout .ap-layout__scroll { overflow: visible; padding: 0; display: block; }
 
   /* The sheet carries no padding on paper: @page owns the margin, because only @page applies to
@@ -745,25 +754,23 @@
   /* The site header repeats on every sheet, the way a letterhead does. */
   body.ap-printing-layout .ap-sheet__header { break-after: avoid; page-break-after: avoid; }
 
-  /* A table prints its own masthead -- logo, firm name, title, date -- because a lone table
-     leaving the building has to say what it is. On a printable layout the sheet has already said
-     it, so three collected tables stamped the same logo and name three more times down the page.
-     The title and row count still earn their place; the branding does not repeat. */
-  body.ap-printing-layout .ap-sheet .ap-livetable__reportbrand { display: none !important; }
-  body.ap-printing-layout .ap-sheet .ap-livetable__report {
-    border-bottom-width: 1px; margin-bottom: 10px; padding-bottom: 6px;
-  }
-  body.ap-printing-layout .ap-sheet .ap-livetable__reportmeta { text-align: left; }
-
   /* The chart-type chip ("Doughnut", "Bar") tells an editor what they are looking at while they
      build. On a finished page it is a label for the tool, not for the reader. */
   body.ap-printing-layout .ap-sheet .ap-chip { display: none !important; }
 
-  /* Printing ONE invoice: its own Print button marks the block and hides the rest of the page,
-     so a client receives an invoice rather than a dashboard with an invoice on it. */
-  [data-print-only] .ap-block:not(.is-printtarget) { display: none !important; }
-  [data-print-only] .ap-hero, [data-print-only] .ap-section-title { display: none !important; }
-  [data-print-only] .ap-block.is-printtarget { grid-column: span 12 !important; }
+  /* Printing ONE block (render/print-one.js): the Print button of an invoice or a table marks its
+     block and hides the rest of the page, so a client receives an invoice rather than a dashboard
+     with an invoice on it. The section around it stays, or it would take the block along, but
+     leaves no trace: no title, no frame, no columns. Someone pressed the button, so it prints even
+     if the block is hidden on tablets, which is what a sheet of A4 counts as. */
+  [data-print-only] .ap-block:not(.is-printtarget):not(.has-printtarget) { display: none !important; }
+  [data-print-only] :is(.ap-hero, .ap-section-title, .ap-gridblock__title) { display: none !important; }
+  [data-print-only] :is(.is-printtarget, .has-printtarget) { display: block !important; grid-column: span 12 !important; }
+  [data-print-only] .has-printtarget :is(.ap-gridblock, .ap-gridblock__grid, .ap-gridblock__cell) { display: block !important; }
+  [data-print-only] .has-printtarget, [data-print-only] .has-printtarget > .ap-gridblock {
+    margin: 0 !important; padding: 0 !important; min-height: 0 !important;
+    background: none !important; border: none !important; box-shadow: none !important;
+  }
   /* Charts and maps are canvas/tiles; keep them from spilling across a page break.
      This named .ap-map__canvas, which is not a class this widget has ever rendered, so the rule
      matched nothing and maps broke across pages unchecked. The element is .ap-map. */
@@ -964,9 +971,9 @@
 .ap-invoice__closing p { margin: 0; }
 
 /* ---- Printed-table report header ----
-   Exists only on paper. On screen the card already sits under a page that says what it is; a
-   printed sheet has no such context, so it carries its own. */
-.ap-livetable__report { display: none; }
+   Exists only on paper, and only when "Print table" prints the table on its own. On screen the card
+   already sits under a page that says what it is; a lone sheet has no such context. */
+.ap-livetable__report, .ap-livetable__searched { display: none; }
 .ap-livetable__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ap-livetable__print, .ap-livetable__csv { flex: none; }
 .ap-livetable__print svg, .ap-livetable__csv svg { width: 14px; height: 14px; }
@@ -1103,6 +1110,24 @@ select.ap-mm__input { width: auto; }
    not its arrows, and an invoice keeps its picker (it chooses which invoice prints) but not its own
    print button. A data table's buttons and pager are left out by the table itself. */
 .ap-sheet .ap-calendar__nav .ap-btn, .ap-sheet .ap-invoice__print { display: none; }
+
+/* A table on the sheet is drawn the way it prints: these are the print rules for a table, once more
+   for the screen (a test keeps the two alike). With the frame, the larger type and the cut-off cells
+   of the page it was not as tall as on paper, and what came after it, the footer first of all, went
+   to another page than the sheet had shown (3.24.1). One too wide for the paper still scrolls. */
+.ap-sheet .ap-livetable { border: none !important; padding: 0 !important; }
+.ap-sheet .ap-livetable__scroll { border: none !important; border-radius: 0; }
+.ap-sheet .ap-livetable__table { font-size: 10.5px; width: 100%; }
+.ap-sheet .ap-livetable__table td { white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; max-width: none !important; vertical-align: top; }
+.ap-sheet .ap-livetable__table th { white-space: normal !important; }
+.ap-sheet .ap-livetable__table tbody tr:nth-child(even) td { background: #f7f7f9; }
+.ap-sheet .ap-livetable__table td, .ap-sheet .ap-livetable__table th { border-bottom: 1px solid #ddd !important; }
+.ap-sheet .ap-livetable__table thead th { border-bottom: 1.5px solid #333 !important; background: none !important;
+  color: #000 !important; }
+.ap-sheet .ap-livetable__sortbtn { padding: 4px 6px !important; color: #000 !important; }
+.ap-sheet .ap-livetable__sorticon { display: none !important; }
+.ap-sheet .ap-livetable__table td.is-num, .ap-sheet .ap-livetable__table th.is-num { text-align: right; }
 
 /* A Page break block: a marked line on screen; on paper only the new sheet it starts. */
 .ap-pagebreak { display: flex; align-items: center; gap: 10px; color: var(--ap-text-mute); font-size: 10px;

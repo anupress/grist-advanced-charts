@@ -7,6 +7,7 @@ import { el, debounce, formatCellValue, isStructuredType } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
 import { downloadCsv } from './table-csv.js';
+import { printOne } from './print-one.js';
 
 import { tr, trn } from '../i18n.js';
 // Tolerates the separators people actually have in their data — "1,200", "$1,200", "45%", "(300)"
@@ -264,15 +265,20 @@ export function renderLiveTable(block, ctx) {
 
   const isLivePage = ctx.edit === null && !onSheet;
 
-  // A masthead that exists only on paper.
+  // A heading for "Print table", and for nothing else.
   //
   // Printing the page around this table produced three sheets of dashboard — hero, charts and all,
   // with the chart canvases rasterised in — when what was wanted was the ledger. Isolating the
   // table fixes that but leaves a bare grid with no indication of what it is, so the printed sheet
   // gets a header of its own: the same mark and name the site header shows, the table's title, and
   // when it was run. A ledger that leaves the building has to say what it is and when it was true.
+  //
+  // A page or a printout says so itself. There the table prints what the reader sees, its title and
+  // its rows. Until 3.24.1 every table in a printed manual came with "1 row · 23 Dec 2026" above it,
+  // and one without a title with the name of its Grist table, neither of which the preview had
+  // shown (asked about on the Grist community forum, December 2026).
   const brand = ctx.config?.header || {};
-  const reportHead = el('div', { class: 'ap-livetable__report' }, [
+  const reportHead = !isLivePage ? null : el('div', { class: 'ap-livetable__report' }, [
     el('div', { class: 'ap-livetable__reportbrand' }, [
       el('span', { class: 'ap-livetable__reportlogo' },
         [brand.logoData ? el('img', { src: brand.logoData, alt: '' }) : brandLogo(34)]),
@@ -283,13 +289,17 @@ export function renderLiveTable(block, ctx) {
       el('div', { class: 'ap-livetable__reportdate' }),
     ]),
   ]);
+  // The search box stays off the paper, so a page printed while someone is searching has to say why
+  // rows are missing.
+  const searched = searchInput ? el('div', { class: 'ap-livetable__searched' }) : null;
   const stampReport = () => {
+    const filtered = state.query ? tr('filtered on “{query}”', { query: state.query }) : '';
+    if (searched) searched.textContent = filtered;
+    if (!reportHead) return;
     const d = new Date();
     const when = `${d.getDate()} ${[tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')][d.getMonth()]} ${d.getFullYear()}`;
-    const shown = visibleRows().length;
-    const filtered = state.query ? ' · ' + tr('filtered on “{query}”', { query: state.query }) : '';
     reportHead.querySelector('.ap-livetable__reportdate').textContent =
-      `${trn('{count} row', '{count} rows', shown)}${filtered} · ${when}`;
+      [trn('{count} row', '{count} rows', visibleRows().length), filtered, when].filter(Boolean).join(' · ');
   };
 
   const printBtn = isLivePage
@@ -310,34 +320,17 @@ export function renderLiveTable(block, ctx) {
   const table = el('table', { class: 'ap-livetable__table' }, [el('thead', {}, [theadRow]), tbody]);
   const card = el('div', { class: 'ap-card ap-livetable', dataset: { blockId: block.id } }, [
     reportHead,
-    (c.title || searchInput || printBtn) ? el('div', { class: 'ap-livetable__head' }, [
+    (c.title || searchInput || printBtn) ? el('div', { class: 'ap-livetable__head' + (c.title ? '' : ' is-untitled') }, [
       c.title ? el('div', { class: 'ap-livetable__title', text: c.title }) : el('span'),
       searchInput,
       printBtn ? el('div', { class: 'ap-livetable__actions' }, [printBtn, csvBtn]) : null,
     ]) : null,
+    searched,
     el('div', { class: 'ap-livetable__scroll' }, [table]),
     onSheet ? null : pager,
   ]);
 
-  // Same isolation the Invoice block uses: mark this block, let the print stylesheet hide the
-  // rest, and clear up afterwards — including on a timer, since a cancelled dialog does not
-  // reliably fire afterprint everywhere and a page stuck in print-only mode looks broken.
-  if (printBtn) {
-    printBtn.addEventListener('click', () => {
-      const root = document.getElementById('anupress-root') || document.body;
-      const wrapper = card.closest('.ap-block') || card;
-      wrapper.classList.add('is-printtarget');
-      root.setAttribute('data-print-only', '1');
-      const clear = () => {
-        root.removeAttribute('data-print-only');
-        wrapper.classList.remove('is-printtarget');
-        window.removeEventListener('afterprint', clear);
-      };
-      window.addEventListener('afterprint', clear);
-      setTimeout(clear, 60000);
-      window.print();
-    });
-  }
+  if (printBtn) printBtn.addEventListener('click', () => printOne(card));
 
   // Expand to every row for the duration of the print, then put the pager back.
   //

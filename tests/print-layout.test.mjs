@@ -81,5 +81,38 @@ const fading = top.filter(([h, b]) => !h.startsWith('@') && /animation: ap-fade-
 const still = top.filter(([h]) => h === '@media print').flatMap(([, b]) => rulesOf(b)).filter(([, b]) => /animation: none/.test(b)).flatMap(([h]) => selectors(h));
 ok(fading.includes('.ap-block') && fading.every((s) => still.includes(s)), `nothing on paper waits for an animation (${fading.join(', ')})`);
 
+// A table is as tall on the sheet as on paper, because both draw it by the same rules. With the frame
+// and the larger type of the page it was not, and the footer went to another page than shown (3.24.1).
+const print = top.filter(([h]) => h === '@media print').flatMap(([, b]) => rulesOf(b));
+const looks = (rules, prefix) => {
+  const out = {};
+  for (const [head, body] of rules) for (const s of selectors(head)) {
+    if (!s.startsWith(prefix + '.ap-livetable') || /__(report|actions|search|pager)|is-untitled/.test(s)) continue;
+    for (const d of body.split(';').map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+      const [prop, value] = d.split(/:\s*/);
+      // where a page may end, and what the whole sheet already sets for its cards
+      if (/^(-|page-break|break|print-color|box-shadow)/.test(prop) || value === 'table-header-group') continue;
+      if (s === prefix + '.ap-livetable' && /^(background|color)$/.test(prop)) continue;
+      const k = s.slice(prefix.length) + ' ' + prop;
+      // a table too wide for the paper scrolls on the sheet (and would cut round corners into its
+      // rows there), and a coloured cell keeps its readable text
+      if (!/__scroll (overflow|border-radius)$/.test(k) && k !== '.ap-livetable__table td color') out[k] = value;
+    }
+  }
+  return out;
+};
+const [onPaper, onSheet] = [looks(print, ''), looks(top, '.ap-sheet ')];
+ok(Object.keys(onPaper).length > 20, `the print rules of a table were found (${Object.keys(onPaper).length})`);
+for (const k of new Set([...Object.keys(onPaper), ...Object.keys(onSheet)])) ok(onPaper[k] === onSheet[k], `a table differs between the sheet and paper: "${k}" is ${onSheet[k]} on the sheet, ${onPaper[k]} on paper`);
+
+// Firefox starts no new page inside a flexible box that fits on a single one.
+const overlay = print.filter(([h]) => h === 'body.ap-printing-layout .ap-layout').map(([, b]) => b).join(' ');
+ok(/display: block/.test(overlay), 'on paper the printout is a plain block, so a Page break works in Firefox too');
+
+// Blocks can be picked for a printout while the whole page is printed: none of that is for paper.
+const gone = print.filter(([, b]) => /display: none !important/.test(b)).flatMap(([h]) => selectors(h));
+for (const s of ['.ap-tray', '.ap-block__pick']) ok(gone.includes(s), `${s} stays off the paper`);
+ok(print.some(([h, b]) => h === '.ap-block' && /outline: none !important/.test(b)), 'and so does the ring around a picked block');
+
 console.log(`print layout: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
