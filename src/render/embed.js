@@ -106,6 +106,6 @@ export function renderEmbed(block) {
     title: tr('Custom embed'),
     loading: 'lazy',
   });
-  if (withGrist) attachNestedFrame(iframe, { blockId: block.id, table: c.table || null, mappings: c.mappings || {} });
+  if (withGrist) attachNestedFrame(iframe, { blockId: block.id, copyOf: c.copyOf, table: c.table || null, mappings: c.mappings || {} });
   return el('div', { class: 'ap-card ap-embed', dataset: { blockId: block.id } }, [iframe]);
 }

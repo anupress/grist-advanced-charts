@@ -166,7 +166,7 @@ const block = (type, split, extra = {}) => ({ id: 'b1', type, span: 4, config: {
   ok('a split dropped with the table also drops a target that needed it', /if \(wb\.config\.targetMode === 'ref'\) wb\.config\.targetMode = 'manual';/.test(editor));
   const css = readFileSync(_resolve(ROOT, 'src/styles/site.css'), 'utf8');
   ok('the copies flow in a twelve-column grid', /\.ap-split__grid \{ display: grid; grid-template-columns: repeat\(12, 1fr\)/.test(css));
-  ok('and reflow on narrow screens', /\.ap-split__cell\[data-span="3"\], \.ap-split__cell\[data-span="4"\] \{ grid-column: span 6; \}/.test(css));
+  ok('and reflow on narrow screens, not on paper', /\.ap-split__cell\[data-span="3"\]:where\(:not\(\.ap-sheet \*\)\), \.ap-split__cell\[data-span="4"\]:where\(:not\(\.ap-sheet \*\)\) \{ grid-column: span 6; \}/.test(css));
   ok('on paper a copy is never narrower than a third of the sheet', /\.ap-sheet \.ap-split__cell\[data-span="3"\] \{ grid-column: span 4; \}/.test(css));
   const printout = readFileSync(_resolve(ROOT, 'src/print/printout.js'), 'utf8');
   ok('a split block takes the whole sheet width unless the printout chose one', /else if \(splitOf\(b\)\) b\.span = 12;/.test(printout));

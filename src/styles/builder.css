@@ -118,7 +118,8 @@
 /* drag handle / add buttons on blocks */
 .is-editing .ap-block { position: relative; }
 .ap-block__tools { position: absolute; top: 8px; right: 8px; display: none; gap: 4px; z-index: 5; }
-.is-editing .ap-block:hover .ap-block__tools { display: flex; }
+/* The hovered block's own buttons, and those of the section around it: not every cell's at once. */
+.is-editing .ap-block:hover > .ap-block__tools { display: flex; }
 .ap-block__tools .ap-btn { box-shadow: var(--ap-shadow); }
 .ap-drag-handle { cursor: grab; }
 .ap-sortable-ghost { opacity: .4; }
@@ -516,6 +517,9 @@
 .ap-gridblock__add { flex: 1; appearance: none; -webkit-appearance: none; background: transparent; border: 0; border-radius: inherit; color: var(--ap-text-mute); font: inherit; font-size: var(--ap-fs-sm); font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .ap-gridblock__add:hover { color: var(--ap-link); background: color-mix(in srgb, var(--ap-primary) 6%, transparent); }
 .is-editing .ap-block--nested .ap-block__tools { top: 6px; right: 6px; }
+/* A section's own buttons sit on its dashed frame. They used to lie on top of those of the block in
+   the last cell, and Delete on that block deleted the whole section (3.24.0). */
+.is-editing .ap-block:has(> .ap-gridblock:not(.ap-gridblock--titled)) > .ap-block__tools { top: -30px; }
 
 /* ---- "Add Section": layout tiles above the element list ---- */
 .ap-laytiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -526,6 +530,36 @@
 .ap-laytile__glyph--icon { display: flex; align-items: center; justify-content: center; color: var(--ap-primary); }
 .ap-laytile__name { font-size: var(--ap-fs-sm); font-weight: 700; }
 .ap-laytile__desc { font-size: 11px; color: var(--ap-text-mute); }
+
+/* ---- Move panel: a page as a list, with every place the block can go as something to click ----
+   Colour marks those places and nothing else; the block itself is dashed and says so in words. */
+.ap-move__intro { font-size: 13px; margin: 0 0 12px; overflow-wrap: anywhere; color: var(--ap-text-soft); }
+.ap-move { display: grid; gap: 4px; }
+.ap-move__item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; padding: 9px 12px; }
+.ap-move > .ap-move__item, .ap-move__section { border: 1px solid var(--ap-border); border-radius: 10px; }
+.ap-move .is-this { border: 1px dashed var(--ap-text-mute); background: var(--ap-bg-soft); }
+.ap-move__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ap-fs-sm); font-weight: 600; color: var(--ap-text); }
+.ap-move__kind, .ap-move__tag { flex: none; font-size: 12px; color: var(--ap-text-soft); }
+.ap-move__tag { font-weight: 700; }
+.ap-move button { appearance: none; -webkit-appearance: none; font-family: inherit; color: var(--ap-link); cursor: pointer; }
+.ap-move button:focus-visible { outline: none; box-shadow: var(--ap-ring); }
+.ap-move__gap { display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; }
+.ap-move__gap::before, .ap-move__gap::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--ap-primary) 32%, var(--ap-surface)); }
+.ap-move__gap, .ap-move__go { font-size: 12px; font-weight: 600; }
+.ap-move__cells { display: grid; grid-auto-rows: minmax(54px, auto); gap: 6px; padding: 0 10px 10px; }
+.ap-move__cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 6px; border: 1px solid var(--ap-border); border-radius: 8px; background: var(--ap-surface); text-align: center; }
+.ap-move__cell .ap-move__name { max-width: 100%; font-size: 12px; }
+.ap-move__cell .ap-move__tag { font-size: 11px; }
+.ap-move__cell.is-free { border: 1px dashed color-mix(in srgb, var(--ap-primary) 55%, var(--ap-surface)); }
+.ap-move__gap:hover, .ap-move button.ap-move__cell:hover { background: color-mix(in srgb, var(--ap-primary) 10%, var(--ap-surface)); }
+.ap-move button.ap-move__cell:hover { border-color: var(--ap-primary); }
+.ap-move__none { font-size: 13px; margin: 8px 0 0; color: var(--ap-text-soft); }
+/* The block that has just moved: a ring that fades, so the eye finds it on its new page. Beside the
+   animation a block of the page comes in with (site.css), or that one would start over afterwards. */
+.is-editing .ap-block { scroll-margin-top: 72px; }
+.is-editing .ap-block.is-moved { border-radius: var(--ap-radius); animation: ap-fade-up .5s var(--ap-ease) both, ap-moved 1.8s var(--ap-ease) both; }
+.is-editing .ap-gridblock__cell > .ap-block.is-moved { animation: ap-moved 1.8s var(--ap-ease) both; }
+@keyframes ap-moved { 0%, 60% { box-shadow: 0 0 0 3px var(--ap-primary); } 100% { box-shadow: 0 0 0 3px transparent; } }
 
 /* ---- History panel ---- */
 .ap-histlist { display: flex; flex-direction: column; gap: 6px; }

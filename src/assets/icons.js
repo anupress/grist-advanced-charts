@@ -25,6 +25,7 @@ export const ICONS = {
   menu: S('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   chevron: S('<path d="m6 9 6 6 6-6"/>'),
   arrowUp: S('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  move: S('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
   arrowDown: S('<path d="M12 5v14M6 13l6 6 6-6"/>'),
   palette: S('<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-.4-.2-.7-.4-1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8Z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/><circle cx="17" cy="11" r="1"/>'),
   layout: S('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>'),

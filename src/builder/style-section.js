@@ -5,9 +5,10 @@
 // and leaves `block.config` alone, which is what keeps it from disturbing any block's own
 // behaviour: nothing here is read by a block renderer, only by the wrapper around it.
 //
-// Two shapes: inside a Grid block's cell the block can span columns and rows of that grid and
-// align itself in its cell; on the page it can span rows of the twelve-column layout. Everything
-// else (spacing, look, visibility, id/class/z-index) is the same in both places.
+// Two shapes: inside a Grid block's cell the block can span rows of that grid and align itself in
+// its cell; on the page it can span rows of the twelve-column layout. Everything else (spacing, look,
+// visibility, id/class/z-index) is the same in both places. How many columns a block takes in a cell
+// is `style.colSpan` too, but its control is the Block width row every editor has.
 
 import { el, clone } from '../util.js';
 import { field, textInput, segmented, subhead, checkboxRow, colorInput, ghostBtn } from './ui.js';
@@ -53,9 +54,11 @@ function boxInputs(box, onChange, max) {
  */
 export function layoutStyleSection(wb, ctx, refresh) {
   const inGrid = ctx?.inGrid && typeof ctx.inGrid === 'object' ? ctx.inGrid : null;
-  let st = clone(wb.style && typeof wb.style === 'object' ? wb.style : {});
+  let { colSpan: _width, ...st } = clone(wb.style && typeof wb.style === 'object' ? wb.style : {});
   const commit = () => {
-    if (hasStyle(st)) wb.style = clone(st); else delete wb.style;
+    // The Block width row writes to the same object, so its value is read when it is needed.
+    const next = { ...clone(st), ...(wb.style?.colSpan ? { colSpan: wb.style.colSpan } : {}) };
+    if (hasStyle(next)) wb.style = next; else delete wb.style;
     if (typeof refresh === 'function') refresh();
   };
   const set = (key, v) => { if (v === null || v === undefined || v === '' || v === false) delete st[key]; else st[key] = v; commit(); };
@@ -74,8 +77,6 @@ export function layoutStyleSection(wb, ctx, refresh) {
 
     parts.push(subhead(inGrid ? tr('Place in the section') : tr('Place on the page')));
     if (inGrid) {
-      parts.push(field(tr('Column span'), segmented(spanOptions(inGrid.cols), st.colSpan || 1, (v) => set('colSpan', v === 1 ? null : v)),
-        tr('How many of this section\'s {cols} columns the block takes.', { cols: inGrid.cols })));
       parts.push(field(tr('Row span'), segmented(spanOptions(inGrid.rows), st.rowSpan || 1, (v) => set('rowSpan', v === 1 ? null : v)),
         tr('How many of this section\'s {rows} rows the block takes.', { rows: inGrid.rows })));
       parts.push(field(tr('Align in cell'), segmented(ALIGNS.map((a) => ({ value: a, label: ALIGN_LABELS[a] })), st.alignSelf || 'stretch', (v) => set('alignSelf', v === 'stretch' ? null : v)),

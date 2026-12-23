@@ -96,7 +96,7 @@ export function renderSite(opts) {
       // the block fighting the person configuring it.
       slicers: editing ? null : { refresh: (slicer) => refreshTabs(tab.id, slicerKey(slicer)) },
       edit: editing ? {
-        active: true, onEditBlock: edit?.onEditBlock, onDeleteBlock: edit?.onDeleteBlock, onAddInGrid: edit?.onAddInGrid } : null };
+        active: true, onEditBlock: edit?.onEditBlock, onMoveBlock: edit?.onMoveBlock, onDeleteBlock: edit?.onDeleteBlock, onAddInGrid: edit?.onAddInGrid } : null };
     // A block inside a Grid block is narrowed by the same slicers, on its own terms: a chart of
     // Sales in a cell answers the Region chips exactly as it would on the page.
     shared.cellContext = (child) => ({ ...shared, nested: true, provider: filteredProvider(provider, slicersFor(child, tab)) });

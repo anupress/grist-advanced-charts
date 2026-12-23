@@ -11,9 +11,11 @@ import { tablesInConfig } from '../data/provider.js';
 import { openBlockEditor } from './block-editor.js';
 import { newBlock } from './new-block.js';
 import { findBlockIn, flattenBlocks, emptyCells } from '../data/grid.js';
+import { moveBlock, addToCell, takeOut } from '../data/move.js';
 import { joinChosenSlicers } from '../data/slicer.js';
 import { openGuidedWizard } from './wizard.js';
 import { openBlockChooser } from './chooser.js';
+import { openMovePanel } from './move-panel.js';
 import { openTemplatePicker } from './template-picker.js';
 import { makeBlocksSortable, makeTabsSortable, makePagesSortable } from './dnd.js';
 import { openDrawer, closeDrawer, field, textInput, selectInput, checkboxRow, segmented, colorInput, subhead, divider, primaryBtn, ghostBtn } from './ui.js';
@@ -137,8 +139,10 @@ function findBlock(blockId) {
   }
   return null;
 }
-// Put a block where another one is, or was.
-function placeBlock(found, nb) {
+// Put the edited block where the old one is now. The page can still be clicked while a panel is open,
+// and a Delete or a drag there gives other blocks other places. One deleted meanwhile stays deleted.
+function replaceBlock(blockId, nb) {
+  const found = findBlock(blockId); if (!found) return;
   if (found.parent) found.parent.config.cells[found.idx] = nb;
   else found.tab.blocks[found.idx] = nb;
 }
@@ -157,6 +161,7 @@ function rerender() {
       onEditFooter: openFooterPanel,
       onEditHero: openHeroEditor,
       onEditBlock: editBlock,
+      onMoveBlock: chooseNewPlace,
       onDeleteBlock: deleteBlock,
       onAddBlock: chooseNewBlock,
       onAddInGrid: addBlockInGrid,
@@ -429,22 +434,50 @@ function editBlock(blockId) {
   const found = findBlock(blockId); if (!found) return;
   // inGrid tells the editor's layout section how many columns and rows a cell block can span.
   const inGrid = found.parent ? { cols: found.parent.config?.cols || 1, rows: found.parent.config?.rows || 1 } : null;
-  openBlockEditor(found.block, { provider, site: working, tabId: found.tab.id, inGrid, onApply: (nb) => { delete nb.__isNew; placeBlock(found, nb); mark(tr('Edited {type}', { type: nb.type })); rerender(); } });
+  openBlockEditor(found.block, { provider, site: working, tabId: found.tab.id, inGrid, onApply: (nb) => { delete nb.__isNew; replaceBlock(blockId, nb); mark(tr('Edited {type}', { type: nb.type })); rerender(); } });
 }
 function deleteBlock(blockId) {
   const found = findBlock(blockId); if (!found) return;
-  // A deleted cell stays a cell: the grid keeps its shape and the cell goes back to empty.
-  if (found.parent) found.parent.config.cells[found.idx] = null;
+  // A deleted cell stays a cell: the grid keeps its shape and the cell goes back to empty. The other
+  // blocks stay where they are seen, also beside one that took several cells.
+  if (found.parent) takeOut(found.parent, blockId);
   else found.tab.blocks.splice(found.idx, 1);
   mark(tr('Deleted {type}', { type: found.block.type })); rerender();
 }
+// The Move button on a block: the panel offers the places, data/move.js does the moving. One step to
+// undo, whichever pages it touches.
+function chooseNewPlace(blockId) {
+  const found = findBlock(blockId); if (!found) return;
+  openMovePanel({ site: working, block: found.block, tabId: found.tab.id, onMove: (to) => {
+    closeDrawer();
+    const done = moveBlock(working, blockId, to); if (!done) return;
+    // On a new page it joins the slicers there that pick their blocks by hand, as a new block does.
+    // Not the ones that came along in the same section: they know it, and may leave it out on purpose.
+    for (const { block, tab } of done.arrived) {
+      const came = new Set(flattenBlocks([block]));
+      joinChosenSlicers(block, { blocks: flattenBlocks(tab.blocks).filter((b) => b.type === 'slicer' && !came.has(b)) }, provider);
+    }
+    activeTabId = done.tab.id;
+    mark(tr('Moved {type}', { type: found.block.type })); rerender(); showMoved(blockId);
+    if (done.arrived.length) toast(tr('Moved to “{page}”', { page: done.tab.title || tr('Untitled page') }), 'ok');
+  } });
+}
+// Where it went: scrolled into view, with a ring around it for a moment.
+function showMoved(id) {
+  const at = [...root.querySelectorAll('.ap-tabpanel:not([hidden]) .ap-block[data-block-id]')].find((b) => b.dataset.blockId === id);
+  if (!at) return;
+  const { top, bottom, height } = at.getBoundingClientRect();
+  if (top < 72 || bottom > window.innerHeight) at.scrollIntoView({ block: height > window.innerHeight - 160 ? 'start' : 'center' });
+  at.classList.add('is-moved');
+  setTimeout(() => at.classList.remove('is-moved'), 1800);
+}
 // The Add button in an empty cell of a Grid block. Same chooser and same editors as the page's
 // Add Element, landing in the cell instead of at the end of the page. One level only: the chooser
-// does not offer a grid here.
-function addBlockInGrid(gridId, cell) {
+// does not offer a grid here. `place` is where the button is seen, counted as in laidOutCells.
+function addBlockInGrid(gridId, place) {
   const found = findBlock(gridId); if (!found || found.block.type !== 'grid') return;
   const grid = found.block;
-  const put = (nb) => { delete nb.__isNew; (grid.config.cells ||= [])[cell] = nb; joinChosenSlicers(nb, found.tab, provider); mark(tr('Added {type} to a cell', { type: nb.type })); rerender(); };
+  const put = (nb) => { delete nb.__isNew; addToCell(grid, place, nb); joinChosenSlicers(nb, found.tab, provider); mark(tr('Added {type} to a cell', { type: nb.type })); rerender(); };
   const inGrid = { cols: grid.config?.cols || 1, rows: grid.config?.rows || 1 };
   openBlockChooser({
     exclude: ['grid', 'pagebreak'], title: tr('Add to this cell'),

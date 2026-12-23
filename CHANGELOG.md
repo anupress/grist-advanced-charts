@@ -3,6 +3,43 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.0 — Blocks that move, and paper that matches the preview
+
+Asked for on the Grist community forum, for printed manuals.
+
+- **Block width in a section.** A block in a section can take 1 to 4 of its columns. It uses up the
+  empty cells beside it, so a text of two columns and a picture of one share the row of a 3 × 1
+  section. The setting was greyed out there before, and replaces "Column span" under "Layout & style".
+- **Move a block.** Each block has a Move button in the editor. Click a place on this page or another
+  page, or a cell of a section. If the cell is filled, the two blocks change places.
+- **Image size.** A picture can take 75, 50 or 25% of its block's width. The new fit "Original shape"
+  shows it without the 16:10 frame.
+- **Paper matches the preview.** Sections with 3 or 4 columns no longer print two blocks to a row, and
+  copies of a split chart at width M no longer print one to a row. An invoice keeps its header and
+  addresses side by side, so a short one fits on one page. A block with a side margin stays on
+  the page.
+- **Counters print their number.** A counter nobody had scrolled to printed its start value, often 0.
+- **No empty pages.** If the browser was too busy to draw while the printout opened, the blocks could be
+  missing on paper, with only the header there.
+- **Pictures from Grist print.** A picture from an attachment column stayed empty in a printout. In a
+  Repeat printout, each record now shows its own picture.
+- **Margins in German and French.** With the widget in German or French, a block's margin and padding
+  did nothing.
+- **The right buttons.** In the editor, the buttons on the block in a section's top right cell belonged
+  to the section. Delete there removed the whole section.
+- **The right cell.** In a section with a wide block, a new block could land in another cell than the
+  one you clicked.
+- **Copies of their own.** On a page made with "Save as a page", editing a block inside a section
+  changed the same block on the original page. Copies that were saved before are separated as well.
+- **No lost blocks.** If you deleted a block while the editor of a block beside it was open, Apply
+  could overwrite a third one. Trying a smaller section size and going back dropped blocks.
+- **What changes on existing dashboards.** Sections with 3 or 4 columns print with those columns on
+  every paper size, so their blocks come out narrower than before. A section that needed an extra row
+  because of a block over several columns closes up. In every other section the blocks stay where they
+  were, but in a widget of 900 pixels or less such a block now takes a full row. In German and French,
+  margins and padding that were set before now show. A block hidden on tablets prints when you add it
+  to a printout.
+
 ## 3.23.0 — Only some rows, and groups that keep their colours
 
 Asked for in GitHub issue 15.

@@ -21,11 +21,13 @@
 
 import { el, clone, uid, toast } from '../util.js';
 import { flattenBlocks } from '../data/grid.js';
+import { copiesOf } from '../data/move.js';
 import { bindTokens, displayRow, recordProvider, pageVars, fillText, OWN_ROW } from '../data/record.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
 import { mountMaps, settleMapsForPrint } from '../render/map.js';
 import { mountCounters } from '../render/counter.js';
+import { mountAttachmentImages, settleImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { planPages } from './pages.js';
@@ -64,6 +66,7 @@ const DEFAULT_MARGIN_MM = 12;
 const MIN_PAGE_MM = 10;
 const MAX_PAGE_MM = 1200;   // a continuous roll is still finite; this stops a typo asking for a mile
 const MAX_MARGIN_MM = 40;
+const NARROW_MM = 140;      // the printable width of A5 is 124mm, of A4 186mm
 
 const clampPage = (v, fallback) => {
   const n = Number(v);
@@ -173,8 +176,9 @@ export { displayRow };
  *
  * The Invoice block already selects its row by id, so batch invoicing needs nothing from that
  * renderer — it just gets told which row it is this time. So does a QR code block reading the
- * repeated table. Text, captions and titles interpolate %Column tokens against the row (data/
- * record.js), inside a Grid block too; `base` supplies values the row has no column for.
+ * repeated table, and an Image block showing one of its attachments: the row's own picture, not the
+ * one row picked in the editor. Text, captions and titles interpolate %Column tokens against the row
+ * (data/record.js), inside a Grid block too; `base` supplies values the row has no column for.
  */
 export function bindBlockToRow(block, row, columns = null, base = {}) {
   const b = clone(block);
@@ -182,6 +186,7 @@ export function bindBlockToRow(block, row, columns = null, base = {}) {
     const c = x.config || (x.config = {});
     if (x.type === 'invoice') c.rowId = row.id;
     else if (x.type === 'qrcode' && c.mode === 'data' && c.table === state.repeat.table) c.rowId = row.id;   // this row's own code, not the whole set again
+    else if (x.type === 'image' && c.mode === 'attachment' && c.ref?.table === state.repeat.table) c.ref = { ...c.ref, row: row.id };
   }
   return bindTokens(b, { ...base, ...(columns ? displayRow(row, columns) : row) });
 }
@@ -432,6 +437,9 @@ export function openLayout(opts) {
   // redraw that every option change triggers; see toggleOptions.
   let openOpts = null;
 
+  // Which screen this is, for blocks inside a section that are hidden on some (site.css, visibility).
+  const screenNow = () => (matchMedia('(max-width: 640px)').matches ? 'phone' : matchMedia('(max-width: 1024px)').matches ? 'tablet' : 'desktop');
+
   // The outer sheet is the paper; `sheet` below is the printable area inside its margins. Both
   // have to follow the paper choice — setting only the inner one left the page still A4-shaped
   // while its contents and page count had already switched to Letter.
@@ -449,6 +457,10 @@ export function openLayout(opts) {
     // 61mm of room, so every block hung 24mm off the right edge of the paper.
     paperEl.style.padding = margin + 'mm';
     sheet.style.width = contentMm + 'mm';
+    // Below this an invoice's sender and recipient no longer fit beside each other.
+    paperEl.classList.toggle('is-narrow', contentMm < NARROW_MM);
+    paperEl.dataset.screen = screenNow();
+    paperEl.style.setProperty('--ap-page-h', (paper.h - margin * 2) + 'mm');
     sheet.replaceChildren();
 
     if (!count()) {
@@ -514,6 +526,7 @@ export function openLayout(opts) {
           const read = (block) => {
             if (block.type === 'invoice') return provider;
             const page = filteredProvider(provider, slicersFor(block, found.tab));
+            if (block.type === 'image') return page;   // one picked cell, not a table to narrow
             return state.repeat.linked !== false ? recordProvider(page, state.repeat.table, row, { own: OWN_ROW.has(block.type) }) : page;
           };
           const c = { ...ctx, provider: read(found.block) };
@@ -584,10 +597,13 @@ export function openLayout(opts) {
    * inactive Grist tab, a backgrounded preview), which would leave the sheet un-paginated and the
    * page count blank for exactly the users least able to work out why.
    */
+  let draws = 0;
+  let pictures = Promise.resolve(0);   // settles once every picture on the sheet is there
   function finishDraw(records, across) {
+    const mine = ++draws;
     setTimeout(() => {
-      try { mountCharts(sheet); mountMaps(sheet); mountCounters(sheet); mountCountdowns(sheet); } catch { /* a block that will not mount still prints its card */ }
-      setTimeout(() => {
+      try { mountCharts(sheet); mountMaps(sheet); mountCounters(sheet, { atOnce: true }); mountCountdowns(sheet); } catch { /* a block that will not mount still prints its card */ }
+      const measure = () => {
         // One record per page is a decision, not a measurement, so it is counted rather than
         // paginated — the break is forced in CSS and the ruler would only agree with itself.
         const pages = (records && state.repeat.pageEach)
@@ -599,7 +615,12 @@ export function openLayout(opts) {
           : '';
         const sheets = trn('{count} page of {paper}', '{count} pages of {paper}', pages, { paper: paperOf().label });
         pageInfo.textContent = `${blocks}${per} · ${sheets}` + leftOutNote();
-      }, 140);
+      };
+      setTimeout(measure, 140);
+      // A picture that keeps its own shape has no height before it has loaded, so one that comes
+      // later moves the page breaks. Pictures from a Grist attachment always come later.
+      pictures = mountAttachmentImages(sheet).then(() => settleImages(sheet));
+      pictures.then((late) => { if (late && mine === draws) measure(); });
     }, 0);
   }
 
@@ -895,7 +916,9 @@ export function openLayout(opts) {
     const wasLabel = label?.textContent;
     printBtn.disabled = true;
     if (label) label.textContent = tr('Preparing…');
-    try { await settleMapsForPrint(sheet); } catch { /* print anyway; a grey tile beats no print */ }
+    // The same for pictures: one from a Grist attachment is fetched when the sheet is drawn.
+    const enough = new Promise((done) => setTimeout(done, 6000));
+    try { await Promise.all([settleMapsForPrint(sheet), Promise.race([pictures, enough])]); } catch { /* print anyway; a grey tile beats no print */ }
     printBtn.disabled = false;
     if (label && wasLabel) label.textContent = wasLabel;
 
@@ -914,14 +937,14 @@ export function openLayout(opts) {
         if (!f || !isPrintable(f.block)) continue;
         // "Start on a new page" is a Page break on the saved page
         if (optsFor(id).newPage && blocks.length && blocks.at(-1).type !== 'pagebreak') blocks.push({ id: uid('blk'), type: 'pagebreak', span: 12, config: {} });
-        blocks.push({ ...clone(f.block), id: uid('blk') });   // new ids: the originals still live on their own pages
+        blocks.push(f.block);
       }
       if (!blocks.length) { toast(tr('Nothing selected to save.'), 'err'); return; }
       onSaveLayout({
         id: uid('tab'),
         title: tr('Printout'),
         hero: { enabled: false },
-        blocks,
+        blocks: copiesOf(blocks),   // the originals still live on their own pages
       });
       close();
       toast(tr('Saved as a new page. It behaves like any other — rename it, or hide it from the menu.'), 'ok');

@@ -9,7 +9,8 @@
 // Three targets, because the wrapper and the card do different jobs: the wrapper (`.ap-block`) is
 // the grid item on the page, so it takes margin, order, row span and visibility; the card inside it
 // takes padding, background, border and shadow, which the page's own card styles already live on;
-// and inside a Grid block the cell is the grid item, so spans and alignment go there.
+// and inside a Grid block the cell is the grid item, so its alignment goes there. How many cells the
+// block takes, and which comes first, is the grid's own business (data/grid.js, laidOutCells).
 
 import { tr, trn } from '../i18n.js';
 
@@ -27,7 +28,9 @@ const px = (v, max) => { const n = num(v, max); return n === null || n === 0 ? n
 const sides = (box, max) => {
   const out = {};
   if (!box || typeof box !== 'object') return out;
-  for (const [k, prop] of [['t', tr('Top')], ['r', tr('Right')], ['b', tr('Bottom')], ['l', tr('Left')]]) {
+  // CSS words, never translated: "marginOben" is no property, and until 3.24.0 every margin and
+  // padding was lost in a German or French interface.
+  for (const [k, prop] of [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']]) {
     const v = px(box[k], max);
     if (v) out[prop] = v;
   }
@@ -58,13 +61,9 @@ export function styleFor(style, { nested = false } = {}) {
   if (minH) inner.minHeight = minH;
 
   const rowSpan = num(s.rowSpan, MAX_SPAN, 1);
-  const colSpan = num(s.colSpan, MAX_SPAN, 1);
   const order = num(s.order, 99, -99);
   if (nested) {
-    if (colSpan && colSpan > 1) cell.gridColumn = `span ${Math.round(colSpan)}`;
-    if (rowSpan && rowSpan > 1) cell.gridRow = `span ${Math.round(rowSpan)}`;
     if (ALIGNS.includes(s.alignSelf) && s.alignSelf !== 'stretch') cell.alignSelf = s.alignSelf;
-    if (order) cell.order = String(Math.round(order));
   } else {
     if (rowSpan && rowSpan > 1) wrap.gridRow = `span ${Math.round(rowSpan)}`;
     if (order) wrap.order = String(Math.round(order));

@@ -1,6 +1,8 @@
 // The per-block layout/style options, held against the CSS they must produce. What matters: an
-// absent style changes nothing, every number is clamped, a span goes on the cell inside a grid but
-// on the wrapper on the page, and ids and classes cannot smuggle in anything but a name.
+// absent style changes nothing, every number is clamped, a row span goes on the wrapper on the page
+// and is left to the section inside one (tests/move.test.mjs), the interface language changes no
+// style, and ids and classes cannot smuggle in anything but a name.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -26,13 +28,29 @@ ok(hasStyle({ minHeight: 260 }), 'hasStyle sees a set value');
 ok(styleFor({ minHeight: 99999 }).inner.minHeight === MAX_MIN_HEIGHT + 'px', 'min-height clamps');
 ok(styleFor({ margin: { t: 9999 } }).wrap.marginTop === MAX_SPACING + 'px', 'margin clamps');
 
-// Spans: on the page the wrapper spans rows; in a cell the cell spans both ways.
+// A margin is CSS, not interface text: until 3.24.0 its sides went through the dictionary, and a
+// German or French interface lost every margin and padding.
+{
+  const i18n = await import(pathToFileURL(join(ROOT, 'src/i18n.js')).href);
+  for (const lang of ['de', 'fr']) {
+    const dict = JSON.parse(readFileSync(join(ROOT, `src/i18n/${lang}.json`), 'utf8'));
+    i18n.registerLanguage(lang, dict); i18n.setLanguage(lang);
+    ok(i18n.tr('Top') !== 'Top', `${lang}: "Top" is translated in the interface`);
+    const r = styleFor({ margin: { t: 4, r: 8, b: 12, l: 16 }, padding: { t: 1, r: 2, b: 3, l: 4 } });
+    ok(JSON.stringify(r.wrap) === '{"marginTop":"4px","marginRight":"8px","marginBottom":"12px","marginLeft":"16px"}', `${lang}: the four margins (got ${JSON.stringify(r.wrap)})`);
+    ok(JSON.stringify(r.inner) === '{"paddingTop":"1px","paddingRight":"2px","paddingBottom":"3px","paddingLeft":"4px"}', `${lang}: the four paddings (got ${JSON.stringify(r.inner)})`);
+  }
+  i18n.setLanguage('en');
+}
+
+// Spans: on the page the wrapper spans rows. In a section the spans and the order belong to the
+// layout of the whole section (data/grid.js), so the cell takes only the alignment.
 const top = styleFor({ rowSpan: 2, colSpan: 2, alignSelf: 'center', order: 3 });
 ok(top.wrap.gridRow === 'span 2' && !('gridColumn' in top.wrap) && top.wrap.order === '3' && empty(top.cell), 'page block: row span and order on the wrapper, column span ignored');
 const cellS = styleFor({ rowSpan: 2, colSpan: 3, alignSelf: 'center', order: -2 }, { nested: true });
-ok(cellS.cell.gridColumn === 'span 3' && cellS.cell.gridRow === 'span 2' && cellS.cell.alignSelf === 'center' && cellS.cell.order === '-2' && empty(cellS.wrap), 'cell block: spans, alignment and order on the cell');
+ok(JSON.stringify(cellS.cell) === '{"alignSelf":"center"}' && empty(cellS.wrap), `cell block: only the alignment on the cell (got ${JSON.stringify(cellS.cell)})`);
 ok(!('gridRow' in styleFor({ rowSpan: 1 }).wrap) && !('alignSelf' in styleFor({ alignSelf: 'stretch' }, { nested: true }).cell), 'span 1 and stretch are defaults, not written');
-ok(styleFor({ colSpan: 40 }, { nested: true }).cell.gridColumn === 'span 4', 'spans clamp to 4');
+ok(styleFor({ rowSpan: 40 }).wrap.gridRow === 'span 4', 'spans clamp to 4');
 ok(!('alignSelf' in styleFor({ alignSelf: 'sideways' }, { nested: true }).cell), 'an unknown alignment is ignored');
 
 // Look.

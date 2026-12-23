@@ -14,6 +14,7 @@ import { renderBlock, mountCharts, groupRows } from '../render/blocks.js';
 import { mountMaps, detectLatLon, geoProperties, areaColors, areaSteps } from '../render/map.js';
 import { mountCounters } from '../render/counter.js';
 import { mountAttachmentImages } from '../render/media-mount.js';
+import { IMAGE_SIZES } from '../render/image.js';
 import { guessQrColumns, QR_MAX, QR_LIMIT } from '../render/qrcode.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
@@ -21,7 +22,7 @@ import { affectedBlocks, slicerOptions, columnChoices, parseRange, rangeKey, ran
 import { rangeInputs } from '../render/slicer.js';
 import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
 import { onlyOf, ownRows } from '../data/own-rows.js';
-import { normalizeGrid, resizeCells, flattenBlocks, GRID_MIN, GRID_MAX } from '../data/grid.js';
+import { normalizeGrid, resizeCells, flattenBlocks, laidOutCells, seenIn, cellsFrom, cellSpan, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
 import { currentSeriesColors, THEME_COLORS } from '../theme/apply.js';
 import { openDataEditor } from './data-editor.js';
@@ -43,16 +44,21 @@ function openEditor(title, body, footer, wb, ctx, refresh) {
 
 const SPANS = [{ value: 3, label: 'XS' }, { value: 4, label: 'S' }, { value: 6, label: 'M' }, { value: 8, label: 'L' }, { value: 12, label: tr('Full') }];
 
-// The Block width row. On the page it is the simple control it always was. Inside a Grid cell the
-// cell decides the width, so the chips are shown disabled with the reason, and Column span under
-// Layout & style is the control that applies there. Disabled rather than hidden: a person who
-// knows the row from every other editor should find it, and read why it is off.
+// The Block width row. On the page it is a share of the page. Inside a section it is a number of the
+// section's columns, kept in `style.colSpan`: until 3.24.0 the row was greyed out there and pointed to
+// a Column span further down, which a person looking for the width did not find (asked on the Grist
+// community forum by someone building manuals: a two-column text beside a one-column picture).
 function widthField(wb, ctx, def) {
-  const seg = segmented(SPANS, wb.span || def, (v) => { wb.span = v; });
-  if (!ctx?.inGrid) return field(tr('Block width'), seg);
-  seg.classList.add('is-disabled');
-  seg.querySelectorAll('.ap-chip').forEach((c) => { c.disabled = true; c.tabIndex = -1; c.setAttribute('aria-disabled', 'true'); });
-  return field(tr('Block width'), seg, tr('Inside a section the cell sets the width. To take more cells, use Column span under Layout & style below.'));
+  const { cols } = ctx?.inGrid || {};
+  if (!cols) return field(tr('Block width'), segmented(SPANS, wb.span || def, (v) => { wb.span = v; }));
+  const { w } = cellSpan(wb, cols, 1);
+  const options = Array.from({ length: cols }, (_, i) => ({ value: i + 1, label: trn('{count} column', '{count} columns', i + 1) }));
+  return field(tr('Block width'), segmented(options, w, (v) => {
+    const { colSpan, ...rest } = wb.style || {};
+    if (v > 1) wb.style = { ...rest, colSpan: v };
+    else if (Object.keys(rest).length) wb.style = rest; else delete wb.style;
+  }), cols > 1 ? tr('Of this section\'s {cols} columns. A wider block uses up the empty cells beside it.', { cols })
+    : tr('This section has one column. To add more, edit the section.'));
 }
 
 // Read by slicersFor (data/slicer.js). Only meaningful beside a slicer that always keeps one value.
@@ -1172,7 +1178,10 @@ function openImageEditor(block, ctx) {
     field(tr('Image source'), segmented([{ value: 'upload', label: tr('Upload my own') }, { value: 'attachment', label: tr('From my Grist data') }], wb.config.mode, (v) => { wb.config.mode = v; buildDyn(); refreshPreview(); })),
     dynHost,
     field(tr('Alt text (accessibility)'), textInput(wb.config.alt || '', (v) => { wb.config.alt = v; }, { placeholder: tr('Describe the image') })),
-    field(tr('Fit'), segmented([{ value: 'cover', label: tr('Fill & crop') }, { value: 'contain', label: tr('Show whole image') }], wb.config.fit || 'cover', (v) => { wb.config.fit = v; refreshPreview(); })),
+    field(tr('Image size'), segmented(IMAGE_SIZES.map((n) => ({ value: n, label: n === 100 ? tr('Full width') : `${n}%` })), wb.config.size || 100,
+      (v) => { if (v === 100) delete wb.config.size; else wb.config.size = v; refreshPreview(); }), tr('How much of the block\'s width the picture takes, on the page and in print.')),
+    field(tr('Fit'), segmented([{ value: 'cover', label: tr('Fill & crop') }, { value: 'contain', label: tr('Show whole image') }, { value: 'natural', label: tr('Original shape') }], wb.config.fit || 'cover', (v) => { wb.config.fit = v; refreshPreview(); }),
+      tr('The first two use a 16:10 frame. Original shape has no frame, so a tall picture makes a tall block.')),
     field(tr('Caption (optional)'), textInput(wb.config.caption || '', (v) => { wb.config.caption = v; refreshPreview(); }, { placeholder: tr('A short caption under the image') })),
     field(tr('Link (optional)'), linkTargetField(wb.config.link, ctx.site?.tabs, refreshPreview)),
     widthField(wb, ctx, 6),
@@ -1717,11 +1726,14 @@ function openGridEditor(block, ctx) {
   const refreshPreview = debounce(() => {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider: ctx.provider, config: ctx.site || {} }));
     mountCharts(previewHost); mountCounters(previewHost);
-    const filled = wb.config.cells.filter(Boolean).length, total = wb.config.cols * wb.config.rows;
+    const total = wb.config.cols * wb.config.rows, filled = total - laidOutCells(wb.config).filter((x) => !x.block).length;
     count.textContent = trn('{filled} of {count} cell hold a block. Fill the rest from the page: each empty cell has an Add button.', '{filled} of {count} cells hold a block. Fill the rest from the page: each empty cell has an Add button.', total, { filled });
   }, 150);
+  // Always from the section as it was opened, so that trying a smaller size and going back to a larger
+  // one keeps the blocks that did not fit in between.
+  const { cols: oldCols, rows: oldRows } = wb.config, oldCells = cellsFrom(seenIn(wb.config), oldCols, oldRows);
   const resize = (cols, rows) => {
-    const { cells, dropped } = resizeCells(wb.config.cells, wb.config.cols, wb.config.rows, cols, rows);
+    const { cells, dropped } = resizeCells(oldCells, oldCols, oldRows, cols, rows);
     wb.config.cols = cols; wb.config.rows = rows; wb.config.cells = cells;
     warn.textContent = dropped.length
       ? trn('{count} block no longer fits at this size and will be removed when you apply. Cancel keeps it.', '{count} blocks no longer fit at this size and will be removed when you apply. Cancel keeps them.', dropped.length)

@@ -4,6 +4,7 @@
 // all calls below talk only to the embedding Grist document.
 
 import { zoneOfType, toDayString } from './dates.js';
+import { SITE_VERSION, upgradeDesign } from '../data/upgrade.js';
 import { tr } from '../i18n.js';
 import {
   DEFAULT_DASHBOARD, DEFAULT_NAME, REGISTRY_KEY, POINTER_OPTION, isValidId, uniqueId,
@@ -178,15 +179,26 @@ export function firstAttachmentId(cellValue) {
 }
 
 // Resolve a raw attachment row id to live metadata + a FRESH, token-authed download URL.
-// Access tokens are short-lived — this is never cached; call it again each time you need the URL
-// (e.g. every render pass), and never persist the resolved `url` itself into saved config.
+// Access tokens are short-lived, so call this again each time you need the URL (e.g. every render
+// pass), and never persist the resolved `url` itself into saved config.
+//
+// One token serves the pictures of one drawing: a printout with a picture per record would ask for
+// hundreds at once. Grist's tokens last 15 minutes and this one is dropped after one.
+let _token = null;
+function accessToken() {
+  if (!_token || Date.now() - _token.at > 60000) {
+    const mine = _token = { at: Date.now(), got: g().docApi.getAccessToken({ readOnly: true }) };
+    Promise.resolve(mine.got).catch(() => { if (_token === mine) _token = null; });
+  }
+  return _token.got;
+}
 export async function resolveAttachmentById(attId) {
   if (!hasGrist() || attId == null) return null;
   try {
     const meta = await fetchMetaAttachments();
     const idx = (meta.id || []).indexOf(attId);
     if (idx < 0) return null;
-    const token = await g().docApi.getAccessToken({ readOnly: true });
+    const token = await accessToken();
     if (!token?.baseUrl || !token?.token) return null;
     return {
       id: attId,
@@ -405,7 +417,7 @@ export async function deleteDashboard(id) {
 
 /** Outside Grist, keep a design for the session so switching dashboards in the demo round-trips. */
 export function rememberConfig(configObj, id = _dashboard) {
-  try { mem.configs.set(id, JSON.parse(JSON.stringify(configObj))); } catch { /* not serialisable: nothing to keep */ }
+  try { mem.configs.set(id, JSON.parse(JSON.stringify({ ...configObj, version: SITE_VERSION }))); } catch { /* not serialisable: nothing to keep */ }
 }
 
 // ---- Table creation + config persistence (needs full access) ----
@@ -492,7 +504,7 @@ const revOf = (cfg) => { const r = Number(cfg?.[REV_KEY]); return isFinite(r) ? 
 
 /** Write a design. `dash` is the dashboard it belongs to; by default the one this widget shows. */
 export async function saveConfig(configObj, dash = _dashboard) {
-  const json = JSON.stringify({ ...configObj, [REV_KEY]: Date.now() });
+  const json = JSON.stringify({ ...configObj, version: SITE_VERSION, [REV_KEY]: Date.now() });
   if (!hasGrist()) { rememberConfig(configObj, dash); return false; }
   const KEY = configKeyFor(dash);
   // The widget option is only a fast render cache. Past a sensible size it stops being a good
@@ -698,7 +710,9 @@ async function loadFromTable(dash) {
  * before revisions existed scores 0, so the table wins that tie — which also means an old stale
  * option repairs itself on the next load rather than needing to be cleared by hand.
  */
-export async function loadConfig(dash = _dashboard) {
+export const loadConfig = async (dash = _dashboard) => upgradeDesign(await storedConfig(dash));
+
+async function storedConfig(dash) {
   if (!hasGrist()) { const m = mem.configs.get(dash); return m ? JSON.parse(JSON.stringify(m)) : null; }
   const [fromOption, fromTable] = await Promise.all([
     loadFromOption(dash).catch(() => null),

@@ -149,6 +149,24 @@ const keys = (g) => g.rows.map((r) => r.Key).sort();
 }
 
 {
+  // A design an older version saved is converted when it is read, wherever it was kept, and a save
+  // says which version it was made with (data/upgrade.js, tests/upgrade.test.mjs).
+  const old = { version: 1, tabs: [{ id: 't1', blocks: [{ id: 'g', type: 'grid', config: { cols: 3, rows: 2, cells: [{ id: 'h', type: 'text', config: {}, style: { colSpan: 3 } }, null, { id: 'i', type: 'image', config: {} }, null, null, null] } }] }] };
+  const cellOf = (c) => c.tabs[0].blocks[0].config.cells.findIndex((b) => b?.id === 'i');
+  const g = fakeGrist();
+  const b = await bridgeWith(g);
+  g.rows.push({ id: 99, Key: 'site', Value: JSON.stringify(old) });
+  eq('an old design in the table: the picture is in the cell it was seen in', cellOf(await b.loadConfig('site')), 4);
+  eq('reading writes nothing', JSON.parse(g.rows[0].Value).version, 1);
+  g.rows.length = 0; g.options.anupressSiteConfig = JSON.stringify(old);
+  eq('an old design in the widget option, too', cellOf(await b.loadConfig('site')), 4);
+  ok(await b.saveConfig(await b.loadConfig('site')), 'saved again');
+  eq('it carries the new version', JSON.parse(g.rows[0].Value).version, 2);
+  eq('and is not converted a second time', cellOf(await b.loadConfig('site')), 4);
+  ok(await b.saveConfig({ version: 1, tabs: [] }) && JSON.parse(g.rows[0].Value).version === 2, 'so does a template, whose file still says 1');
+}
+
+{
   // Outside Grist: the same calls work for the session.
   globalThis.window = globalThis; globalThis.self = globalThis; globalThis.top = globalThis; globalThis.location = { search: '' };
   delete globalThis.grist;

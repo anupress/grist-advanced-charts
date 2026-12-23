@@ -48,7 +48,7 @@ export function renderWidgetBlock(block, ctx) {
     title: c.title || tr('Nested widget'),
     allow: 'clipboard-read; clipboard-write',
   });
-  attachNestedFrame(iframe, { blockId: block.id, table: c.table || null, mappings: c.mappings || {} });
+  attachNestedFrame(iframe, { blockId: block.id, copyOf: c.copyOf, table: c.table || null, mappings: c.mappings || {} });
   return el('div', { class: 'ap-card ap-widget', dataset: { blockId: block.id } }, [iframe]);
 }
 

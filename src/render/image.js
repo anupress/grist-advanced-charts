@@ -30,15 +30,22 @@ function wrapLink(node, link, ctx) {
   return node;
 }
 
+/** How much of the block's width the picture takes, in percent. 100 is the picture edge to edge. */
+export const IMAGE_SIZES = [100, 75, 50, 25];
+const sizeOf = (c) => (IMAGE_SIZES.includes(Number(c.size)) ? Number(c.size) : 100);
+
 export function renderImage(block, ctx) {
   const c = block.config || {};
-  const fit = c.fit === 'contain' ? 'contain' : 'cover';
+  const size = sizeOf(c);
+  // 'cover' and 'contain' fill a 16:10 frame; 'natural' has no frame, so the block is as tall as the picture.
+  const fit = c.fit === 'contain' || c.fit === 'natural' ? 'contain' : 'cover';
   const mediaHost = el('div', { class: 'ap-image__media' });
 
   if (c.mode === 'attachment' && c.ref?.table && c.ref?.column && c.ref?.row != null) {
     const img = el('img', { alt: c.alt || '', style: { objectFit: fit } });
     markAttachmentImg(img, { provider: ctx.provider, table: c.ref.table, column: c.ref.column, row: c.ref.row });
-    img.addEventListener('ap-att-empty', () => mediaHost.replaceChildren(emptyState()));
+    // On paper a row without a picture leaves its place blank; "No image set yet" is for the screen.
+    img.addEventListener('ap-att-empty', () => { if (ctx.sheet) card.style.visibility = 'hidden'; else mediaHost.replaceChildren(emptyState()); });
     mediaHost.append(img);
   } else if (c.mode !== 'attachment' && c.imageData) {
     mediaHost.append(el('img', { src: c.imageData, alt: c.alt || '', style: { objectFit: fit } }));
@@ -46,8 +53,12 @@ export function renderImage(block, ctx) {
     mediaHost.append(emptyState());
   }
 
-  return el('div', { class: 'ap-card ap-image', dataset: { blockId: block.id } }, [
+  const card = el('div', { class: 'ap-card ap-image' + (c.fit === 'natural' ? ' ap-image--natural' : '') + (size < 100 ? ' is-smaller' : '') + (c.caption ? ' has-caption' : ''), dataset: { blockId: block.id } }, [
     wrapLink(mediaHost, c.link, ctx),
     c.caption ? el('div', { class: 'ap-image__caption', text: c.caption }) : null,
   ]);
+  if (size < 100) card.style.setProperty('--ap-image-size', String(size / 100));
+  const own = [block.style?.padding, block.style?.margin].reduce((sum, box) => sum + (Number(box?.t) || 0) + (Number(box?.b) || 0), 0);
+  if (own) card.style.setProperty('--ap-image-own', own + 'px');
+  return card;
 }

@@ -274,6 +274,7 @@ export function designSignature(config) {
   };
   const clean = canonical(config);
   if (clean.theme) delete clean.theme.mode; // a viewer's light/dark choice is not a design change
+  if (clean.version) clean.version = 1;     // nor is the form it is saved in (data/upgrade.js); every stamp so far was made with 1
   const s = JSON.stringify(clean);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }

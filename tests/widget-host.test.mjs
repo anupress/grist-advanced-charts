@@ -163,6 +163,19 @@ a.send({ mtype: 1, reqId: 7, iface: 'WidgetAPI', meth: 'clearOptions', args: [] 
 await tick(); await tick();
 ok(optionStore.get('apNested:blkA') === '', 'clearOptions empties the key');
 
+// A copy of a block ("Save as a page") has an id of its own and starts with the original's options.
+{
+  const ask = async (f, reqId, meth, ...args) => { f.send({ mtype: 1, reqId, iface: 'WidgetAPI', meth, args }); await tick(); await tick(); return f.inbox.find((m) => m.reqId === reqId)?.data; };
+  optionStore.set('apNested:orig', JSON.stringify({ note: 'from the original' }));
+  const copy = frame('copy', { copyOf: ['between', 'orig'] });
+  ok(await ask(copy, 1, 'getOption', 'note') === 'from the original', 'a copy starts with the options of the block it was made from, also through a copy that never had its own');
+  await ask(copy, 2, 'setOption', 'note', 'mine');
+  ok(optionStore.get('apNested:copy') === '{"note":"mine"}' && optionStore.get('apNested:orig') === '{"note":"from the original"}', 'a change in the copy stays in the copy');
+  await ask(copy, 3, 'clearOptions');
+  const later = frame('copy', { copyOf: ['between', 'orig'] });
+  ok(await ask(later, 4, 'getOptions') === null, 'and one that was cleared stays cleared');
+}
+
 // ---- a block with its own table is served from the document API ------------------------------
 const b = frame('blkB', { table: 'People', mappings: { Label: 'Name' } });
 b.send({ mtype: 5 });

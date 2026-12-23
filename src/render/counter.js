@@ -37,7 +37,9 @@ function prefersReducedMotion() {
   return _reduceMotion;
 }
 
-export function mountCounters(scope) {
+/** `atOnce` shows the final number without counting up: paper does not scroll (print/printout.js). */
+export function mountCounters(scope, { atOnce = false } = {}) {
+  finishBeforePrinting();
   (scope || document).querySelectorAll('.ap-counter').forEach((card) => {
     if (_seen.has(card)) return;
     _seen.add(card);
@@ -46,18 +48,30 @@ export function mountCounters(scope) {
     if (!c || !valueEl) return;
     const start = Number(c.start) || 0;
     const end = Number(c.end ?? 100);
-    if (prefersReducedMotion()) { valueEl.textContent = fmtCounterValue(end, c); return; }
+    if (atOnce || prefersReducedMotion()) { valueEl.textContent = fmtCounterValue(end, c); return; }
+    let stop = null;
     const io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        io.disconnect();
-        animate(valueEl, start, end, c);
-      }
+      if (stop || !entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      stop = animate(valueEl, start, end, c);
     }, { threshold: 0.4 });
     io.observe(card);
+    card._apFinish = () => { io.disconnect(); if (stop) stop(); else valueEl.textContent = fmtCounterValue(end, c); };
   });
 }
 
+// A page printed from the browser: a counter nobody had scrolled to yet printed its start value,
+// usually 0 (3.24.0). Counters on a page that is not shown keep theirs, and still count up later.
+let _printWired = false;
+function finishBeforePrinting() {
+  if (_printWired || typeof window === 'undefined') return;
+  _printWired = true;
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.ap-counter').forEach((card) => {
+    if (!card.closest('[hidden]')) card._apFinish?.();
+  }));
+}
+
+// Counts up, and returns what ends it at the final number.
 function animate(valueEl, start, end, c) {
   const duration = Math.max(200, Number(c.duration) || 1400);
   const t0 = performance.now();
@@ -81,4 +95,5 @@ function animate(valueEl, start, end, c) {
   // a permanent "0 Block types" — because the animation that was going to fill it never ran.
   // setTimeout does fire when backgrounded, so it snaps to the real number.
   setTimeout(finish, duration + 120);
+  return finish;
 }

@@ -11,6 +11,17 @@ export function markAttachmentImg(imgEl, { provider, table, column, row }) {
   imgEl._apAttRef = { provider, table, column, row };
 }
 
+/**
+ * Resolves with how many pictures in `scope` were still loading, once they have loaded or failed, or
+ * after `timeoutMs`. Map tiles are the map's own business (settleMapsForPrint).
+ */
+export function settleImages(scope, timeoutMs = 4000) {
+  const waiting = [...(scope || document).querySelectorAll('img:not(.leaflet-tile)')].filter((img) => img.getAttribute('src') && !img.complete);
+  if (!waiting.length) return Promise.resolve(0);
+  const each = waiting.map((img) => new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); }));
+  return Promise.race([Promise.all(each), new Promise((done) => setTimeout(done, timeoutMs))]).then(() => waiting.length);
+}
+
 export async function mountAttachmentImages(scope) {
   const nodes = (scope || document).querySelectorAll('img[data-att-pending]');
   await Promise.all([...nodes].map(async (imgEl) => {

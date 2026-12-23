@@ -3,6 +3,7 @@
 // categories a non-technical user can scan quickly. chooser.js reads this list generically —
 // new block types (later phases) are added here only, nothing in chooser.js needs to change.
 
+import { normalizeGrid } from '../data/grid.js';
 import { tr } from '../i18n.js';
 
 export const CATEGORIES = [
@@ -151,3 +152,20 @@ export const BLOCK_CATALOG = [
 ];
 
 export function blockCatalogEntry(type) { return BLOCK_CATALOG.find((b) => b.type === type) || null; }
+
+const ENTITIES = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
+/**
+ * What to call a block in a list: `kind` is its type, `name` what it says of itself. A text without a
+ * heading goes by its first words, a picture or code by its caption, a section by its size. `name` is
+ * empty for a block that says nothing, such as a spacer.
+ */
+export function blockLabel(block) {
+  const c = block?.config || {};
+  const own = c.title || c.label || c.heading || c.caption
+    || (block?.type === 'text' ? String(c.html || '').replace(/<[^>]*>/g, ' ').replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]) : '')
+    || (block?.type === 'image' ? c.alt : '') || (block?.type === 'barcode' ? c.value : '');
+  const name = String(own || '').replace(/\s+/g, ' ').trim();
+  const kind = block?.type === 'grid' ? tr('{cols} × {rows} section', normalizeGrid(c)) : blockCatalogEntry(block?.type)?.title || String(block?.type || '');
+  return { kind, name: name.length > 80 ? name.slice(0, 79).trimEnd() + '…' : name };
+}

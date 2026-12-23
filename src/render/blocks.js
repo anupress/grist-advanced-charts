@@ -27,7 +27,7 @@ import { renderCountdown } from './countdown.js';
 import { renderTimeline } from './timeline.js';
 import { renderPricing } from './pricing.js';
 import { renderCalendar } from './calendar.js';
-import { normalizeGrid } from '../data/grid.js';
+import { normalizeGrid, laidOutCells } from '../data/grid.js';
 import { applyBlockStyle } from './block-style.js';
 import { splitOf, splitCopies, rootProvider } from '../data/split.js';
 import { ownRows } from '../data/own-rows.js';
@@ -168,7 +168,8 @@ function renderPageBreak(block) {
 // A Grid block: a panel of cells, each holding one whole block rendered through renderBlock, so a
 // chart in a cell is the same chart it would be on the page — same editor, same mount pass, same
 // slicer narrowing (ctx.cellContext hands each child its own provider). Empty cells keep their
-// place: on the page as blank space, in the editor as an Add button.
+// place: on the page as blank space, in the editor as an Add button. laidOutCells says which cells
+// there are once the wide and tall blocks have taken theirs.
 function renderGridBlock(block, ctx) {
   const c = normalizeGrid(block.config);
   const titled = !!c.title;
@@ -178,16 +179,19 @@ function renderGridBlock(block, ctx) {
   });
   if (titled) card.append(el('div', { class: 'ap-gridblock__title', text: c.title }));
   const grid = el('div', { class: 'ap-gridblock__grid' });
-  c.cells.forEach((child, i) => {
+  laidOutCells(c).forEach(({ block: child, w, h, p }) => {
     if (child) {
       const childCtx = ctx.cellContext ? ctx.cellContext(child) : { ...ctx, nested: true };
-      const cellEl = el('div', { class: 'ap-gridblock__cell' }, [renderBlock(child, childCtx)]);
-      // The cell is the grid item, so a child's column span, row span and alignment land here.
+      const cellEl = el('div', { class: 'ap-gridblock__cell' + (w > 1 ? ' is-wide' : '') + (h > 1 ? ' is-tall' : '') }, [renderBlock(child, childCtx)]);
+      // The cell is the grid item, so its size and a child's alignment land here. As variables, so
+      // the narrow layouts in site.css can still give a wide block the full row.
+      if (w > 1) cellEl.style.setProperty('--ap-cell-w', String(w));
+      if (h > 1) cellEl.style.setProperty('--ap-cell-h', String(h));
       applyBlockStyle(child.style, { cell: cellEl, nested: true });
       grid.append(cellEl);
     } else if (ctx.edit?.active) {
-      const add = el('button', { class: 'ap-gridblock__add', type: 'button', 'aria-label': tr('Add a block to cell {value}', { value: i + 1 }) }, [icon('plus'), el('span', { text: tr('Add') })]);
-      add.addEventListener('click', (e) => { e.stopPropagation(); ctx.edit.onAddInGrid?.(block.id, i); });
+      const add = el('button', { class: 'ap-gridblock__add', type: 'button', 'aria-label': tr('Add a block to cell {value}', { value: p + 1 }) }, [icon('plus'), el('span', { text: tr('Add') })]);
+      add.addEventListener('click', (e) => { e.stopPropagation(); ctx.edit.onAddInGrid?.(block.id, p); });
       grid.append(el('div', { class: 'ap-gridblock__cell ap-gridblock__cell--empty' }, [add]));
     } else {
       grid.append(el('div', { class: 'ap-gridblock__cell ap-gridblock__cell--blank', 'aria-hidden': 'true' }));
@@ -212,9 +216,11 @@ function finishBlock(block, ctx, inner) {
     inner.append(el('span', { class: 'ap-edit-tag', text: blockCatalogEntry(block.type)?.title || block.type }));
     wrap.append(el('div', { class: 'ap-block__tools' }, [
       // A block inside a Grid block lives in its cell; the page-level drag handle has nothing to
-      // offer it, and dragging one out of a cell is not a thing the page grid could mean.
+      // offer it, and dragging one out of a cell is not a thing the page grid could mean. Move does
+      // both, and reaches other pages.
       ctx.nested ? null : btn('grip', tr('Drag to reorder'), 'ap-drag-handle', null),
       btn('edit', tr('Edit'), '', (e) => { e.stopPropagation(); ctx.edit.onEditBlock?.(block.id); }),
+      btn('move', tr('Move to another place'), '', (e) => { e.stopPropagation(); ctx.edit.onMoveBlock?.(block.id); }),
       btn('trash', tr('Delete'), 'ap-btn--danger', (e) => { e.stopPropagation(); ctx.edit.onDeleteBlock?.(block.id); }),
     ]));
     // A click anywhere in the block opens its editor — unless it landed in a block nested inside

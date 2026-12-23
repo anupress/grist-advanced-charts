@@ -91,15 +91,19 @@
 .ap-split__cell[data-span="8"] { grid-column: span 8; }
 .ap-split__cell[data-span="12"] { grid-column: span 12; }
 .ap-split__cell > .ap-card { height: 100%; }
+/* `:where(:not(.ap-sheet *))` here and in the rules below: a printout never follows the window. A4 inside its
+   margins is 703px wide, so a printer sets off the rules for small windows, and the paper came out
+   laid out differently from the preview: sections two to a row, copies one to a row (3.24.0).
+   `:where()` adds no weight, so the order of the rules decides as before. */
 @media (max-width: 1100px) {
-  .ap-split__cell[data-span="3"], .ap-split__cell[data-span="4"] { grid-column: span 6; }
-  .ap-split__cell[data-span="8"] { grid-column: span 12; }
+  .ap-split__cell[data-span="3"]:where(:not(.ap-sheet *)), .ap-split__cell[data-span="4"]:where(:not(.ap-sheet *)) { grid-column: span 6; }
+  .ap-split__cell[data-span="8"]:where(:not(.ap-sheet *)) { grid-column: span 12; }
 }
 @media (max-width: 820px) {
-  .ap-split__cell[data-span="6"] { grid-column: span 12; }
+  .ap-split__cell[data-span="6"]:where(:not(.ap-sheet *)) { grid-column: span 12; }
 }
 @media (max-width: 620px) {
-  .ap-split__cell { grid-column: span 12; }
+  .ap-split__cell:where(:not(.ap-sheet *)) { grid-column: span 12; }
 }
 /* On paper a copy narrower than a third of the sheet is unreadable, so XS copies print three to a
    row and S copies two, whatever the screen showed. */
@@ -312,6 +316,22 @@
 .ap-image__link { display: block; appearance: none; -webkit-appearance: none; border: none; padding: 0; margin: 0; background: none; font: inherit; cursor: pointer; }
 .ap-image__link:focus-visible { outline: none; box-shadow: var(--ap-ring); }
 .ap-image__caption { padding: 12px 16px; font-size: var(--ap-fs-sm); color: var(--ap-text-soft); text-align: center; }
+/* Image size: the picture takes part of the block and sits in the middle of it, with room around it. */
+.ap-image.is-smaller { padding: 16px; align-items: center; justify-content: center; }
+.ap-image.is-smaller .ap-image__media { border-radius: var(--ap-radius-sm); }
+.ap-image.is-smaller > .ap-image__media, .ap-image.is-smaller > .ap-image__link { width: calc((100% + 32px) * var(--ap-image-size)); }
+.ap-image.is-smaller .ap-image__caption { padding: 12px 0 0; }
+/* Original shape: the frame follows the picture instead of the other way round. */
+.ap-image--natural .ap-image__media { aspect-ratio: auto; background: none; }
+.ap-image--natural .ap-image__media img { height: auto; }
+/* On paper it is never taller than the page, or it would be cut in two: the page less the borders,
+   the padding of a smaller picture, the caption, the space the block was given of its own
+   (--ap-image-own, image.js) and the title of its section. */
+.ap-image--natural { --ap-image-rest: 2px; }
+.ap-image--natural.is-smaller { --ap-image-rest: 34px; }
+.ap-image--natural.has-caption { --ap-image-cap: 64px; }
+.ap-gridblock--titled { --ap-image-title: 80px; }
+.ap-sheet .ap-image--natural .ap-image__media img { max-height: calc(var(--ap-page-h, 260mm) - var(--ap-image-rest) - var(--ap-image-cap, 0px) - var(--ap-image-own, 0px) - var(--ap-image-title, 0px)); }
 .ap-image .ap-image__empty { aspect-ratio: 16 / 10; }
 .ap-image .ap-image__empty svg { width: 80px; }
 
@@ -406,9 +426,9 @@
 .ap-calendar__pop-title + .ap-calendar__pop-item { border-top: 0; padding-top: 6px; }
 .ap-calendar__pop-itemtitle { font-size: var(--ap-fs-sm); font-weight: 600; color: var(--ap-text); }
 @media (max-width: 560px) {
-  .ap-calendar__grid { grid-auto-rows: minmax(44px, auto); }
-  .ap-calendar__event { font-size: 0; padding: 3px; } /* collapse to a plain color bar on very small widths */
-  .ap-calendar__event::before { content: ''; display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--ap-cal-dot, var(--ap-primary)); }
+  .ap-calendar__grid:where(:not(.ap-sheet *)) { grid-auto-rows: minmax(44px, auto); }
+  .ap-calendar__event:where(:not(.ap-sheet *)) { font-size: 0; padding: 3px; } /* collapse to a plain color bar on very small widths */
+  .ap-calendar__event:where(:not(.ap-sheet *))::before { content: ''; display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--ap-cal-dot, var(--ap-primary)); }
 }
 
 /* ---- Embed block ---- */
@@ -509,22 +529,22 @@
    A chart that looks right in a 1180px column is squat once the column is 1720px, because its
    height never grew with its width. These step the vertical scale up alongside --ap-maxw. */
 @media (min-width: 1500px) {
-  .ap-chart { min-height: 320px; }
-  .ap-block[data-span="3"] .ap-chart, .ap-block[data-span="4"] .ap-chart { min-height: 250px; }
-  .ap-calendar__grid { grid-auto-rows: minmax(84px, auto); }
+  .ap-chart:where(:not(.ap-sheet *)) { min-height: 320px; }
+  .ap-block[data-span="3"] .ap-chart:where(:not(.ap-sheet *)), .ap-block[data-span="4"] .ap-chart:where(:not(.ap-sheet *)) { min-height: 250px; }
+  .ap-calendar__grid:where(:not(.ap-sheet *)) { grid-auto-rows: minmax(84px, auto); }
 }
 @media (min-width: 1800px) {
-  .ap-chart { min-height: 360px; }
-  .ap-block[data-span="3"] .ap-chart, .ap-block[data-span="4"] .ap-chart { min-height: 280px; }
-  .ap-calendar__grid { grid-auto-rows: minmax(96px, auto); }
+  .ap-chart:where(:not(.ap-sheet *)) { min-height: 360px; }
+  .ap-block[data-span="3"] .ap-chart:where(:not(.ap-sheet *)), .ap-block[data-span="4"] .ap-chart:where(:not(.ap-sheet *)) { min-height: 280px; }
+  .ap-calendar__grid:where(:not(.ap-sheet *)) { grid-auto-rows: minmax(96px, auto); }
   .ap-hero { min-height: 210px; }
 }
 @media (min-width: 2200px) {
-  .ap-chart { min-height: 400px; }
-  .ap-calendar__grid { grid-auto-rows: minmax(110px, auto); }
+  .ap-chart:where(:not(.ap-sheet *)) { min-height: 400px; }
+  .ap-calendar__grid:where(:not(.ap-sheet *)) { grid-auto-rows: minmax(110px, auto); }
   .ap-hero { min-height: 240px; }
   /* A month calendar with a dozen bookings a day can afford to show more per cell here. */
-  .ap-calendar__events { gap: 4px; }
+  .ap-calendar__events:where(:not(.ap-sheet *)) { gap: 4px; }
 }
 
 /* ---- Tablet ---- */
@@ -538,13 +558,13 @@
 @media (max-width: 620px) {
   .ap-container { padding: 16px 14px; }
   .ap-hero { min-height: 140px; padding: 20px 18px; }
-  .ap-stat__value { font-size: clamp(24px, 8vw, 32px); }
-  .ap-chart { min-height: 240px; }
-  .ap-livetable { padding: 14px; }
-  .ap-livetable__head { gap: 8px; }
-  .ap-timeline, .ap-pricing { padding: 16px; }
+  .ap-stat__value:where(:not(.ap-sheet *)) { font-size: clamp(24px, 8vw, 32px); }
+  .ap-chart:where(:not(.ap-sheet *)) { min-height: 240px; }
+  .ap-livetable:where(:not(.ap-sheet *)) { padding: 14px; }
+  .ap-livetable__head:where(:not(.ap-sheet *)) { gap: 8px; }
+  .ap-timeline:where(:not(.ap-sheet *)), .ap-pricing:where(:not(.ap-sheet *)) { padding: 16px; }
   /* Full-bleed edges look deliberate on a phone; a 14px sliver of page behind a card does not. */
-  .ap-testimonials__grid { grid-template-columns: 1fr; }
+  .ap-testimonials__grid:where(:not(.ap-sheet *)) { grid-template-columns: 1fr; }
   .ap-footer__inner { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
 
@@ -578,7 +598,9 @@
 
   html, body, .ap-root { background: #fff !important; }
   .ap-container { max-width: none; padding: 0; }
-  .ap-tabpanel { animation: none; }
+  /* Blocks fade in on the screen. A browser that drew no frame since then, on a busy computer say,
+     has them at the start of that, and only the header came out of the printer. */
+  .ap-tabpanel, .ap-block { animation: none; }
 
   /* Cards: flat on paper. Shadows and tinted panels waste toner and print muddy. */
   .ap-card, .ap-hero, .ap-livetable, .ap-timeline, .ap-pricing, .ap-testimonials {
@@ -853,13 +875,21 @@
 .ap-invoice__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px;
   padding-top: 18px; border-top: 1px solid var(--ap-border); font-size: var(--ap-fs-sm); color: var(--ap-text-soft); }
 
-@media (max-width: 720px) {
-  .ap-invoice__parties { grid-template-columns: 1fr; gap: 18px; }
-  .ap-invoice__metas { text-align: left; }
-  .ap-invoice__foot { grid-template-columns: 1fr; }
-  .ap-invoice__head { flex-direction: column; }
-  .ap-invoice__title { text-align: left; }
+/* One column on a phone, and on paper narrower than about 140mm. A4 and Letter are 703px and 725px
+   wide inside their margins, so "up to 720px" alone also stacked every invoice printed on A4: its
+   total ended up on a second page (3.24.0). On the printout the paper decides (.is-narrow is set by
+   printout.js), and the preview shows it. */
+@media screen and (max-width: 720px), print and (max-width: 520px) {
+  .ap-invoice__parties:where(:not(.ap-sheet *)) { grid-template-columns: 1fr; gap: 18px; }
+  .ap-invoice__metas:where(:not(.ap-sheet *)) { text-align: left; }
+  .ap-invoice__head:where(:not(.ap-sheet *)) { flex-direction: column; }
+  .ap-invoice__title:where(:not(.ap-sheet *)) { text-align: left; }
 }
+.ap-sheet.is-narrow .ap-invoice__parties { grid-template-columns: 1fr; gap: 18px; }
+.ap-sheet.is-narrow .ap-invoice__metas, .ap-sheet.is-narrow .ap-invoice__title { text-align: left; }
+.ap-sheet.is-narrow .ap-invoice__head { flex-direction: column; }
+/* The same inset in the preview as on paper (print rules above). */
+.ap-sheet .ap-invoice__doc { --ap-inv-pad: 10mm; }
 
 .ap-logofield { display: flex; align-items: center; gap: 12px; }
 .ap-logofield__preview { width: 76px; height: 46px; display: grid; place-items: center; flex: none;
@@ -914,9 +944,10 @@
 .ap-invoice__logo--foot img, .ap-invoice__logo--foot svg { max-height: 24px; max-width: 90px; }
 .ap-invoice__brandfoottext { flex: 1; }
 
-@media (max-width: 720px) {
-  .ap-invoice__strip { flex-direction: column; align-items: flex-start; }
+@media screen and (max-width: 720px), print and (max-width: 520px) {
+  .ap-invoice__strip:where(:not(.ap-sheet *)) { flex-direction: column; align-items: flex-start; }
 }
+.ap-sheet.is-narrow .ap-invoice__strip { flex-direction: column; align-items: flex-start; }
 
 /* Supporting text sections. The footer grid was two columns for note + terms; with payment
    details and a signature line it needs to flow, so it wraps instead of fixing a count. */
@@ -1018,7 +1049,7 @@ select.ap-mm__input { width: auto; }
 .ap-sheet__record[data-across="3"] { grid-column: span 4; }
 .ap-sheet__record[data-across="4"] { grid-column: span 3; }
 .ap-sheet__record[data-across="6"] { grid-column: span 2; }
-.ap-sheet__record > .ap-block { grid-column: 1 / -1; width: 100%; }
+.ap-sheet__record > .ap-block { grid-column: 1 / -1; }
 .ap-sheet__record.is-page { break-after: page; page-break-after: always; }
 .ap-sheet__record.is-page:last-child { break-after: auto; page-break-after: auto; }
 
@@ -1033,7 +1064,9 @@ select.ap-mm__input { width: auto; }
   align-self: flex-start; color: #11141c;
   --ap-surface: #ffffff; --ap-bg: #ffffff; --ap-bg-soft: #f5f6f8;
   --ap-text: #11141c; --ap-text-soft: #3d4552; --ap-text-mute: #6b7484;
-  --ap-border: #d5d9e0; }
+  --ap-border: #d5d9e0;
+  /* These two grow with the window (tokens.css), and paper is never a large window. */
+  --ap-gap: 18px; --ap-pad: 22px; }
 /* Cards on the sheet lose the shadow and the tinted ground; a border is enough on paper. */
 .ap-sheet .ap-card { background: #fff; color: #11141c; box-shadow: none;
   border: 1px solid #d5d9e0; }
@@ -1062,8 +1095,9 @@ select.ap-mm__input { width: auto; }
 .ap-sheet__item:hover .ap-sheet__tools, .ap-sheet__tools:focus-within { opacity: 1; }
 /* Inside the sheet a block is always full width — a quarter-width KPI on a 703px column is a
    postage stamp, and the point of the sheet is legibility on paper. */
-/* The block fills whatever slot its item was given; the item owns the width now. */
-.ap-sheet__item .ap-block { grid-column: auto !important; width: 100%; }
+/* The block fills whatever slot its item was given; the item owns the width now. No width of its
+   own: 100% plus a side margin hung over the edge of the page. */
+.ap-sheet__item .ap-block { grid-column: auto !important; }
 .ap-sheet__item .ap-block .ap-card { height: 100%; }
 /* The sheet shows what will print, and paper has nothing to click: a calendar keeps its month but
    not its arrows, and an invoice keeps its picker (it chooses which invoice prints) but not its own
@@ -1192,18 +1226,29 @@ select.ap-mm__input { width: auto; }
 .ap-gridblock__cell { min-width: 0; display: flex; flex-direction: column; }
 .ap-gridblock__cell > .ap-block { flex: 1; display: flex; flex-direction: column; animation: none; }
 .ap-gridblock__cell > .ap-block > .ap-card { flex: 1; }
+/* A block that takes several cells (data/grid.js says how many, never more than there are). In the
+   narrower layouts below it takes the full row. */
+.ap-gridblock__cell.is-wide { grid-column: span var(--ap-cell-w); }
+.ap-gridblock__cell.is-tall { grid-row: span var(--ap-cell-h); }
 @media (max-width: 900px) {
-  .ap-gridblock[data-cols="3"] .ap-gridblock__grid, .ap-gridblock[data-cols="4"] .ap-gridblock__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ap-gridblock[data-cols="3"] .ap-gridblock__grid:where(:not(.ap-sheet *)), .ap-gridblock[data-cols="4"] .ap-gridblock__grid:where(:not(.ap-sheet *)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ap-gridblock__cell.is-wide:where(:not(.ap-sheet *)) { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  .ap-gridblock .ap-gridblock__grid { grid-template-columns: minmax(0, 1fr); }
-  .ap-gridblock__cell--blank { display: none; }
+  .ap-gridblock .ap-gridblock__grid:where(:not(.ap-sheet *)) { grid-template-columns: minmax(0, 1fr); }
+  .ap-gridblock__cell--blank:where(:not(.ap-sheet *)) { display: none; }
 }
 
 /* ---- per-block visibility (Layout & style → Visibility) ---- */
-@media (max-width: 640px) { .ap-hide-phone { display: none !important; } }
-@media (min-width: 641px) and (max-width: 1024px) { .ap-hide-tablet { display: none !important; } }
-@media (min-width: 1025px) { .ap-hide-desktop { display: none !important; } }
+@media (max-width: 640px) { .ap-hide-phone:where(:not(.ap-sheet *)) { display: none !important; } }
+@media (min-width: 641px) and (max-width: 1024px) { .ap-hide-tablet:where(:not(.ap-sheet *)) { display: none !important; } }
+@media (min-width: 1025px) { .ap-hide-desktop:where(:not(.ap-sheet *)) { display: none !important; } }
+/* These are about screens. A sheet of A4 is as wide as a tablet, so a block hidden on tablets went
+   missing on paper. A block picked for a printout prints; one inside a section shows as it does on
+   the screen the printout is made on (data-screen, printout.js). */
+.ap-sheet[data-screen="phone"] .ap-block--nested.ap-hide-phone,
+.ap-sheet[data-screen="tablet"] .ap-block--nested.ap-hide-tablet,
+.ap-sheet[data-screen="desktop"] .ap-block--nested.ap-hide-desktop { display: none !important; }
 
 /* ---- Widget block: another custom widget inside this page ---- */
 .ap-widget { padding: 0; overflow: hidden; }

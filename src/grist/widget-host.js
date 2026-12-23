@@ -77,17 +77,17 @@ function fallbackTheme() {
  * before any load event, so the match is made lazily on that first message.
  *
  * @param {HTMLIFrameElement} iframe
- * @param {{ blockId: string, table?: string|null, mappings?: object, onConfigure?: Function }} meta
+ * @param {{ blockId: string, copyOf?: string[], table?: string|null, mappings?: object, onConfigure?: Function }} meta
  */
 export function attachNestedFrame(iframe, meta = {}) {
   installWidgetHost();
   prune();
-  pendingFrames.push({ iframe, meta: { blockId: String(meta.blockId || ''), table: meta.table || null, mappings: isObj(meta.mappings) ? meta.mappings : {}, onConfigure: meta.onConfigure || null } });
+  pendingFrames.push({ iframe, meta: { blockId: String(meta.blockId || ''), copyOf: Array.isArray(meta.copyOf) ? meta.copyOf.map(String) : [], table: meta.table || null, mappings: isObj(meta.mappings) ? meta.mappings : {}, onConfigure: meta.onConfigure || null } });
 }
 
 /** Forget the options a nested widget saved for this block (its notes, its chosen view, and so on). */
 export async function clearNestedOptions(blockId) {
-  memOptions.delete(blockId);
+  memOptions.set(blockId, null);
   for (const en of frames.values()) if (en.blockId === blockId) en.options = undefined;
   if (live() && bridgeApi?.setOption) { try { await bridgeApi.setOption('', OPTION_PREFIX + blockId); } catch { /* nothing to clear */ } }
 }
@@ -250,18 +250,27 @@ function announceConfigure(entry) {
 
 // ---- Options: one key per block in this widget's own option store ------------------------------
 
-async function loadOptions(entry) {
-  if (entry.options !== undefined) return entry.options;
-  let opts = memOptions.has(entry.blockId) ? memOptions.get(entry.blockId) : null;
+// What is kept for a block: its options, null once they were cleared, undefined if there never were any.
+async function keptOptions(blockId) {
   if (live() && bridgeApi?.getOption) {
     try {
-      const raw = await bridgeApi.getOption(OPTION_PREFIX + entry.blockId);
-      if (typeof raw === 'string' && raw) opts = JSON.parse(raw);
-      else if (isObj(raw)) opts = raw;
+      const raw = await bridgeApi.getOption(OPTION_PREFIX + blockId);
+      if (typeof raw === 'string' && raw) return JSON.parse(raw);
+      if (isObj(raw)) return raw;
+      if (raw === '') return null;
     } catch { /* unreadable is the same as unset */ }
   }
-  entry.options = opts;
-  return opts;
+  return memOptions.get(blockId);
+}
+
+// A copy of a block ("Save as a page") starts with the options of the one it was made from, and keeps
+// its own from its first change on.
+async function loadOptions(entry) {
+  if (entry.options !== undefined) return entry.options;
+  let opts;
+  for (const id of [entry.blockId, ...entry.copyOf]) if ((opts = await keptOptions(id)) !== undefined) break;
+  entry.options = opts ?? null;
+  return entry.options;
 }
 
 async function storeOptions(entry, opts) {

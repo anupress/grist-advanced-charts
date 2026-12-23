@@ -19,9 +19,8 @@ import {
   calcEmbed, placeholderImage,
 } from './templates/_helpers.js';
 import { designSignature } from '../util.js';
+import { SITE_VERSION } from './upgrade.js';
 import { tr, localizeTemplate } from '../i18n.js';
-
-export const SITE_VERSION = 1;
 
 // A genuinely blank starting point, for "Start from scratch". Not a stripped-down copy of the demo
 // — one empty page, no blocks, no sample copy, no createdTables record — so the first thing a user
