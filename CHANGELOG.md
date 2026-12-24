@@ -3,6 +3,19 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.4 — Paragraphs as wide as their Text block
+
+Reported on the Grist community forum, by someone who types the text of printed manuals as HTML.
+
+- **A paragraph in a `<p>` tag is as wide as the block.** In a **Text** block, a paragraph, a list and a
+  quote written as HTML were held to a width of 72ch, about 580 px. Text with no tag around it was not. So
+  a paragraph came out narrower than the line after it, on the screen and on paper, and a centred paragraph
+  sat off-centre. The limit is gone.
+- **What changes.** Only Text blocks wider than about 580 px that hold `<p>`, list or quote tags: that text
+  now uses the width of the block, and the block can get shorter. A picture inside such a tag was held
+  with it, so a large one is now drawn larger. For shorter lines, make the block narrower or put it in a
+  column of a **Grid**. The texts of the demo and of the templates have no such tags, so they look the same.
+
 ## 3.24.3 — Page lines on scaled displays
 
 - **The page lines are right at any display scaling.** With Windows at 125%, 150% or 175%, the lines between

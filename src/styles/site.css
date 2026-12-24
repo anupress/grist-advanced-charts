@@ -168,10 +168,12 @@
 /* ---- Text block ---- */
 .ap-textblock { padding: 18px 22px; border-radius: var(--ap-radius); }
 .ap-textblock h2 { font-size: var(--ap-fs-xl); }
-/* Prose gets a measure. A full-span text block on a 2560px screen ran about 213 characters per
-   line, against a comfortable 45-85 — the layout held, it just stopped being readable. Only the
-   running text is capped; tables, images and embeds inside a text block keep the full width. */
-.ap-richtext > p, .ap-richtext > ul, .ap-richtext > ol, .ap-richtext > blockquote { max-width: 72ch; }
+/* No measure on the text. Until 3.24.4 a p, a list and a quote were held to 72ch, for readable lines
+   on a very wide screen. But a selector cannot match text with no tag around it, and every text the
+   widget ships is written that way. So the rule only met people who type their own tags: their
+   paragraph came out narrower than the line after it, on paper too, and a centred one sat off-centre.
+   How long the lines are is the editor's choice: the width of the block, or a column of a Grid.
+   tests/text-block-width.test.mjs fails when a rule limits this text again. */
 
 /* ---- "Needs a table" notice (a block whose table isn't in this document — see blocks.js) ---- */
 .ap-needstable { padding: 18px 20px; border-radius: var(--ap-radius); border: 1px dashed var(--ap-border); background: var(--ap-bg-soft); display: flex; flex-direction: column; gap: 10px; height: 100%; }
