@@ -394,6 +394,38 @@ export function formatCellValue(value, col) {
   return String(value);
 }
 
+// A date the way its Grist column shows it. The widget holds a date as YYYY-MM-DD text, which sorts and
+// compares as it is, so formatCellValue leaves it alone. This is for the places where somebody reads one.
+// Grist writes a date with moment.js and English names, and so does this. A format with a part that is
+// not known here (an hour, a week number) leaves the date as it is: better plain than wrong.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const nth = (n) => n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+export function formatDate(value, format) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value);
+  const month = m && MONTHS[Number(m[2]) - 1];
+  if (!month || !format) return value;
+  const [, year, mm, dd] = m;
+  const weekday = WEEKDAYS[new Date(Date.UTC(Number(year), Number(mm) - 1, Number(dd))).getUTCDay()];
+  const parts = {
+    YYYY: year, YY: year.slice(2), MMMM: month, MMM: month.slice(0, 3), MM: mm, Mo: nth(Number(mm)), M: String(Number(mm)),
+    DD: dd, Do: nth(Number(dd)), D: String(Number(dd)), dddd: weekday, ddd: weekday.slice(0, 3), dd: weekday.slice(0, 2),
+  };
+  let known = true;
+  const text = String(format).replace(/\[([^[\]]*)\]|YYYY|YY|MMMM|MMM|MM|Mo|M|DDDD?|Do|DD|D|dddd|ddd|dd|[A-Za-z]/g, (part, quoted) => {
+    if (quoted !== undefined) return quoted;
+    if (!(part in parts)) known = false;
+    return parts[part];
+  });
+  return known ? text : value;
+}
+
+/** A cell as somebody reads it: formatCellValue, and a date in the format of its column. */
+export function showCell(value, col) {
+  const text = formatCellValue(value, col);
+  return /^Date/i.test(String(col?.type || '')) ? formatDate(text, col.widgetOptions?.dateFormat) : text;
+}
+
 /**
  * A value as a category: a slicer's choice, a chart's group. Like formatCellValue, except that a whole
  * number in a column with no number format is written as Grist writes it, 2026 and not 2,026: a Year

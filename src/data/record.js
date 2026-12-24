@@ -8,14 +8,25 @@
 // Asked for on the Grist community forum (December 2026) by someone who writes product manuals:
 // the parent record's values in the text, and its child tables beside them.
 
-import { clone, interpolate, escapeHtml, formatCellValue } from '../util.js';
+import { clone, interpolate, escapeHtml, formatCellValue, showCell } from '../util.js';
 import { flattenBlocks } from './grid.js';
 import { cellValues, activeSlicers, filteredProvider, getSelection, slicerKey } from './slicer.js';
 
-/** A row as its cells read: a reference by the name it shows, a date as a date. */
+// A date in the format of its Grist column. The cell's own YYYY-MM-DD goes along for the codes: a QR code
+// or a barcode keeps saying what it said when it was printed.
+class ShownDate extends String {
+  constructor(shown, cell) { super(shown); this.cell = cell; }
+}
+const forCodes = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v instanceof ShownDate ? v.cell : v]));
+
+/** A row as its cells read: a reference by the name it shows, a date in the format of its column. */
 export function displayRow(row, columns) {
   const out = { ...row };
-  for (const col of columns || []) if (col.id in row && col.id !== 'id') out[col.id] = formatCellValue(row[col.id], col);
+  for (const col of columns || []) {
+    if (!(col.id in row) || col.id === 'id') continue;
+    const cell = formatCellValue(row[col.id], col), shown = showCell(row[col.id], col);
+    out[col.id] = shown === cell ? cell : new ShownDate(shown, cell);
+  }
   return out;
 }
 
@@ -56,9 +67,9 @@ export function bindTokens(block, vars) {
     set('html', Object.fromEntries(Object.entries(say).map(([k, v]) => [k, asHtml(String(v))])));
   } else if (b.type === 'qrcode') {
     set('caption', say);
-    if (c.mode !== 'data') set('text', vars);
+    if (c.mode !== 'data') set('text', forCodes(vars));
   } else if (b.type === 'barcode') {
-    set('value', vars);
+    set('value', forCodes(vars));
     set('caption', say);
   } else if (b.type === 'grid' && Array.isArray(c.cells)) {
     c.cells = c.cells.map((x) => (x ? bindTokens(x, vars) : x));

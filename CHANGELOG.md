@@ -3,6 +3,19 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.5 — Dates in the format of their Grist column
+
+Reported on the Grist community forum.
+
+- **A date in a text reads as it does in Grist.** `%Date` in a **Text** block, a title, the header or the
+  footer was always written as 2014-03-13, whatever format its column has in Grist. Now it has that format,
+  13.03.2014 for example. Numbers already had theirs.
+- **So does a date in a data table**, on the page and in print. The search box finds both ways of writing
+  it, and sorting works as before.
+- **What changes.** Only date columns with a format other than YYYY-MM-DD. Month and weekday names are in
+  English, as in Grist. A format with a part the widget does not know, a time or a week number, still shows
+  2014-03-13. Charts, slicers, CSV files, QR codes and barcodes are as before.
+
 ## 3.24.4 — Paragraphs as wide as their Text block
 
 Reported on the Grist community forum, by someone who types the text of printed manuals as HTML.

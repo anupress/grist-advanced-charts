@@ -3,7 +3,7 @@
 // tablesInConfig), so — unlike Counter/Image/Testimonials — this needs no lazy-mount pass; all
 // its interactivity (search/sort/page) is self-contained DOM event wiring set up once here.
 
-import { el, debounce, formatCellValue, isStructuredType } from '../util.js';
+import { el, debounce, formatCellValue, isStructuredType, showCell } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
 import { downloadCsv } from './table-csv.js';
@@ -117,7 +117,7 @@ export function renderLiveTable(block, ctx) {
       rows = rows.filter((r) => cols.some((col) => {
         const raw = String(r[col.id] ?? '').toLowerCase();
         if (raw.includes(q)) return true;
-        return formatCellValue(r[col.id], col).toLowerCase().includes(q);
+        return showCell(r[col.id], col).toLowerCase().includes(q);
       }));
     }
     if (state.sortCol) {
@@ -225,7 +225,7 @@ export function renderLiveTable(block, ctx) {
               const fg = readableOn(hl);
               if (fg) style.color = fg; // keeps the text legible against the swatch in either mode
             }
-            const shown = formatCellValue(r[col.id], col);
+            const shown = showCell(r[col.id], col);
             return el('td', { class: numCols.has(col.id) ? 'is-num' : null,
               text: shown, title: shown, style });
           }));
