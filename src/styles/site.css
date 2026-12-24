@@ -1242,8 +1242,8 @@ select.ap-mm__input { width: auto; }
   }
 }
 
-/* While the page lines are worked out (printout.js, measured): the sheet without what is on the
-   screen only. */
+/* While the page lines are worked out (print/measure.js): the sheet without what is on the screen
+   only. */
 .ap-sheet__body.is-measured :is(.ap-invoice__bar, .ap-sheet__opts, .ap-block--pagebreak, .is-pagebreak) { display: none; }
 .ap-sheet__body.is-measured :is(.ap-livetable__scroll, .ap-invoice__linesbox) { scrollbar-width: none; }
 

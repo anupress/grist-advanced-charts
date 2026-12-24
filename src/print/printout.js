@@ -32,6 +32,7 @@ import { mountAttachmentImages, settleImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { planPages } from './pages.js';
+import { measured, rectOf } from './measure.js';
 import { stackRows, holdMargins } from './stack.js';
 import { pagesOf, placed, followed } from './order.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
@@ -412,7 +413,7 @@ function rowsOf(nodes, pageH) {
   // never be printed. Items sharing a top share a row.
   const rows = [];
   for (const item of nodes) {
-    const box = item.getBoundingClientRect();
+    const box = rectOf(item);
     // a page break takes no room on paper: it only sends what follows to a new page
     if (item.classList.contains('is-pagebreak') || item.classList.contains('ap-block--pagebreak')) continue;
     const forced = item.classList.contains('is-newpage') || item.classList.contains('ap-newpage');
@@ -435,17 +436,17 @@ function rowsOf(nodes, pageH) {
 // Where something long can be cut: a section between its rows of cells, a table and an invoice
 // between their lines. Nothing for the rest: a text can be cut at any line.
 function insideOf(item, pageH) {
-  const box = item.getBoundingClientRect();
+  const box = rectOf(item);
   const grid = item.querySelector('.ap-gridblock__grid');
   if (grid) {
-    const area = grid.getBoundingClientRect();
+    const area = rectOf(grid);
     return { rows: rowsOf([...grid.children], pageH), lead: area.top - box.top, tail: box.bottom - area.bottom,
       gap: parseFloat(getComputedStyle(grid).rowGap || '0') || 0 };
   }
   const table = item.querySelector('.ap-livetable__table, .ap-invoice__table');
   if (!table) return {};
-  const y = (node) => node.getBoundingClientRect().top - box.top;
-  const head = table.tHead?.getBoundingClientRect().height || 0;
+  const y = (node) => rectOf(node).top - box.top;
+  const head = table.tHead ? rectOf(table.tHead).height : 0;
   return { cuts: [
     ...[...table.querySelectorAll('tbody tr')].slice(1).map((tr) => ({ y: y(tr), head })),
     ...[...item.querySelectorAll('.ap-invoice__totals, .ap-invoice__foot')].map((n) => ({ y: y(n) })),
@@ -456,7 +457,7 @@ function insideOf(item, pageH) {
 // is one unit.
 const unitsOf = (sheet, pageH) => [...sheet.children].filter((n) => !n.classList.contains('ap-sheet__break'))
   .flatMap((n) => (n.classList.contains('ap-sheet__record') && n.dataset.across === '1'
-    && (n.querySelector(':scope > .ap-newpage') || n.getBoundingClientRect().height > pageH) ? [...n.children] : [n]));
+    && (n.querySelector(':scope > .ap-newpage') || rectOf(n).height > pageH) ? [...n.children] : [n]));
 
 // Such a copy still starts behind the one before it only if everything up to its first page break
 // fits there. That height, for its first block.
@@ -466,7 +467,7 @@ function startOfCopy(item) {
   const blocks = [...copy.children];
   const next = blocks.findIndex((n, i) => i > 0 && n.classList.contains('ap-newpage'));
   const last = blocks.slice(0, next < 0 ? undefined : next).filter((n) => !n.classList.contains('ap-block--pagebreak')).pop();
-  return last ? last.getBoundingClientRect().bottom - item.getBoundingClientRect().top : 0;
+  return last ? rectOf(last).bottom - rectOf(item).top : 0;
 }
 
 // A block as the sheet has it: with its margins inside, and without its order and its rows in the grid
@@ -500,14 +501,6 @@ function pagesPerRecord(sheet, paper) {
   const gap = parseFloat(getComputedStyle(sheet).rowGap || '0') || 0;
   return [...sheet.querySelectorAll(':scope > .ap-sheet__record')]
     .reduce((n, rec) => n + planPages(rowsOf([...rec.children], pageH), pageH, gap).pages, 0);
-}
-
-// Runs one of the two above on the sheet as the paper will have it: without the invoice's chooser, the
-// marks of the Page breaks and an open options panel, which are on the screen only (.is-measured in
-// site.css).
-function measured(sheet, plan) {
-  sheet.classList.add('is-measured');
-  try { return plan(sheet, paperOf()); } finally { sheet.classList.remove('is-measured'); }
 }
 
 export function openLayout(opts) {
@@ -697,7 +690,8 @@ export function openLayout(opts) {
       const measure = () => {
         // One record per page is a decision, not a measurement, so it is counted rather than
         // paginated — the break is forced in CSS and the ruler would only agree with itself.
-        const pages = measured(sheet, (records && state.repeat.pageEach) ? pagesPerRecord : paginate);
+        const plan = (records && state.repeat.pageEach) ? pagesPerRecord : paginate;
+        const pages = measured(sheet, () => plan(sheet, paperOf()));
         const blocks = trn('{count} block', '{count} blocks', count());
         const per = records
           ? ' × ' + trn('{count} record', '{count} records', records) + (across > 1 ? ', ' + tr('{n} across', { n: across }) : '')

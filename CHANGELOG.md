@@ -3,6 +3,16 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.3 — Page lines on scaled displays
+
+- **The page lines are right at any display scaling.** With Windows at 125%, 150% or 175%, the lines between
+  the rows of a table are thinner on the screen than on paper. So in **Arrange & print** a table that fills
+  a page was up to 3 mm shorter than in print. If the footer or the next block only just fitted behind it,
+  the sheet showed a page too few, and in print the footer stood alone on an extra page. Zooming the
+  browser had a similar effect. Now the sheet is measured the way it prints, whatever the display.
+- **What changes.** Only the page lines and the number of pages in **Arrange & print**. The print is the
+  same as before, and at 100% the sheet is too.
+
 ## 3.24.2 — Long tables keep to their pages
 
 Found while looking for the footer that went missing in print, reported on the Grist community forum.
