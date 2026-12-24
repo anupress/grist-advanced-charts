@@ -17,6 +17,7 @@ import { resizeChartsIn, wireGlobalResize } from '../charts/echarts-adapter.js';
 import { icon } from '../assets/icons.js';
 import { selectButton, mountTray } from '../print/printout.js';
 import { isPrintable } from '../print/printable.js';
+import { stackBeforePrinting } from '../print/stack.js';
 import { slicersFor, filteredProvider, applySlicerDefaults, applyFollow, settleCascades, slicerKey } from '../data/slicer.js';
 import { flattenBlocks } from '../data/grid.js';
 import { bindTokens, pageVars, fillText } from '../data/record.js';
@@ -60,6 +61,7 @@ export function renderSite(opts) {
 
   root.append(header, main, footer);
   paintWords(activeTabId);
+  stackBeforePrinting();
 
   // mount charts of the initial tab after layout settles. setTimeout (not rAF) so it still
   // fires when the page is backgrounded (e.g. an inactive Grist tab / headless preview).

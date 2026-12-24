@@ -3,6 +3,30 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.2 — Long tables keep to their pages
+
+Found while looking for the footer that went missing in print, reported on the Grist community forum.
+
+- **A long table no longer covers what comes after it.** A table, a section or a text longer than a page
+  gets longer on paper, but the place kept for it did not. So its last rows lay over the next block or
+  the footer, or were hidden under them. Now everything behind it moves down.
+- **No empty page and no lost block.** Behind a long table there could be an empty page, or the next
+  block was not printed at all.
+- **Column names on every page.** When you printed a whole page or used "Print table", a long table had
+  its column names on its first page only. Now they are at the top of each one, as in **Arrange & print**.
+  One row less fits on such a page.
+- **The page lines match the paper.** **Arrange & print** counts the column names that come again, and it
+  looks inside long tables and sections. Before, it often said another number of pages.
+- **In Arrange & print a chart is never longer than a page.** Beside a long table it was stretched to the
+  same length and ran over the block behind it. The same goes for a map.
+- **The buttons of a slicer print.** On a printout they were missing. The one you picked keeps its colour.
+  "Clear" is left out, and so is the label with the type of a chart.
+- **Firefox** cut rows in half at the end of a page, and left the site header or the title of a section
+  alone on a page when a long table came next. Both are fixed.
+- **US Letter and US Legal have their exact size.** They were rounded to whole millimetres.
+- **What changes on existing dashboards.** A printout with something longer than a page may take more or
+  fewer pages than before. Shorter ones print as they did, apart from the buttons of a slicer.
+
 ## 3.24.1 — Tables print as you see them, and printouts follow the page
 
 Reported on the Grist community forum, by someone printing manuals.

@@ -165,6 +165,12 @@ function renderPageBreak(block) {
   return el('div', { class: 'ap-pagebreak', dataset: { blockId: block.id } }, [el('span', { text: tr('Page break') })]);
 }
 
+// Whether a block in a cell may be longer than a page of A4 and so has to be free to grow in print
+// (.is-growing in site.css). A table and an invoice always are: neither has a frame on paper that
+// should end level with its neighbour's. A text is judged by its length, generously: from about
+// 60% of a page, which holds some 4,000 letters over the full width.
+const growsInPrint = (type, node, share) => type === 'livetable' || type === 'invoice' || node.textContent.length > 2400 * share;
+
 // A Grid block: a panel of cells, each holding one whole block rendered through renderBlock, so a
 // chart in a cell is the same chart it would be on the page — same editor, same mount pass, same
 // slicer narrowing (ctx.cellContext hands each child its own provider). Empty cells keep their
@@ -182,7 +188,9 @@ function renderGridBlock(block, ctx) {
   laidOutCells(c).forEach(({ block: child, w, h, p }) => {
     if (child) {
       const childCtx = ctx.cellContext ? ctx.cellContext(child) : { ...ctx, nested: true };
-      const cellEl = el('div', { class: 'ap-gridblock__cell' + (w > 1 ? ' is-wide' : '') + (h > 1 ? ' is-tall' : '') }, [renderBlock(child, childCtx)]);
+      const node = renderBlock(child, childCtx);
+      const cellEl = el('div', { class: 'ap-gridblock__cell' + (w > 1 ? ' is-wide' : '') + (h > 1 ? ' is-tall' : '')
+        + (p < c.cols ? ' is-toprow' : '') + (growsInPrint(child.type, node, w / c.cols) ? ' is-growing' : '') }, [node]);
       // The cell is the grid item, so its size and a child's alignment land here. As variables, so
       // the narrow layouts in site.css can still give a wide block the full row.
       if (w > 1) cellEl.style.setProperty('--ap-cell-w', String(w));

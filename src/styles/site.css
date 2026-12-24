@@ -156,6 +156,12 @@
 /* With a mouse it takes no room: it floats beside the label, so titles keep their width. */
 @media (hover: hover) { .ap-chartcard__save { position: absolute; right: calc(100% + 6px); top: 50%; translate: 0 -50%; background: var(--ap-surface); } }
 .is-editing .ap-chartcard__save, .ap-sheet .ap-chartcard__save, .is-editing .ap-qrset__all, .ap-sheet .ap-qrset__all { display: none; }
+/* The chart's type ("Doughnut", "Bar") tells an editor what they are looking at while they build. In a
+   printout it is a label for the tool, not for the reader, so neither the sheet nor the paper has it.
+   On the sheet it once took room from the title, and the page lines were too early (until 3.24.2). */
+.ap-sheet .ap-chartcard__type { display: none; }
+/* Nothing to clear on paper either. */
+.ap-sheet .ap-slicer__clear { display: none; }
 .ap-chart { width: 100%; min-height: 280px; flex: 1; }
 .ap-block[data-span="3"] .ap-chart, .ap-block[data-span="4"] .ap-chart { min-height: 220px; }
 
@@ -332,6 +338,10 @@
 .ap-image--natural.has-caption { --ap-image-cap: 64px; }
 .ap-gridblock--titled { --ap-image-title: 80px; }
 .ap-sheet .ap-image--natural .ap-image__media img { max-height: calc(var(--ap-page-h, 260mm) - var(--ap-image-rest) - var(--ap-image-cap, 0px) - var(--ap-image-own, 0px) - var(--ap-image-title, 0px)); }
+/* The same for a chart and a map: beside a table longer than a page they were stretched to its length,
+   and what cannot be cut ran over the blocks behind it. 160px: the site header, the title of a section
+   and the head of the card. */
+.ap-sheet :is(.ap-chart, .ap-map) { max-height: calc(var(--ap-page-h, 260mm) - 160px); }
 .ap-image .ap-image__empty { aspect-ratio: 16 / 10; }
 .ap-image .ap-image__empty svg { width: 80px; }
 
@@ -591,7 +601,12 @@
   .ap-header, .ap-footer, .ap-nav, .ap-burger, .ap-header__actions,
   .ap-drawer, .ap-modal, .ap-toast, .ap-update, .ap-editbar, .ap-edit-tag, .ap-addblock,
   .ap-block__tools, .ap-block__pick, .ap-tray, .ap-slider__btn, .ap-slider__dots,
-  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav .ap-btn, .ap-chartcard__save, .ap-qrset__all { display: none !important; }
+  .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav .ap-btn, .ap-chartcard__save, .ap-qrset__all,
+  .ap-slicer__clear { display: none !important; }
+
+  /* Which value is picked is a fill with a white tick and white letters. Browsers leave fills off
+     paper unless asked, and then the picked value was the palest one of all, without its tick. */
+  .ap-slicer__chip.is-active { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   /* Hidden tabs stay hidden — printing the visible page, not all six of them. */
   .ap-tabpanel[hidden] { display: none !important; }
@@ -633,12 +648,23 @@
   .ap-livetable__table td, .ap-livetable__table th { border-bottom: 1px solid #ddd !important; }
   .ap-livetable__table thead th { border-bottom: 1.5px solid #333 !important; background: none !important;
     color: #000 !important; }
-  /* The sort control is a button on screen; on paper it is just the column name. */
-  .ap-livetable__sortbtn { padding: 4px 6px !important; color: #000 !important; }
+  /* The sort control is a button on screen; on paper it is just the column name, without a box of its
+     own. Chrome leaves buttons out where it repeats the heading of a table, so the columns had no
+     names from the second page on (until 3.24.2). */
+  .ap-livetable__sortbtn { display: contents; color: #000 !important; }
+  .ap-livetable__table th.is-sortable { padding: 9px 12px; }
   .ap-livetable__sorticon { display: none !important; }
 
   /* Numeric columns read far better right-aligned once they are on a page. */
   .ap-livetable__table td.is-num, .ap-livetable__table th.is-num { text-align: right; }
+
+  /* What is longer than a page grows in print: the column names come again on every page, and a row
+     or a line that does not fit goes to the next one. The screen gives a card the height of its
+     row, and what grew beyond that lay on the next block or the footer (until 3.24.2). */
+  .ap-livetable { height: auto !important; }
+  .ap-accordion, .ap-testimonials, .ap-pricing, .ap-timeline, .ap-breakdown { height: auto; min-height: 100%; }
+  /* A title does not stay behind when what it names starts on a new page. */
+  .ap-gridblock__title { break-after: avoid; page-break-after: avoid; }
 
   /* The card wrapper adds nothing to a printed ledger. */
   .ap-livetable { border: none !important; padding: 0 !important; }
@@ -754,20 +780,16 @@
   /* The site header repeats on every sheet, the way a letterhead does. */
   body.ap-printing-layout .ap-sheet__header { break-after: avoid; page-break-after: avoid; }
 
-  /* The chart-type chip ("Doughnut", "Bar") tells an editor what they are looking at while they
-     build. On a finished page it is a label for the tool, not for the reader. */
-  body.ap-printing-layout .ap-sheet .ap-chip { display: none !important; }
-
   /* Printing ONE block (render/print-one.js): the Print button of an invoice or a table marks its
      block and hides the rest of the page, so a client receives an invoice rather than a dashboard
      with an invoice on it. The section around it stays, or it would take the block along, but
      leaves no trace: no title, no frame, no columns. Someone pressed the button, so it prints even
      if the block is hidden on tablets, which is what a sheet of A4 counts as. */
   [data-print-only] .ap-block:not(.is-printtarget):not(.has-printtarget) { display: none !important; }
-  [data-print-only] :is(.ap-hero, .ap-section-title, .ap-gridblock__title) { display: none !important; }
+  [data-print-only] :is(.ap-hero, .ap-section-title, .ap-gridblock__title), [data-print-only] .ap-gridblock::after { display: none !important; }
   [data-print-only] :is(.is-printtarget, .has-printtarget) { display: block !important; grid-column: span 12 !important; }
   [data-print-only] .has-printtarget :is(.ap-gridblock, .ap-gridblock__grid, .ap-gridblock__cell) { display: block !important; }
-  [data-print-only] .has-printtarget, [data-print-only] .has-printtarget > .ap-gridblock {
+  [data-print-only] .has-printtarget, [data-print-only] .has-printtarget > .ap-gridblock, [data-print-only] .ap-gridblock__cell {
     margin: 0 !important; padding: 0 !important; min-height: 0 !important;
     background: none !important; border: none !important; box-shadow: none !important;
   }
@@ -1105,6 +1127,9 @@ select.ap-mm__input { width: auto; }
 /* The block fills whatever slot its item was given; the item owns the width now. No width of its
    own: 100% plus a side margin hung over the edge of the page. */
 .ap-sheet__item .ap-block { grid-column: auto !important; }
+/* On a page blocks slide in. The sheet is measured for its page lines while they would still do so,
+   and it is drawn again after every change. */
+.ap-sheet .ap-block { animation: none; }
 .ap-sheet__item .ap-block .ap-card { height: 100%; }
 /* The sheet shows what will print, and paper has nothing to click: a calendar keeps its month but
    not its arrows, and an invoice keeps its picker (it chooses which invoice prints) but not its own
@@ -1115,7 +1140,7 @@ select.ap-mm__input { width: auto; }
    for the screen (a test keeps the two alike). With the frame, the larger type and the cut-off cells
    of the page it was not as tall as on paper, and what came after it, the footer first of all, went
    to another page than the sheet had shown (3.24.1). One too wide for the paper still scrolls. */
-.ap-sheet .ap-livetable { border: none !important; padding: 0 !important; }
+.ap-sheet .ap-livetable { border: none !important; padding: 0 !important; height: auto !important; }
 .ap-sheet .ap-livetable__scroll { border: none !important; border-radius: 0; }
 .ap-sheet .ap-livetable__table { font-size: 10.5px; width: 100%; }
 .ap-sheet .ap-livetable__table td { white-space: normal !important; overflow: visible !important;
@@ -1125,7 +1150,8 @@ select.ap-mm__input { width: auto; }
 .ap-sheet .ap-livetable__table td, .ap-sheet .ap-livetable__table th { border-bottom: 1px solid #ddd !important; }
 .ap-sheet .ap-livetable__table thead th { border-bottom: 1.5px solid #333 !important; background: none !important;
   color: #000 !important; }
-.ap-sheet .ap-livetable__sortbtn { padding: 4px 6px !important; color: #000 !important; }
+.ap-sheet .ap-livetable__sortbtn { display: contents; color: #000 !important; }
+.ap-sheet .ap-livetable__table th.is-sortable { padding: 9px 12px; }
 .ap-sheet .ap-livetable__sorticon { display: none !important; }
 .ap-sheet .ap-livetable__table td.is-num, .ap-sheet .ap-livetable__table th.is-num { text-align: right; }
 
@@ -1137,6 +1163,89 @@ select.ap-mm__input { width: auto; }
   .ap-block--pagebreak, .ap-sheet__item.is-pagebreak { display: none !important; }
   .ap-block--pagebreak + .ap-block, .ap-sheet__item.is-newpage, .ap-newpage { break-before: page; page-break-before: always; }
 }
+
+/* On paper a page, a sheet and the copies on it are stacks, and only blocks side by side have a grid
+   (print/stack.js says why). The space between them is a margin, which ends with the paper. On the
+   screen, behind the print dialog, the box around such a row is not there. */
+.ap-printrow { display: contents; }
+@media print {
+  .is-stacked, .ap-sheet__record { display: block; }
+  .ap-printrow { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--ap-gap); break-inside: avoid; page-break-inside: avoid; }
+  .is-stacked > :not(:last-child) { margin-bottom: var(--ap-gap); }
+  .ap-sheet__body > .ap-printrow { gap: 12px; align-items: start; }
+  .ap-sheet__body.is-stacked > :not(:last-child) { margin-bottom: 12px; }
+  .ap-sheet__body.is-stacked > .ap-sheet__footer { margin-top: 22px; }
+  .ap-sheet__record > :not(:last-child) { margin-bottom: 8px; }
+  .ap-block--pagebreak + .ap-printrow { break-before: page; page-break-before: always; }
+  .ap-printrow > .is-newpage { break-before: auto; page-break-before: auto; }
+
+  /* Chrome keeps the site header and the title of a section with what comes next (break-after: avoid).
+     Firefox and Safari do not: a long table went to the next page and left them alone on theirs. So
+     what is right below them always starts there, and runs on, if it can be cut at all: a picture,
+     a chart or a map goes to the next page whole (CAN_BE_CUT in printout.js has the same list). */
+  .ap-sheet__header + *,
+  .ap-sheet__header + .ap-printrow > *,
+  :is(
+    .ap-sheet__header + .ap-sheet__item > .ap-block,
+    .ap-sheet__header + .ap-printrow > .ap-sheet__item > .ap-block,
+    .ap-sheet__header + .ap-sheet__record > .ap-block:first-child,
+    :is(.ap-gridblock__title + .ap-gridblock__grid, .ap-sheet__header + :is(.ap-sheet__item, .ap-printrow) .ap-gridblock__grid)
+      > :is(.ap-sheet .is-toprow, .ap-gridblock__cell:first-child,
+        .ap-gridblock:not([data-cols="1"]) .ap-gridblock__cell:not(.is-wide):first-child + .ap-gridblock__cell:not(.is-wide))
+      > .ap-block
+  ) > :is(.ap-livetable, .ap-invoice, .ap-textblock, .ap-accordion, .ap-timeline, .ap-testimonials, .ap-pricing, .ap-breakdown, .ap-qrset, .ap-gridblock) {
+    break-inside: auto; page-break-inside: auto; }
+
+  /* The lower edge of a section is a piece of its own. As its padding, Chrome sent everything in the
+     section to the next page when only this edge did not fit, and left the title behind. */
+  .ap-gridblock--titled:not([style*="padding"]) { padding-bottom: 0; }
+  .ap-gridblock--titled:not([style*="padding"])::after { content: ''; display: block; height: 20px; }
+
+  /* A section with one column is a stack as well. */
+  .ap-printrow, .ap-gridblock__grid { --ap-print-gap: var(--ap-gap); }
+  .ap-sheet__body > .ap-printrow { --ap-print-gap: 12px; }
+  .ap-gridblock[data-gap="compact"] > .ap-gridblock__grid { --ap-print-gap: 8px; }
+  .ap-gridblock[data-gap="roomy"] > .ap-gridblock__grid { --ap-print-gap: calc(var(--ap-gap) * 1.6); }
+  .ap-gridblock[data-cols="1"] > .ap-gridblock__grid { display: block; }
+  .ap-gridblock[data-cols="1"] > .ap-gridblock__grid > * + * { margin-top: var(--ap-print-gap); }
+}
+
+/* Firefox moves a grid to the next page as a whole when its first row does not fit on this one, and
+   the site header or the title above it stayed behind alone. Rows of flexible boxes start where they
+   are and run on, and a table in them has its column names on every page. Only a section with a block
+   over several rows needs its grid. */
+@supports (-moz-appearance: none) {
+  @media print {
+    .ap-printrow, .ap-gridblock:not([data-cols="1"]) > .ap-gridblock__grid:not(:has(> .is-tall)) { display: flex; flex-wrap: wrap; }
+    .ap-printrow > *, .ap-gridblock__grid > * { min-width: 0;
+      flex: 0 0 calc((100% + var(--ap-print-gap)) * var(--ap-print-part) - var(--ap-print-gap) - .1px); }
+
+    .ap-printrow > * { --ap-print-part: 1; }
+    .ap-printrow > [data-span="3"] { --ap-print-part: 1 / 2; }
+    .ap-printrow > .ap-sheet__item[data-span="3"], .ap-printrow > [data-across="4"] { --ap-print-part: 1 / 4; }
+    .ap-printrow > .ap-sheet__item[data-span="4"], .ap-printrow > [data-across="3"] { --ap-print-part: 1 / 3; }
+    .ap-printrow > .ap-sheet__item[data-span="6"], .ap-printrow > [data-across="2"] { --ap-print-part: 1 / 2; }
+    .ap-printrow > .ap-sheet__item[data-span="8"] { --ap-print-part: 2 / 3; }
+    .ap-printrow > [data-across="6"] { --ap-print-part: 1 / 6; }
+
+    .ap-gridblock__grid > * { --ap-print-part: var(--ap-cell-w, 1) / 3; }
+    .ap-gridblock[data-cols="2"] > .ap-gridblock__grid > * { --ap-print-part: var(--ap-cell-w, 1) / 2; }
+    .ap-gridblock[data-cols="4"] > .ap-gridblock__grid > * { --ap-print-part: var(--ap-cell-w, 1) / 4; }
+  }
+  /* The narrower layouts of a section, as below. */
+  @media print and (max-width: 900px) {
+    .ap-gridblock[data-cols] > .ap-gridblock__grid:where(:not(.ap-sheet *)) > * { --ap-print-part: 1 / 2; }
+    .ap-gridblock[data-cols] > .ap-gridblock__grid:where(:not(.ap-sheet *)) > .is-wide { --ap-print-part: 1; }
+  }
+  @media print and (max-width: 560px) {
+    .ap-gridblock[data-cols] > .ap-gridblock__grid:where(:not(.ap-sheet *)) > * { --ap-print-part: 1; }
+  }
+}
+
+/* While the page lines are worked out (printout.js, measured): the sheet without what is on the
+   screen only. */
+.ap-sheet__body.is-measured :is(.ap-invoice__bar, .ap-sheet__opts, .ap-block--pagebreak, .is-pagebreak) { display: none; }
+.ap-sheet__body.is-measured :is(.ap-livetable__scroll, .ap-invoice__linesbox) { scrollbar-width: none; }
 
 /* Where the printer will really break, drawn where it will really happen. */
 .ap-sheet__break { position: relative; height: 0; margin: 8px 0; border-top: 1px dashed #b8bec9; }
@@ -1251,6 +1360,16 @@ select.ap-mm__input { width: auto; }
 .ap-gridblock__cell { min-width: 0; display: flex; flex-direction: column; }
 .ap-gridblock__cell > .ap-block { flex: 1; display: flex; flex-direction: column; animation: none; }
 .ap-gridblock__cell > .ap-block > .ap-card { flex: 1; }
+/* A flexible box does not grow in print either (see "longer than a page" above), so a cell that may
+   have to is a plain one on paper and on the sheet: its card is as tall as what is in it. In a
+   section with one column every cell is, for nothing stands beside it. flow-root keeps a margin of
+   the block inside its cell. */
+.ap-sheet :is(.ap-gridblock__cell.is-growing, [data-cols="1"] > .ap-gridblock__grid > .ap-gridblock__cell) { display: flow-root; }
+.ap-sheet :is(.ap-gridblock__cell.is-growing, [data-cols="1"] > .ap-gridblock__grid > .ap-gridblock__cell) > .ap-block { display: block; }
+@media print {
+  :is(.ap-gridblock__cell.is-growing, [data-cols="1"] > .ap-gridblock__grid > .ap-gridblock__cell) { display: flow-root; }
+  :is(.ap-gridblock__cell.is-growing, [data-cols="1"] > .ap-gridblock__grid > .ap-gridblock__cell) > .ap-block { display: block; }
+}
 /* A block that takes several cells (data/grid.js says how many, never more than there are). In the
    narrower layouts below it takes the full row. */
 .ap-gridblock__cell.is-wide { grid-column: span var(--ap-cell-w); }

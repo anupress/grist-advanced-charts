@@ -32,6 +32,7 @@ import { mountAttachmentImages, settleImages } from '../render/media-mount.js';
 import { mountCountdowns } from '../render/countdown.js';
 import { isPrintable } from './printable.js';
 import { planPages } from './pages.js';
+import { stackRows, holdMargins } from './stack.js';
 import { pagesOf, placed, followed } from './order.js';
 import { slicersFor, filteredProvider } from '../data/slicer.js';
 import { splitOf } from '../data/split.js';
@@ -48,9 +49,9 @@ import { tr, trn } from '../i18n.js';
 // tray; "210mm 297mm" is only a rectangle that happens to be A4-shaped.
 export const PAPERS = {
   a4: { id: 'a4', label: 'A4', w: 210, h: 297, css: 'A4' },
-  letter: { id: 'letter', label: tr('US Letter'), w: 216, h: 279, css: 'letter' },
+  letter: { id: 'letter', label: tr('US Letter'), w: 215.9, h: 279.4, css: 'letter' },
   a5: { id: 'a5', label: 'A5', w: 148, h: 210, css: 'A5' },
-  legal: { id: 'legal', label: tr('US Legal'), w: 216, h: 356, css: 'legal' },
+  legal: { id: 'legal', label: tr('US Legal'), w: 215.9, h: 355.6, css: 'legal' },
 };
 
 // Anything that is not a sheet of office paper. A label, a card, a till roll: the page IS the
@@ -390,6 +391,9 @@ function marginMm() {
   return Math.min(MAX_MARGIN_MM, Math.max(0, Math.min(m, roomiest)));
 }
 
+// What can run on over several pages. The rest (a picture, a chart, a map) goes to the next one whole.
+const CAN_BE_CUT = '.ap-livetable, .ap-invoice, .ap-textblock, .ap-accordion, .ap-timeline, .ap-testimonials, .ap-pricing, .ap-breakdown, .ap-qrset, .ap-gridblock';
+
 /**
  * Where the printer will actually break, drawn on screen.
  *
@@ -398,8 +402,10 @@ function marginMm() {
  * guessable: walk the blocks in order, accumulate heights, and start a new page whenever the next
  * one would not fit, or where a Page break says so (print/pages.js). The lines drawn here are
  * therefore the real ones, which is the difference between a preview and a picture of a preview.
+ *
+ * Only what is longer than a page (`pageH`) is split, so only that is measured inside (insideOf).
  */
-function rowsOf(nodes) {
+function rowsOf(nodes, pageH) {
   // Group by visual row before measuring anything. The sheet is a 12-column grid, so two half-width
   // blocks — or six labels across — occupy ONE row of paper between them. Adding their heights up
   // one after another was counting the same vertical space twice and reporting pages that would
@@ -410,16 +416,67 @@ function rowsOf(nodes) {
     // a page break takes no room on paper: it only sends what follows to a new page
     if (item.classList.contains('is-pagebreak') || item.classList.contains('ap-block--pagebreak')) continue;
     const forced = item.classList.contains('is-newpage') || item.classList.contains('ap-newpage');
+    const above = parseFloat(getComputedStyle(item).marginTop) || 0;   // the footer has one
+    const top = box.top - above, h = above + box.height;
     const last = rows[rows.length - 1];
-    if (last && Math.abs(last.top - box.top) < 2) { last.h = Math.max(last.h, box.height); last.forced ||= forced; }
-    else rows.push({ top: box.top, h: box.height, forced, first: item });
+    if (last && Math.abs(last.top - top) < 2) {
+      last.forced ||= forced;
+      if (h > last.h) { last.h = h; last.tallest = item; }
+    } else rows.push({ top, h, forced, needs: startOfCopy(item), keep: item.classList.contains('ap-sheet__header'), first: item, tallest: item });
+  }
+  // The site header stays with the first block, so that one can have less than a page to itself.
+  for (const row of rows) {
+    row.whole = !row.tallest.querySelector(CAN_BE_CUT);
+    if (row.h > pageH * 0.8) Object.assign(row, insideOf(row.tallest, pageH));
   }
   return rows;
 }
 
-// A copy with a page break inside it is measured block by block; any other is one unit.
-const unitsOf = (sheet) => [...sheet.children].filter((n) => !n.classList.contains('ap-sheet__break'))
-  .flatMap((n) => (n.classList.contains('ap-sheet__record') && n.dataset.across === '1' && n.querySelector(':scope > .ap-newpage') ? [...n.children] : [n]));
+// Where something long can be cut: a section between its rows of cells, a table and an invoice
+// between their lines. Nothing for the rest: a text can be cut at any line.
+function insideOf(item, pageH) {
+  const box = item.getBoundingClientRect();
+  const grid = item.querySelector('.ap-gridblock__grid');
+  if (grid) {
+    const area = grid.getBoundingClientRect();
+    return { rows: rowsOf([...grid.children], pageH), lead: area.top - box.top, tail: box.bottom - area.bottom,
+      gap: parseFloat(getComputedStyle(grid).rowGap || '0') || 0 };
+  }
+  const table = item.querySelector('.ap-livetable__table, .ap-invoice__table');
+  if (!table) return {};
+  const y = (node) => node.getBoundingClientRect().top - box.top;
+  const head = table.tHead?.getBoundingClientRect().height || 0;
+  return { cuts: [
+    ...[...table.querySelectorAll('tbody tr')].slice(1).map((tr) => ({ y: y(tr), head })),
+    ...[...item.querySelectorAll('.ap-invoice__totals, .ap-invoice__foot')].map((n) => ({ y: y(n) })),
+  ].sort((a, b) => a.y - b.y) };
+}
+
+// A copy with a page break inside it, or longer than a page, is measured block by block; any other
+// is one unit.
+const unitsOf = (sheet, pageH) => [...sheet.children].filter((n) => !n.classList.contains('ap-sheet__break'))
+  .flatMap((n) => (n.classList.contains('ap-sheet__record') && n.dataset.across === '1'
+    && (n.querySelector(':scope > .ap-newpage') || n.getBoundingClientRect().height > pageH) ? [...n.children] : [n]));
+
+// Such a copy still starts behind the one before it only if everything up to its first page break
+// fits there. That height, for its first block.
+function startOfCopy(item) {
+  const copy = item.parentElement;
+  if (!copy.classList.contains('ap-sheet__record') || item !== copy.firstElementChild) return 0;
+  const blocks = [...copy.children];
+  const next = blocks.findIndex((n, i) => i > 0 && n.classList.contains('ap-newpage'));
+  const last = blocks.slice(0, next < 0 ? undefined : next).filter((n) => !n.classList.contains('ap-block--pagebreak')).pop();
+  return last ? last.getBoundingClientRect().bottom - item.getBoundingClientRect().top : 0;
+}
+
+// A block as the sheet has it: with its margins inside, and without its order and its rows in the grid
+// of the page, which mean nothing here. The sheet has its own order.
+function onSheet(node) {
+  holdMargins(node);
+  node.style.order = '';
+  node.style.gridRow = '';
+  return node;
+}
 
 function paginate(sheet, paper) {
   const pageH = (paper.h - marginMm() * 2) * (96 / 25.4); // mm of printable height, in CSS px
@@ -428,7 +485,7 @@ function paginate(sheet, paper) {
   // All the measuring happens before a single break is inserted, because a break is itself a
   // full-width grid item: inserting one mid-walk moves everything below it and invalidates the
   // positions the rest of the walk is reading.
-  const rows = rowsOf(unitsOf(sheet));
+  const rows = rowsOf(unitsOf(sheet, pageH), pageH);
   const { pages, breaks } = planPages(rows, pageH, gap);
   for (const b of breaks) {
     const before = rows[b.index].first;
@@ -442,7 +499,15 @@ function pagesPerRecord(sheet, paper) {
   const pageH = (paper.h - marginMm() * 2) * (96 / 25.4);
   const gap = parseFloat(getComputedStyle(sheet).rowGap || '0') || 0;
   return [...sheet.querySelectorAll(':scope > .ap-sheet__record')]
-    .reduce((n, rec) => n + planPages(rowsOf([...rec.children]), pageH, gap).pages, 0);
+    .reduce((n, rec) => n + planPages(rowsOf([...rec.children], pageH), pageH, gap).pages, 0);
+}
+
+// Runs one of the two above on the sheet as the paper will have it: without the invoice's chooser, the
+// marks of the Page breaks and an open options panel, which are on the screen only (.is-measured in
+// site.css).
+function measured(sheet, plan) {
+  sheet.classList.add('is-measured');
+  try { return plan(sheet, paperOf()); } finally { sheet.classList.remove('is-measured'); }
 }
 
 export function openLayout(opts) {
@@ -557,7 +622,7 @@ export function openLayout(opts) {
           };
           const c = { ...ctx, provider: read(found.block) };
           c.cellContext = (child) => ({ ...c, nested: true, provider: read(child) });
-          const node = renderBlock(bindBlockToRow(found.block, row, repeatCols, pageVars(found.tab, provider)), c);
+          const node = onSheet(renderBlock(bindBlockToRow(found.block, row, repeatCols, pageVars(found.tab, provider)), c));
           if (found.block.type === 'pagebreak') broke = true;
           else { if (broke || optsFor(id).newPage) node.classList.add('ap-newpage'); broke = false; }
           rec.append(node);
@@ -591,7 +656,7 @@ export function openLayout(opts) {
             title: tr('Take out of the printout'), 'aria-label': tr('Take out of the printout'),
             onClick: () => { remove(id); draw(); } }, [icon('trash')]),
         ]),
-        renderBlock(bindTokens(found.block, pageVars(found.tab, provider)), ctxFor(found)),
+        onSheet(renderBlock(bindTokens(found.block, pageVars(found.tab, provider)), ctxFor(found))),
       );
       sheet.append(wrap);
     }
@@ -632,9 +697,7 @@ export function openLayout(opts) {
       const measure = () => {
         // One record per page is a decision, not a measurement, so it is counted rather than
         // paginated — the break is forced in CSS and the ruler would only agree with itself.
-        const pages = (records && state.repeat.pageEach)
-          ? pagesPerRecord(sheet, paperOf())
-          : paginate(sheet, paperOf());
+        const pages = measured(sheet, (records && state.repeat.pageEach) ? pagesPerRecord : paginate);
         const blocks = trn('{count} block', '{count} blocks', count());
         const per = records
           ? ' × ' + trn('{count} record', '{count} records', records) + (across > 1 ? ', ' + tr('{n} across', { n: across }) : '')
@@ -949,7 +1012,8 @@ export function openLayout(opts) {
     if (label && wasLabel) label.textContent = wasLabel;
 
     document.body.classList.add('ap-printing-layout');
-    const clean = () => { document.body.classList.remove('ap-printing-layout'); window.removeEventListener('afterprint', clean); };
+    const unstack = stackRows(sheet, (n) => (n.classList.contains('ap-sheet__record') ? 12 / (Number(n.dataset.across) || 1) : Number(n.dataset.span) || 12));
+    const clean = () => { unstack(); document.body.classList.remove('ap-printing-layout'); window.removeEventListener('afterprint', clean); };
     window.addEventListener('afterprint', clean);
     setTimeout(clean, 60000);
     window.print();
@@ -988,11 +1052,6 @@ export function openLayout(opts) {
     el('div', { class: 'ap-layout__scroll' }, [paperEl]),
     el('div', { class: 'ap-layout__foot' }, footerBtns),
   ]);
-  // The layout sits on document.body, outside #anupress-root, so "Chart type labels: Hide" has to
-  // come along, or the layout would show labels the page hides (3.13.0). Its paper leaves every
-  // label out anyway (site.css, print rules).
-  if (config?.design?.chartTypeChip === false) overlay.dataset.apChartType = 'hidden';
-
   document.head.appendChild(pageStyle);
   document.body.appendChild(overlay);
   draw();
