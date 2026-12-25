@@ -40,7 +40,7 @@ globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' }); // no them
 const made = [], maps = [];
 const pointsLayer = (cluster) => { const l = { cluster, markers: [], clearLayers() { l.markers = []; }, addLayer(m) { l.markers.push(m); } }; made.push(l); return l; };
 const Lf = {
-  map: () => { const m = { layers: [], setView: () => m, fitBounds() {}, addLayer(l) { m.layers.push(l); }, removeLayer(l) { m.layers = m.layers.filter((x) => x !== l); }, invalidateSize() {}, on() {} }; maps.push(m); return m; },
+  map: (c) => { const m = { layers: [], setView: () => m, size: { x: 0, y: 0 }, getSize: () => m.size, fitBounds(_, o) { m.fit = o; }, addLayer(l) { m.layers.push(l); }, removeLayer(l) { m.layers = m.layers.filter((x) => x !== l); }, invalidateSize() { m.size = { x: c.clientWidth, y: c.clientHeight }; }, on() {} }; maps.push(m); return m; },
   tileLayer: () => ({}),
   marker: (latlng, opts) => { const mk = { latlng, opts, popup: null, bindPopup(h) { mk.popup = h; return mk; } }; return mk; },
   divIcon: (options) => ({ options }),
@@ -198,6 +198,14 @@ console.log('values of every kind');
   const single = draw({ markerColumn: 'Name', colorBy: null });
   eq('with a single colour every tag takes the first series colour', single.markers.filter((x) => !isPin(x)).map((x) => tagOf(x).style['--ap-pin']), [PALETTE[0], PALETTE[0]]);
   ok('and the line above the map names no colours', !/ap-map-leg/.test(single.count));
+}
+
+console.log('the points fit into the map, also into a very small one');
+{
+  const padding = (w, h) => { mount(Object.assign(container(), { clientWidth: w, clientHeight: h })); return maps[maps.length - 1].fit?.padding; };
+  eq('30px free on every side of a map on a page, also if it was 0 wide before: the window changed while its page was not shown', padding(600, 400), [30, 30]);
+  eq('and of a small one', padding(120, 160), [30, 30]);
+  eq('at 60px, half of it is left for the points: with 30 there was nothing, and the map stayed grey', padding(60, 160), [15, 15]);
 }
 
 console.log('the text on a tag can be read, in every palette');

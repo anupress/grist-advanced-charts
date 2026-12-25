@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { styleFor, hasStyle, MAX_MIN_HEIGHT, MAX_SPACING } = await import(pathToFileURL(join(ROOT, 'src/render/block-style.js')).href);
+const { styleFor, hasStyle, MAX_MIN_HEIGHT, MAX_SPACING, applyBlockStyle } = await import(pathToFileURL(join(ROOT, 'src/render/block-style.js')).href);
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log('  FAIL ' + msg); } };
@@ -54,10 +54,26 @@ ok(styleFor({ rowSpan: 40 }).wrap.gridRow === 'span 4', 'spans clamp to 4');
 ok(!('alignSelf' in styleFor({ alignSelf: 'sideways' }, { nested: true }).cell), 'an unknown alignment is ignored');
 
 // Look.
+// Padding and border: a card has both from its theme, so a 0 is a choice, and an empty field is not a 0.
+// Until 3.24.5 a 0 was dropped and the card kept its padding (18 and 22px) and its border.
+const bare = styleFor({ padding: { t: 0, r: '0', b: '', l: null }, margin: { t: 0 }, borderWidth: 0 });
+ok(JSON.stringify(bare.inner) === '{"paddingTop":"0px","paddingRight":"0px","borderWidth":"0px","borderStyle":"solid"}', `a padding and a border of 0 are kept (got ${JSON.stringify(bare.inner)})`);
+ok(JSON.stringify(bare.wrap) === '{}', 'a margin of 0 is nothing');
+ok(hasStyle({ padding: { t: 0 } }) && hasStyle({ borderWidth: 0 }), 'hasStyle sees a 0, so it is saved');
+for (const none of ['', null, undefined, false, 'x', {}]) ok(JSON.stringify(styleFor({ padding: { t: none }, borderWidth: none }).inner) === '{}', `an empty field is not a 0: ${JSON.stringify(none)}`);
+
 const look = styleFor({ bg: '#fff3b0', borderWidth: 2, borderColor: '#c00', radius: 0, shadow: 'bold' });
 ok(look.inner.background === '#fff3b0' && look.inner.borderWidth === '2px' && look.inner.borderStyle === 'solid' && look.inner.borderColor === '#c00', 'background and border');
 ok(look.inner.borderRadius === '0px', 'a radius of 0 is a real choice (square corners)');
 ok(look.inner.boxShadow === 'var(--ap-shadow-lg)' && styleFor({ shadow: 'none' }).inner.boxShadow === 'none' && !('boxShadow' in styleFor({ shadow: 'default' }).inner), 'shadow words');
+
+// Print gives every card a thin grey line. One with a border of its own is marked, and keeps it, also one of 0.
+const marked = (style) => { const seen = []; applyBlockStyle(style, { inner: { style: {}, classList: { add: (c) => seen.push(c) } } }); return seen.join(); };
+ok(marked({ borderWidth: 0 }) === 'has-border' && marked({ borderWidth: 3 }) === 'has-border' && marked({ borderColor: '#c00' }) === 'has-border', 'a border of its own is marked');
+ok(marked({ bg: '#fff', padding: { t: 0 }, borderWidth: '' }) === '' && marked(undefined) === '', 'without one, no mark');
+const css = readFileSync(new URL('../src/styles/site.css', import.meta.url), 'utf8');
+ok(css.includes('.ap-testimonials):where(:not(.has-border)) { border: 1px solid #ccc !important; }') && css.split('border: 1px solid #ccc !important').length === 2, 'the grey line leaves out the marked ones, and is given nowhere else');
+ok(css.split('a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 10px; color: #555; }').length === 3, 'the sheet writes the address after a link as paper does');
 
 // Visibility and attributes.
 const vis = styleFor({ hide: { phone: true, desktop: true }, cssClass: 'promo  hero-card <bad>', cssId: 'kpi one!', zIndex: 5 });

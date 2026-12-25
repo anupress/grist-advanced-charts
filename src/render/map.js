@@ -133,6 +133,20 @@ function pointLayer(Lf, labelled) {
   return Lf.layerGroup();
 }
 
+/**
+ * Shows all of `bounds`, with `free` px around it but never more than half the map: in one of 60px (a
+ * quarter of a label) nothing was left for the points, and it stayed grey.
+ *
+ * A map keeps the size it last had. One on a page that was not shown while the window changed took 0 for
+ * it, and came back with the wrong part of the world or none (until 3.24.5). So it looks again first, and
+ * one that is not shown now is left for mountOne, which comes by when it is.
+ */
+function zoomTo(map, bounds, free, options = {}) {
+  map.invalidateSize({ animate: false, pan: false });
+  const { x, y } = map.getSize(), pad = Math.min(free, x / 4, y / 4);
+  if (pad > 0) try { map.fitBounds(bounds, { ...options, padding: [pad, pad] }); } catch {}
+}
+
 function mountOne(container) {
   if (container.offsetParent === null && container.clientWidth === 0) return; // hidden tab
   if (container.clientWidth === 0 || container.clientHeight === 0) {
@@ -261,7 +275,7 @@ function mountOne(container) {
   }
 
   if (points.length === 1) map.setView(points[0], 12);
-  else if (points.length > 1) { try { map.fitBounds(points, { maxZoom: 16, padding: [30, 30] }); } catch {} }
+  else if (points.length > 1) zoomTo(map, points, 30, { maxZoom: 16 });
 
   const countEl = container.closest('.ap-mapcard')?.querySelector('.ap-map-count');
   if (countEl) {
@@ -416,7 +430,7 @@ async function drawAreas(container, entry, Lf) {
   // Zoom on the areas that have data: five countries of a world file, not the whole world.
   try {
     const b = (withData.length ? Lf.featureGroup(withData) : layer).getBounds();
-    if (b.isValid()) entry.map.fitBounds(b, { padding: [10, 10] });
+    if (b.isValid()) zoomTo(entry.map, b, 10);
   } catch {}
 
   // Named, not just counted: "Not on the map: Singapore" tells the author what to fix.

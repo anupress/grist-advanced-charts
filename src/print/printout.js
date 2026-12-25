@@ -23,6 +23,7 @@
 import { el, clone, uid, toast } from '../util.js';
 import { flattenBlocks } from '../data/grid.js';
 import { copiesOf } from '../data/move.js';
+import { fitOnPaper } from './fit.js';
 import { bindTokens, displayRow, recordProvider, pageVars, fillText, OWN_ROW } from '../data/record.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
@@ -433,8 +434,22 @@ function rowsOf(nodes, pageH) {
   return rows;
 }
 
+// A heading in a long text never ends a page (site.css): it goes to the next one with what comes after
+// it, unless two lines of that still fit. One heading right after another stays with it.
+function titlesOf(text, y) {
+  const found = [];
+  for (const t of [...(text?.querySelectorAll('h1, h2, h3, h4, h5, h6') || [])].reverse()) {
+    let next = t.nextSibling;
+    while (next?.nodeType === 3 && !next.textContent.trim()) next = next.nextSibling;
+    const after = found.find((f) => f.node === next);
+    const css = getComputedStyle(t), line = parseFloat(getComputedStyle(t.parentElement).lineHeight) || 20;
+    found.unshift({ node: t, y: y(t), to: after ? after.to : y(t) + rectOf(t).height + (parseFloat(css.marginBottom) || 0) + line * 2 });
+  }
+  return found.map(({ y: top, to }) => ({ y: top, to }));
+}
+
 // Where something long can be cut: a section between its rows of cells, a table and an invoice
-// between their lines. Nothing for the rest: a text can be cut at any line.
+// between their lines. A text can be cut at any line that is not right after a heading.
 function insideOf(item, pageH) {
   const box = rectOf(item);
   const grid = item.querySelector('.ap-gridblock__grid');
@@ -443,9 +458,9 @@ function insideOf(item, pageH) {
     return { rows: rowsOf([...grid.children], pageH), lead: area.top - box.top, tail: box.bottom - area.bottom,
       gap: parseFloat(getComputedStyle(grid).rowGap || '0') || 0 };
   }
-  const table = item.querySelector('.ap-livetable__table, .ap-invoice__table');
-  if (!table) return {};
   const y = (node) => rectOf(node).top - box.top;
+  const table = item.querySelector('.ap-livetable__table, .ap-invoice__table');
+  if (!table) return { titles: titlesOf(item.querySelector('.ap-textblock'), y) };
   const head = table.tHead ? rectOf(table.tHead).height : 0;
   return { cuts: [
     ...[...table.querySelectorAll('tbody tr')].slice(1).map((tr) => ({ y: y(tr), head })),
@@ -686,6 +701,7 @@ export function openLayout(opts) {
   function finishDraw(records, across) {
     const mine = ++draws;
     setTimeout(() => {
+      sheet.querySelectorAll('.ap-livetable__table').forEach(fitOnPaper);
       try { mountCharts(sheet); mountMaps(sheet); mountCounters(sheet, { atOnce: true }); mountCountdowns(sheet); } catch { /* a block that will not mount still prints its card */ }
       const measure = () => {
         // One record per page is a decision, not a measurement, so it is counted rather than

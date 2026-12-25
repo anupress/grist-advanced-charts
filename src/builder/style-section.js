@@ -34,10 +34,10 @@ function numBox(value, onChange, { min = 0, max = 9999, placeholder = '' } = {})
 }
 
 // Top / right / bottom / left in one row, the way spacing is set everywhere else.
-function boxInputs(box, onChange, max) {
+function boxInputs(box, onChange, max, placeholder = '0') {
   const b = box && typeof box === 'object' ? box : {};
   const one = (k, label) => {
-    const inp = el('input', { type: 'number', min: '0', max: String(max), value: b[k] ?? '', placeholder: '0', 'aria-label': label });
+    const inp = el('input', { type: 'number', min: '0', max: String(max), value: b[k] ?? '', placeholder, 'aria-label': label });
     inp.addEventListener('input', () => {
       const v = inp.value === '' ? null : Math.min(max, Math.max(0, Number(inp.value) || 0));
       onChange(k, v);
@@ -62,7 +62,8 @@ export function layoutStyleSection(wb, ctx, refresh) {
     if (typeof refresh === 'function') refresh();
   };
   const set = (key, v) => { if (v === null || v === undefined || v === '' || v === false) delete st[key]; else st[key] = v; commit(); };
-  const setBox = (key) => (side, v) => { st[key] = st[key] && typeof st[key] === 'object' ? st[key] : {}; if (v === null || v === 0) delete st[key][side]; else st[key][side] = v; commit(); };
+  // No block has a margin to begin with, so a 0 there is nothing to keep. A padding of 0 is: see block-style.js.
+  const setBox = (key) => (side, v) => { st[key] = st[key] && typeof st[key] === 'object' ? st[key] : {}; if (v === null || (v === 0 && key === 'margin')) delete st[key][side]; else st[key][side] = v; commit(); };
   const setHide = (screen, on) => { st.hide = st.hide && typeof st.hide === 'object' ? st.hide : {}; if (on) st.hide[screen] = true; else delete st.hide[screen]; commit(); };
 
   const bodyHost = el('div', { class: 'ap-adv__body' });
@@ -71,7 +72,7 @@ export function layoutStyleSection(wb, ctx, refresh) {
 
     parts.push(subhead(tr('Spacing')));
     parts.push(field(tr('Margin (pixels)'), boxInputs(st.margin, setBox('margin'), MAX_SPACING), tr('Space outside the block, on each side.')));
-    parts.push(field(tr('Padding (pixels)'), boxInputs(st.padding, setBox('padding'), MAX_SPACING), tr('Space inside the block, between its edge and its content.')));
+    parts.push(field(tr('Padding (pixels)'), boxInputs(st.padding, setBox('padding'), MAX_SPACING, tr('Auto')), tr('Space inside the block, between its edge and its content. Blank keeps the usual space, 0 removes it.')));
     parts.push(field(tr('Minimum height (pixels)'), numBox(st.minHeight, (v) => set('minHeight', v), { min: 0, max: MAX_MIN_HEIGHT, placeholder: tr('Auto') }),
       tr('The block grows to fit its content, and never shrinks below this.')));
 
@@ -98,7 +99,7 @@ export function layoutStyleSection(wb, ctx, refresh) {
       numBox(st.borderWidth, (v) => set('borderWidth', v), { min: 0, max: 20, placeholder: tr('Theme') }),
       el('span', { class: 'ap-muted', text: 'px' }),
       bcPick,
-    ]), tr('Width in pixels and colour. Blank keeps the theme border.')));
+    ]), tr('Width in pixels and colour. Blank keeps the theme border, 0 removes it.')));
     parts.push(field(tr('Corner radius (pixels)'), numBox(st.radius, (v) => set('radius', v), { min: 0, max: 80, placeholder: tr('Theme') }),
       tr('0 gives square corners.') + (wb.type === 'chart' ? ' ' + tr('This is the card; the bars have their own Square corners option above.') : '')));
     parts.push(field(tr('Shadow'), segmented(SHADOWS.map((s) => ({ value: s, label: SHADOW_LABELS[s] })), st.shadow || 'default', (v) => set('shadow', v === 'default' ? null : v))));
@@ -111,8 +112,8 @@ export function layoutStyleSection(wb, ctx, refresh) {
 
     parts.push(subhead(tr('Advanced')));
     parts.push(field(tr('CSS ID'), textInput(st.cssId || '', (v) => set('cssId', v.trim()), { placeholder: tr('e.g. revenue-panel') }), tr('Letters, digits, hyphens and underscores. Handy for a link that jumps to this block.')));
-    parts.push(field(tr('CSS classes'), textInput(st.cssClass || '', (v) => set('cssClass', v.trim()), { placeholder: tr('e.g. promo highlight') }), tr('Space-separated. Matched by the custom CSS in Settings.')));
-    parts.push(field(tr('Z-index'), numBox(st.zIndex, (v) => set('zIndex', v), { min: -1, max: 999, placeholder: tr('Auto') }), tr('Higher sits on top when blocks overlap after a negative margin.')));
+    parts.push(field(tr('CSS classes'), textInput(st.cssClass || '', (v) => set('cssClass', v.trim()), { placeholder: tr('e.g. promo highlight') }), tr('Separated by spaces. For your own CSS, in a copy of the widget that you host yourself.')));
+    parts.push(field(tr('Z-index'), numBox(st.zIndex, (v) => set('zIndex', v), { min: -1, max: 999, placeholder: tr('Auto') }), tr('Higher sits on top when blocks overlap.')));
 
     const reset = ghostBtn(tr('Reset layout & style'), () => { st = {}; commit(); build(); });
     reset.classList.add('ap-btn--sm');

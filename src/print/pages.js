@@ -2,7 +2,8 @@
 //
 // A row of blocks that does not fit on the page moves whole to the next one, and a Page break starts
 // a page wherever it is. What is longer than a page runs on over several: a table between its rows,
-// with its column names again on every page, a section between its rows of cells, a text anywhere.
+// with its column names again on every page, a section between its rows of cells, a text anywhere but
+// right after a heading.
 
 /**
  * @typedef {object} Row  one visual row of the sheet
@@ -14,6 +15,8 @@
  *   behind a row to keep
  * @property {Array<{y: number, head?: number}>} [cuts]  the only places to cut it, measured from its
  *   top, each with the height of the heading that comes again after it. None: it can be cut anywhere.
+ * @property {Array<{y: number, to: number}>} [titles]  the headings in a text: where one starts, and
+ *   where the page has to reach for it to stay. If it does not, the text is cut before the heading.
  * @property {Row[]} [rows]  the rows inside it, with the space above (`lead`), below (`tail`) and
  *   between them (`gap`)
  */
@@ -32,13 +35,14 @@ export function planPages(rows, pageH, gap = 0) {
   const turn = (start = 0) => { page++; used = Math.min(start, pageH / 2); };
 
   // Fills the pages with something that does not fit on this one.
-  const runOn = ({ h, cuts = [] }) => {
+  const runOn = ({ h, cuts = [], titles = [] }) => {
     let done = 0;
     while (used + h - done > pageH) {
       if (used >= pageH) { turn(); continue; }
       const end = done + pageH - used;
       const cut = cuts.filter((c) => c.y > done && c.y <= end).pop();
-      done = cut ? cut.y : end;
+      const title = titles.find((t) => t.y > done && t.y < end && t.to > end);
+      done = cut ? cut.y : title ? title.y : end;
       turn(cut?.head);
     }
     used += h - done;

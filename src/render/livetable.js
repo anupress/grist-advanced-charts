@@ -8,6 +8,7 @@ import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
 import { downloadCsv } from './table-csv.js';
 import { printOne } from './print-one.js';
+import { fitOnPaper } from '../print/fit.js';
 
 import { tr, trn } from '../i18n.js';
 // Tolerates the separators people actually have in their data — "1,200", "$1,200", "45%", "(300)"
@@ -341,6 +342,7 @@ export function renderLiveTable(block, ctx) {
     if (!card.isConnected) { window.removeEventListener('beforeprint', onBefore); window.removeEventListener('afterprint', onAfter); return; }
     state.printing = true; redraw();
     stampReport(); // the row count and the timestamp are only true at the moment of printing
+    fitOnPaper(table); // every row counts: the longest word can be on the last page
   };
   const onAfter = () => {
     if (!card.isConnected) { window.removeEventListener('beforeprint', onBefore); window.removeEventListener('afterprint', onAfter); return; }

@@ -25,13 +25,19 @@ const num = (v, max, min = 0) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
 };
 const px = (v, max) => { const n = num(v, max); return n === null || n === 0 ? null : n + 'px'; };
-const sides = (box, max) => {
+// A card has a padding and a border from its theme, so there 0 is a choice: none of it. An empty field
+// is not a 0. Until 3.24.5 both were dropped, and the card kept what it had.
+const pxOr0 = (v, max) => {
+  const n = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? num(v, max) : null;
+  return n === null ? null : n + 'px';
+};
+const sides = (box, max, read = px) => {
   const out = {};
   if (!box || typeof box !== 'object') return out;
   // CSS words, never translated: "marginOben" is no property, and until 3.24.0 every margin and
   // padding was lost in a German or French interface.
   for (const [k, prop] of [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']]) {
-    const v = px(box[k], max);
+    const v = read(box[k], max);
     if (v) out[prop] = v;
   }
   return out;
@@ -55,7 +61,7 @@ export function styleFor(style, { nested = false } = {}) {
   const wrap = {}, inner = {}, cell = {}, classes = [];
 
   for (const [side, v] of Object.entries(sides(s.margin, MAX_SPACING))) wrap['margin' + side] = v;
-  for (const [side, v] of Object.entries(sides(s.padding, MAX_SPACING))) inner['padding' + side] = v;
+  for (const [side, v] of Object.entries(sides(s.padding, MAX_SPACING, pxOr0))) inner['padding' + side] = v;
 
   const minH = px(s.minHeight, MAX_MIN_HEIGHT);
   if (minH) inner.minHeight = minH;
@@ -70,8 +76,8 @@ export function styleFor(style, { nested = false } = {}) {
   }
 
   if (typeof s.bg === 'string' && s.bg) inner.background = s.bg;
-  const bw = num(s.borderWidth, 20);
-  if (bw) { inner.borderWidth = bw + 'px'; inner.borderStyle = 'solid'; }
+  const border = pxOr0(s.borderWidth, 20);
+  if (border) { inner.borderWidth = border; inner.borderStyle = 'solid'; }
   if (typeof s.borderColor === 'string' && s.borderColor) inner.borderColor = s.borderColor;
   const radius = num(s.radius, 80);
   if (radius !== null && s.radius !== '' && s.radius !== undefined && s.radius !== null) inner.borderRadius = radius + 'px';
@@ -103,7 +109,11 @@ export function applyBlockStyle(style, { wrap, inner, cell, nested }) {
     // In edit mode the block stays visible and faded, with this label, so it can still be reached.
     if (r.hiddenOn.length) wrap.dataset.apHidden = tr('Hidden on {devices}', { devices: r.hiddenOn.join(', ') });
   }
-  if (inner) Object.assign(inner.style, r.inner);
+  if (inner) {
+    Object.assign(inner.style, r.inner);
+    // Print gives every card a thin grey line, and this one has its own.
+    if (r.inner.borderWidth || r.inner.borderColor) inner.classList.add('has-border');
+  }
   if (cell) Object.assign(cell.style, r.cell);
   return r;
 }

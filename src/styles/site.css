@@ -268,9 +268,9 @@
 .ap-map-label::after { margin-left: -6px; border-width: 6px 6px 0; border-top-color: var(--ap-pin); }
 .ap-map-labelwrap:focus-visible .ap-map-label { outline: 2px solid var(--ap-primary); outline-offset: 2px; }
 .ap-map-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.ap-map-leg { display: inline-flex; align-items: center; gap: 5px; }
+.ap-map-leg { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
 .ap-map-legdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.ap-map-ramp { width: 90px; height: 9px; border-radius: 5px; display: inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ap-map-ramp { width: 90px; min-width: 20px; height: 9px; border-radius: 5px; display: inline-block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .leaflet-container { font-family: var(--ap-font-body) !important; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--ap-surface) !important; color: var(--ap-text) !important; }
 .leaflet-popup-content { font-size: 12px !important; line-height: 1.5 !important; }
@@ -281,6 +281,7 @@
 
 /* ---- Button / Icon blocks ---- */
 .ap-buttonblock, .ap-iconblock { display: flex; align-items: center; padding: 26px 20px; border-radius: var(--ap-radius); }
+.ap-buttonblock .ap-btn { max-width: 100%; white-space: normal; }
 .ap-iconblock__badge { appearance: none; -webkit-appearance: none; border: none; padding: 0; margin: 0; font: inherit;
   border-radius: 16px; display: grid; place-items: center; flex: none; }
 .ap-iconblock__badge:is(a, button) { cursor: pointer; text-decoration: none; transition: transform .15s var(--ap-ease); }
@@ -289,8 +290,9 @@
 
 /* ---- Progress bar block ---- */
 .ap-progressblock { padding: 18px 20px; border-radius: var(--ap-radius); display: flex; flex-direction: column; gap: 10px; height: 100%; }
-.ap-progressblock__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.ap-progressblock__title { font-size: var(--ap-fs-sm); font-weight: 700; color: var(--ap-text-soft); }
+/* The value stands beside the title if the longest word of the title leaves it room, else below. */
+.ap-progressblock__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.ap-progressblock__title { flex: 1 1 0; max-width: 100%; font-size: var(--ap-fs-sm); font-weight: 700; color: var(--ap-text-soft); }
 .ap-progressblock__val { font-size: var(--ap-fs-xs); font-weight: 700; color: var(--ap-text-mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ap-progressblock__track { height: 12px; border-radius: 999px; background: var(--ap-bg-soft); overflow: hidden; }
 .ap-progressblock__fill { height: 100%; border-radius: 999px; transition: width .4s var(--ap-ease); }
@@ -350,7 +352,7 @@
 /* ---- Testimonials block ---- */
 .ap-testimonials { padding: 20px; border-radius: var(--ap-radius); }
 .ap-testimonials__title { font-size: var(--ap-fs-xl); margin: 0 0 14px; }
-.ap-testimonials__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.ap-testimonials__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
 .ap-testimonial { padding: 16px; border-radius: var(--ap-radius-sm); background: var(--ap-bg-soft); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ap-testimonial__head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ap-testimonial__avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -402,10 +404,10 @@
 .ap-calendar__monthlabel { font-size: var(--ap-fs-sm); font-weight: 700; color: var(--ap-text-soft); min-width: 108px; text-align: center; }
 .ap-calendar__prev svg { transform: rotate(90deg); }
 .ap-calendar__next svg { transform: rotate(-90deg); }
-.ap-calendar__weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.ap-calendar__weekdays span { text-align: center; font-size: var(--ap-fs-xs); font-weight: 700; color: var(--ap-text-mute); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 2px; }
+.ap-calendar__weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ap-calendar__weekdays span { overflow: hidden; text-align: center; font-size: var(--ap-fs-xs); font-weight: 700; color: var(--ap-text-mute); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 2px; }
 .ap-calendar__body { position: relative; }
-.ap-calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(64px, auto); gap: 4px; }
+.ap-calendar__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 4px; }
 .ap-calendar__cell { border: 1px solid var(--ap-border); border-radius: 8px; padding: 5px 5px 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--ap-surface); transition: background .12s, border-color .12s; }
 .ap-calendar__cell.is-outside { background: var(--ap-bg-soft); opacity: .55; }
 .ap-calendar__cell.is-today { border-color: var(--ap-primary); }
@@ -478,7 +480,7 @@
 /* ---- Countdown block ---- */
 .ap-countdown { padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; height: 100%; justify-content: center; }
 .ap-countdown__title { font-weight: 700; font-size: var(--ap-fs-md); color: var(--ap-text); }
-.ap-countdown__units { display: flex; gap: 14px; }
+.ap-countdown__units { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .ap-countdown__unit { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
 .ap-countdown__num { font-family: var(--ap-font-head); font-weight: 800; font-size: var(--ap-fs-2xl); line-height: 1; font-variant-numeric: tabular-nums; }
 .ap-countdown__label { font-size: var(--ap-fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--ap-text-mute); margin-top: 4px; }
@@ -502,12 +504,12 @@
 /* ---- Pricing table block ---- */
 .ap-pricing { padding: 20px 22px; }
 .ap-pricing__title { font-size: var(--ap-fs-xl); margin: 0 0 16px; text-align: center; }
-.ap-pricing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; align-items: stretch; }
+.ap-pricing__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; align-items: stretch; }
 .ap-pricing__plan { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 22px 20px; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-border); background: var(--ap-surface); }
 .ap-pricing__plan.is-highlighted { border-color: var(--ap-primary); box-shadow: 0 10px 30px color-mix(in srgb, var(--ap-primary) 18%, transparent); transform: translateY(-4px); }
 .ap-pricing__badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--ap-grad); color: #fff; font-size: var(--ap-fs-xs); font-weight: 700; padding: 3px 12px; border-radius: 999px; }
 .ap-pricing__name { font-weight: 700; font-size: var(--ap-fs-md); color: var(--ap-text); }
-.ap-pricing__price { display: flex; align-items: baseline; gap: 4px; }
+.ap-pricing__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
 .ap-pricing__amount { font-family: var(--ap-font-head); font-weight: 800; font-size: var(--ap-fs-2xl); color: var(--ap-text); }
 .ap-pricing__period { font-size: var(--ap-fs-sm); color: var(--ap-text-mute); }
 .ap-pricing__features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; }
@@ -586,6 +588,35 @@
 .ap-hero__title, .ap-slide__cap h2, .ap-chartcard__title, .ap-livetable__title { text-wrap: balance; }
 .ap-hero p, .ap-slide__cap p { text-wrap: pretty; }
 
+/* ---- Long words ----
+   A word longer than its block goes on in the next line. It used to run out of the block, and where it
+   reached past the edge of the paper, the browser printed the whole page smaller to fit it in: one long
+   word in a heading, and a manual came out at 75% (until 3.24.5).
+   Two values that differ in one thing. With "anywhere" a box may get narrower than its longest word, so
+   it suits what has its line to itself. With "break-word" the word still counts: running text takes it,
+   for the columns of a table in it, and so do titles beside an icon, a button or a value, which would
+   otherwise break words that have room. Those also need max-width, or they stay as wide as the word.
+   A new title belongs in this list: tests/long-words.test.mjs looks for every one of them. */
+.ap-hero__title, .ap-slide__cap h2, .ap-section-title, .ap-gridblock__title, .ap-split__title,
+.ap-map-count, .ap-livetable__title, .ap-livetable__reporttitle, .ap-needstable__title,
+.ap-counter__label, .ap-bd-name, .ap-accordion__title, .ap-image__caption,
+.ap-testimonials__title, .ap-testimonial__name, .ap-calendar__title, .ap-calendar__pop-title, .ap-calendar__pop-itemtitle,
+.ap-qr__caption, .ap-qrset__title, .ap-countdown__title, .ap-timeline__title, .ap-timeline__itemtitle, .ap-pricing__title,
+.ap-pricing__name, .ap-pricing__features, .ap-slicer__title, .ap-buttonblock .ap-btn, .ap-sheet__header { overflow-wrap: anywhere; }
+.ap-stat__label, .ap-chartcard__title, .ap-chartcard__sub, .ap-progressblock__title,
+.ap-textblock, .ap-hero p, .ap-slide__cap p, .ap-accordion__q, .ap-accordion__a, .ap-testimonial__quote, .ap-timeline__desc,
+.ap-sheet__footer { overflow-wrap: break-word; }
+.ap-chartcard__head > div:first-child { max-width: 100%; }
+@supports (width: 1cqi) {
+  /* As wide as the card at most. Of the box around it that would be wrong: a wide number needs more, and
+     the icon has to make room for it. */
+  .ap-stat { container-type: inline-size; }
+  .ap-stat__label { max-width: 100cqi; }
+  /* The names of the days in a narrow calendar */
+  .ap-calendar { container-type: inline-size; }
+  .ap-calendar__weekdays span { font-size: min(var(--ap-fs-xs), 5cqi); }
+}
+
 /* ================= Print / Save as PDF =================
    A dashboard is often also a document that has to leave the building — an invoice, a statement of
    account, a booking confirmation, a grant budget. Rather than ship a PDF engine, this makes the
@@ -623,9 +654,11 @@
 
   /* Cards: flat on paper. Shadows and tinted panels waste toner and print muddy. */
   .ap-card, .ap-hero, .ap-livetable, .ap-timeline, .ap-pricing, .ap-testimonials {
-    box-shadow: none !important; border: 1px solid #ccc !important;
+    box-shadow: none !important;
     break-inside: avoid; page-break-inside: avoid;
   }
+  /* A border set for the block prints as it is set, also one of 0 (until 3.24.5 it came out as this line). */
+  :is(.ap-card, .ap-hero, .ap-livetable, .ap-timeline, .ap-pricing, .ap-testimonials):where(:not(.has-border)) { border: 1px solid #ccc !important; }
   .ap-hero { color: #000 !important; background: none !important; border: none !important; }
   .ap-hero::after { display: none; }
   .ap-hero__title, .ap-hero p { color: #000 !important; }
@@ -667,6 +700,10 @@
   .ap-accordion, .ap-testimonials, .ap-pricing, .ap-timeline, .ap-breakdown { height: auto; min-height: 100%; }
   /* A title does not stay behind when what it names starts on a new page. */
   .ap-gridblock__title { break-after: avoid; page-break-after: avoid; }
+  /* A heading inside a long text goes to the next page with its text (titlesOf in printout.js counts on it). */
+  .ap-textblock :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; page-break-after: avoid; }
+  /* Nobody can point at a name on paper to read the rest of it. */
+  .ap-bd-name, .ap-testimonial__name { white-space: normal; }
 
   /* The card wrapper adds nothing to a printed ledger. */
   .ap-livetable { border: none !important; padding: 0 !important; }
@@ -828,7 +865,11 @@
   .ap-embed, .ap-widget { display: none !important; }
 
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 10px; color: #555; }
+  a.ap-image__link[href^="http"]::after { display: block; padding: 4px 10px; }
 }
+/* The sheet of a printout shows the address too: it can take a line of its own. */
+.ap-sheet a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 10px; color: #555; }
+.ap-sheet a.ap-image__link[href^="http"]::after { display: block; padding: 4px 10px; }
 
 /* ---- Refresh button ---- */
 /* Spins only while a fetch is in flight. Respects reduced-motion: the disabled state and the
@@ -1156,6 +1197,25 @@ select.ap-mm__input { width: auto; }
 .ap-sheet .ap-livetable__table th.is-sortable { padding: 9px 12px; }
 .ap-sheet .ap-livetable__sorticon { display: none !important; }
 .ap-sheet .ap-livetable__table td.is-num, .ap-sheet .ap-livetable__table th.is-num { text-align: right; }
+.ap-sheet :is(.ap-bd-name, .ap-testimonial__name) { white-space: normal; }
+
+/* A table wider than its block is set smaller until it fits. print/fit.js notes how wide it has to be
+   at full size, as --ap-need, so 100cqi / --ap-need is what one of its pixels may measure here: 1px or
+   less. Not under .57px, which gives letters of 6px. */
+.ap-livetable__table.is-tight :is(th, td) { overflow-wrap: anywhere; }
+@supports (width: 1cqi) {
+  .ap-livetable__table.is-fitted { --ap-px: clamp(.57px, calc(100cqi / var(--ap-need)), 1px); }
+  .ap-sheet .ap-livetable__scroll { container-type: inline-size; }
+  .ap-sheet .ap-livetable__table.is-fitted { font-size: calc(10.5 * var(--ap-px)); }
+  .ap-sheet .ap-livetable__table.is-fitted :is(th, td) { padding: calc(9 * var(--ap-px)) calc(12 * var(--ap-px)); }
+  .ap-sheet .ap-livetable__table.is-fitted th { font-size: calc(var(--ap-names) * var(--ap-px)); }
+  @media print {
+    .ap-livetable__scroll { container-type: inline-size; }
+    .ap-livetable__table.is-fitted { font-size: calc(10.5 * var(--ap-px)); }
+    .ap-livetable__table.is-fitted :is(th, td) { padding: calc(9 * var(--ap-px)) calc(12 * var(--ap-px)); }
+    .ap-livetable__table.is-fitted th { font-size: calc(var(--ap-names) * var(--ap-px)); }
+  }
+}
 
 /* A Page break block: a marked line on screen; on paper only the new sheet it starts. */
 .ap-pagebreak { display: flex; align-items: center; gap: 10px; color: var(--ap-text-mute); font-size: 10px;
@@ -1300,7 +1360,7 @@ select.ap-mm__input { width: auto; }
    at a glance from across the room — that is the whole state of the page. The tick is a rotated
    border rather than an icon so it inherits the chip's text colour in either theme for free. */
 .ap-slicer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 22px; }
-.ap-slicer__head { display: flex; align-items: center; gap: 10px; flex: none; margin-right: 6px; }
+.ap-slicer__head { display: flex; align-items: center; gap: 10px; flex: none; max-width: 100%; margin-right: 6px; }
 .ap-slicer__title { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 12px;
   letter-spacing: .06em; text-transform: uppercase; color: var(--ap-text-soft); }
 .ap-slicer__icon { width: 14px; height: 14px; opacity: .7; }

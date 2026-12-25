@@ -3,6 +3,35 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.24.6 — Everything stays inside its block
+
+Reported on the Grist community forum, by someone who prints product manuals.
+
+- **A long word goes on in the next line.** In a heading, a title, a label or a text, a word longer than its
+  block ran out of it. On paper that was worse: the browser printed the whole page smaller to fit the word
+  in, at 75% in one test. Now the word breaks, and the page prints in full size. A word that has room is
+  never broken.
+- **A table wider than its block prints in smaller letters until it fits**, down to about 6 px. On the sheet
+  of a printout the words of its cells wrap if even that is not enough. It used to run over the block beside
+  it.
+- **A padding of 0 works.** Under **Layout & style**, 0 was ignored and the block kept its usual space. Now it
+  removes it, and an empty field keeps it. The same goes for a border of 0.
+- **A border prints as you set it.** On paper every block had the same thin grey line, whatever width and colour
+  was set for it. Blocks without a border setting of their own keep that line.
+- **The sheet of a printout shows the address after a link**, as paper always did. It can take a line of its own,
+  so the page lines were sometimes one line off.
+- **A heading inside a long text does not end a page.** It goes to the next page together with its text, on
+  the sheet and on paper.
+- **Narrow blocks keep their content inside**: testimonials, prices, a countdown, the value of a progress bar,
+  a long button, the weekdays of a calendar and the legend of a map. In print, the names in a breakdown and
+  under a testimonial are written in full instead of ending in "…".
+- **A map shows the right place again** if the window changed its size while another page of the dashboard was
+  open.
+- Two hints in **Layout & style** described settings the widget does not have. They say what is there now.
+- **What changes.** A block whose border width was set to 0 loses its border, and a border you set also shows on
+  paper. In a narrow block, the value of a progress bar goes below a long title. A printout whose tables or
+  headings ran out may break its pages in other places. Everything that already fitted looks the same.
+
 ## 3.24.5 — Dates in the format of their Grist column
 
 Reported on the Grist community forum.

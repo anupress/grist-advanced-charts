@@ -32,6 +32,15 @@ eq('a table is cut between two lines, with its column names again', plan(table(1
 eq('what the names take is counted: the next block goes to page 3', plan(table(10), { h: 31 }), '1:3, 3');
 eq('without names there would be room for it', plan({ ...table(10), cuts: table(10).cuts.map((c) => ({ y: c.y })) }, { h: 31 }), 'no line, 2');
 eq('a text can be cut anywhere', plan({ h: 700 }, { h: 200 }, { h: 1 }), '2:4, 4');
+// A heading in a long text (3.24.6) goes to the next page if two lines after it no longer fit.
+const text = (h, ...titles) => ({ h, titles: titles.map(([y, to]) => ({ y, to })) });
+eq('a heading at the end of a page takes its text along: 270 + 300 + 30, and 270 more fit', plan(text(600, [270, 340]), { h: 270 }), 'no line, 3');
+eq('... but not 271', plan(text(600, [270, 340]), { h: 271 }), '1:4, 4');
+eq('one with room for two lines after it stays: 300 + 300, and the next block is on page 3', plan(text(600, [250, 300]), { h: 1 }), '1:3, 3');
+eq('... so 300 + 290 leaves room for 10', plan(text(590, [250, 300]), { h: 10 }), 'no line, 2');
+eq('... which a heading moved down takes away: 270 + 300 + 20', plan(text(590, [270, 340]), { h: 10 }), 'no line, 3');
+eq('two headings in a row go together', plan(text(560, [240, 340], [270, 340]), { h: 0 }), 'no line, 3');
+eq('a heading that starts a page is not moved again: 300 + 300 + 100, and 200 more fit', plan(text(700, [0, 400]), { h: 200 }), 'no line, 3');
 eq('something long starts on a new page if there is something before it', plan({ h: 10 }, table(10)), '1:2, 3');
 eq('but not behind the site header', plan({ h: 10, keep: true }, table(10)), 'no line, 3');
 eq('a picture does, for it cannot be cut', plan({ h: 40, keep: true }, { h: 280, whole: true }, { h: 30 }), '1:2 2:3, 3');
