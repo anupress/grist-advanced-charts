@@ -100,7 +100,7 @@
   "Add as many as you like. They wrap onto their own row on a narrow screen.": "Fügen Sie so viele hinzu, wie Sie möchten. Auf schmalen Bildschirmen brechen sie in eine eigene Zeile um.",
   "Pricing tables, if you need one": "Preistabellen, falls Sie eine brauchen",
   "forever": "für immer",
-  "All 27 block types": "Alle 27 Blocktypen",
+  "All 28 block types": "Alle 28 Blocktypen",
   "All 11 chart types": "Alle 11 Diagrammtypen",
   "9 starter templates": "9 Startvorlagen",
   "Open source and self-hostable": "Open Source und selbst hostbar",
@@ -1112,5 +1112,8 @@
   "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Ihr Browser lädt Kartenkacheln und die konfigurierte GeoJSON-Datei von den jeweiligen Anbietern. Die Zuordnung und Einfärbung der Gebiete erfolgt lokal.",
   "Satisfaction, latest month": "Zufriedenheit, letzter Monat",
   "Average salary by country": "Durchschnittsgehalt nach Land",
-  "Points or areas, from the same rows": "Punkte oder Flächen, aus denselben Zeilen"
+  "Points or areas, from the same rows": "Punkte oder Flächen, aus denselben Zeilen",
+  "Works remotely": "Arbeitet remote",
+  "Labels, badges and forms, to the millimetre": "Etiketten, Ausweise und Formulare, auf den Millimeter",
+  "Each badge is one row of the People table. In the designer you drag texts, pictures, codes, tick boxes and small tables to their place, in millimetres, and they print at exactly that size: one per page, or on a sheet of labels. Use the arrows to see the next person.": "Jeder Ausweis ist eine Zeile der Tabelle People. Im Designer ziehen Sie Texte, Bilder, Codes, Ankreuzfelder und kleine Tabellen an ihren Platz, in Millimetern, und genau so groß werden sie gedruckt: eine Seite pro Stück oder viele auf einem Etikettenbogen. Mit den Pfeilen sehen Sie die nächste Person."
 }

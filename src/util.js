@@ -312,10 +312,11 @@ export const isStructuredType = (type) => /^(Ref(List)?(:|$)|ChoiceList|Attachme
  * What a row is called in a picker (the Image block's Row list): its name, title or label column,
  * else the table's first text column, else "Row 7". A Products table names its rows in a column
  * called Product, and before the fallback its rows were offered as "Row 1", "Row 2"... (3.10.11).
+ * A number, a tick or a date is no name: a column Labels with the number of labels to print is not one.
  */
 export function rowLabel(row, cols) {
   const plain = (cols || []).filter((c) => c && c.id !== 'id' && c.id !== 'manualSort' && !isStructuredType(c.type));
-  const named = plain.find((c) => /name|title|label/i.test(c.id)) || plain.find((c) => String(c.type || 'Text') === 'Text');
+  const named = plain.find((c) => /name|title|label/i.test(c.id) && !/^(Int|Numeric|Bool|Date)/.test(c.type || '')) || plain.find((c) => String(c.type || 'Text') === 'Text');
   const val = named ? row[named.id] : null;
   return val != null && val !== '' ? String(val) : tr('Row {id}', { id: row.id });
 }

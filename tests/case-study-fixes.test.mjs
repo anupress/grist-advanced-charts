@@ -135,6 +135,7 @@ ok('a UI-only glyph stays out', !ic.allIconNames().includes('trash'));
 const prodCols = [{ id: 'Photo', type: 'Attachments' }, { id: 'Product', type: 'Text' }, { id: 'Coffee', type: 'Text' }, { id: 'Price', type: 'Numeric' }];
 eq('the first text column names the row', u.rowLabel({ id: 4, Photo: ['L', 2], Product: 'Ethiopia Guji 250 g', Coffee: 'Ethiopia Guji', Price: 12.5 }, prodCols), 'Ethiopia Guji 250 g');
 eq('a name column still wins', u.rowLabel({ id: 1, Product: 'A', Full_name: 'Mara Keller' }, [...prodCols, { id: 'Full_name', type: 'Text' }]), 'Mara Keller');
+eq('a number of labels is not a name', u.rowLabel({ id: 1, Product: 'A', Labels: 3 }, [...prodCols, { id: 'Labels', type: 'Int' }]), 'A');
 eq('an empty one falls back to the row number', u.rowLabel({ id: 9, Product: '' }, prodCols), 'Row 9');
 eq('a table with no text column too', u.rowLabel({ id: 3, Price: 1 }, [{ id: 'Price', type: 'Numeric' }]), 'Row 3');
 ok('a reference never names a row (it holds an id)', u.rowLabel({ id: 2, Customer: 17 }, [{ id: 'Customer', type: 'Ref:Customers' }]) === 'Row 2');

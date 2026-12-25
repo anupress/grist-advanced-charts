@@ -11,7 +11,7 @@
 //   Get started   — "how do I do this with my data?"      (the five steps, privacy, FAQ)
 //
 // It also doubles as the sensible starting point once a real user begins editing, and as the
-// coverage net for the block library: every one of the 27 block types and all 11 chart types
+// coverage net for the block library: every one of the 28 block types and all 11 chart types
 // appear here, each in a place where it makes sense rather than dumped on one "showcase" page.
 
 import {
@@ -244,7 +244,7 @@ const BASE_SITE = {
           iconBlock('e2', 'target', 'l', TEAL, '#ffffff', 'center', 3),
           iconBlock('e3', 'shield', 'l', '#7048e8', '#ffffff', 'center', 3),
           iconBlock('e4', 'star', 'l', '#e64980', '#ffffff', 'center', 3),
-          counter('e5', 'Block types', 0, 27, {}, 3),
+          counter('e5', 'Block types', 0, 28, {}, 3),
           counter('e6', 'Chart types', 0, 11, {}, 3),
           counter('e7', 'Starter templates', 0, 9, {}, 3),
           counter('e8', 'Servers in the middle', 0, 0, {}, 3),
@@ -260,10 +260,23 @@ const BASE_SITE = {
           { name: 'A second reviewer', quote: 'Add as many as you like. They wrap onto their own row on a narrow screen.', rating: 4, photoData: null },
         ], 6),
         { id: 'e13', type: 'pricing', span: 8, config: { title: 'Pricing tables, if you need one', plans: [
-          { name: 'Advanced Charts', price: '$0', period: 'forever', features: ['All 27 block types', 'All 11 chart types', '9 starter templates', 'Open source and self-hostable'], highlighted: true, buttonLabel: 'Read the guide', buttonTarget: urlTarget(GUIDE) },
+          { name: 'Advanced Charts', price: '$0', period: 'forever', features: ['All 28 block types', 'All 11 chart types', '9 starter templates', 'Open source and self-hostable'], highlighted: true, buttonLabel: 'Read the guide', buttonTarget: urlTarget(GUIDE) },
           { name: 'Your dashboard', price: 'Yours', period: 'to keep', features: ['Lives in your own document', 'No account, no sign-up', 'No analytics, no tracking', 'Works on self-hosted Grist'], highlighted: false, buttonLabel: 'Get started', buttonTarget: tabTarget('tab-start') },
         ] } },
         { id: 'e14', type: 'countdown', span: 4, config: { title: 'Countdowns for launches & deadlines', targetDate: new Date(Date.now() + 21 * 86400000).toISOString(), expiredText: 'The date has passed — this message replaces the timer.', color: VIOLET } },
+        // One page per row of the People table, on a sheet of ten badges.
+        { id: 'e22', type: 'free', span: 6, config: { title: '', table: 'People', w: 85, h: 55, sheet: { w: 210, h: 297, cols: 2, rows: 5 }, items: [
+          { id: 'b1', kind: 'rect', x: 0, y: 0, w: 85, h: 13, bg: VIOLET, stroke: 0 },
+          { id: 'b2', kind: 'text', x: 5, y: 3, w: 75, h: 7, text: '%Department', size: 13, bold: true, color: '#ffffff', valign: 'middle' },
+          { id: 'b3', kind: 'text', x: 5, y: 16.5, w: 75, h: 10, text: '%Name', size: 22, bold: true, valign: 'middle' },
+          { id: 'b4', kind: 'text', x: 5, y: 27, w: 50, h: 6, text: '%Role, %City', size: 11 },
+          { id: 'b5', kind: 'line', x: 5, y: 37, w: 48, h: 2, stroke: 0.2, strokeColor: '#9aa0ad' },
+          { id: 'b6', kind: 'check', x: 5, y: 43, w: 5, h: 5, on: { column: 'Remote', op: 'has' } },
+          { id: 'b7', kind: 'text', x: 12, y: 43, w: 41, h: 5, text: 'Works remotely', size: 10, valign: 'middle' },
+          { id: 'b8', kind: 'qr', x: 59, y: 30, w: 21, h: 21, value: '%Name, %Role, %City' },
+        ] } },
+        text('e23', 'Labels, badges and forms, to the millimetre',
+          'Each badge is one row of the People table. In the designer you drag texts, pictures, codes, tick boxes and small tables to their place, in millimetres, and they print at exactly that size: one per page, or on a sheet of labels. Use the arrows to see the next person.', 6),
         { id: 'e15', type: 'pagebreak', span: 12, config: {} },
         text('e16', 'And a sandbox for anything else',
           'The embed block takes your own HTML, CSS and JavaScript and runs it in a sandboxed frame — useful for an iframe, a third-party snippet, or something small like the calculator below. It is given no access to your Grist document unless you switch that on, and then your code can use the Grist plugin API exactly as a custom widget would.'),

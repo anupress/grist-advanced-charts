@@ -1054,6 +1054,10 @@
 .ap-block__pick { position: absolute; top: 8px; right: 8px; z-index: 5; opacity: 0; transition: opacity .15s; }
 .ap-block { position: relative; }
 .ap-block:hover .ap-block__pick, .ap-block__pick:focus-within { opacity: 1; }
+/* A block with buttons of its own up there keeps them clear: its + sits on the top edge. So does the + of a Grid
+   block, beside the one of the block in its corner, which it used to cover. */
+.ap-block:has(> :is(.ap-livetable, .ap-invoice, .ap-calendar, .ap-free, .ap-buttonblock, .ap-gridblock)) > .ap-block__pick { top: -20px; }
+.ap-block:has(> .ap-gridblock) > .ap-block__pick { right: 48px; }
 /* a page break is one thin line: its button sits on the line, clear of the block below */
 .ap-block--pagebreak > .ap-block__pick { top: 50%; transform: translateY(-50%); }
 .ap-pickbtn.is-on { opacity: 1; background: var(--ap-primary); color: #fff; border-color: var(--ap-primary); }
@@ -1472,3 +1476,72 @@ select.ap-mm__input { width: auto; }
    reads as one more coloured group among the tags. Same sizes, ring and shadow as above, in grey. */
 .ap-cluster--plain { background: #fff; color: #111422;
   box-shadow: inset 0 0 0 1px rgba(17, 20, 34, .22), 0 0 0 5px rgba(17, 20, 34, .12), 0 2px 6px rgba(0, 0, 0, .25); }
+
+/* ---- Label or form (3.25.0) ----
+   A page in millimetres, drawn by free/draw.js at its real size and shown smaller where the block is
+   narrower. The scale is plain CSS, the frame's width divided by the page's, so it also holds on a
+   printout, where no script runs. */
+.ap-free { padding: 14px; display: grid; gap: 12px; align-content: start; }
+.ap-free__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ap-free__title { font-size: var(--ap-fs-md); font-weight: 700; margin-right: auto; overflow-wrap: anywhere; }
+.ap-free__pager, .ap-free__print, .ap-free__start { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ap-fs-sm); color: var(--ap-text-soft); }
+.ap-free__print { margin-left: auto; }
+.ap-input.ap-free__no { width: 62px; padding: 5px 7px; text-align: right; font-variant-numeric: tabular-nums; }
+/* `contain: size` also keeps it in one piece on paper: without it the browser cut the unscaled page inside at the
+   end of the sheet, and the foot of a form printed on the next one. */
+.ap-free__frame { container-type: inline-size; contain: size; overflow: hidden; outline: 1px solid var(--ap-border); margin: 1px auto; }
+.ap-free__frame > .ap-free__page { transform: scale(tan(atan2(100cqw, var(--ap-free-w)))); }
+.ap-free__empty { font-size: var(--ap-fs-sm); color: var(--ap-text-soft); padding: 10px 2px; }
+.ap-free__notice { font-size: var(--ap-fs-sm); border: 1px solid var(--ap-border); border-left: 3px solid var(--ap-warn); border-radius: var(--ap-radius-sm); padding: 10px 12px; display: grid; gap: 8px; }
+.ap-free__notice[hidden] { display: none; }
+.ap-free__notice ul { margin: 0; padding-left: 18px; }
+.ap-free__lead { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.ap-free__lead svg { width: 16px; height: 16px; flex: none; color: var(--ap-warn); }
+.ap-free__jump { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--ap-link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+.ap-free__page { position: relative; overflow: hidden; transform-origin: 0 0; background: #fff; color: #000; font-family: var(--ap-font-body); text-align: left; text-rendering: geometricPrecision;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ap-free__page * { box-sizing: border-box; }
+.ap-free__page.is-outlined::after { content: ""; position: absolute; inset: 0; border: 1px solid #000; }
+.ap-free__back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.ap-fi { position: absolute; }
+.ap-fi--text { display: flex; flex-direction: column; }
+.ap-fi.is-cut { overflow: hidden; }   /* only what does not fit: a clip falls on whole pixels, and takes the foot of a g or the last line of a table with it */
+.ap-fi__words { position: relative; white-space: pre-wrap; }
+.ap-fi__words b { font-weight: 700; }
+.ap-fi__shape, .ap-fi__code { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.ap-fi__img { width: 100%; height: 100%; display: block; }
+.ap-fi--barcode { display: flex; flex-direction: column; overflow: hidden; }
+.ap-fi__bars { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+.ap-fi__digits { flex: none; text-align: center; line-height: 1.2; letter-spacing: .06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ap-fi__table { width: 100%; border-collapse: separate; border-spacing: 0; line-height: 1.2; }
+.ap-fi__table :is(th, td) { border: 0 solid var(--ap-fi-line, #9aa0ad); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.ap-fi__table.is-tight :is(th, td) { overflow-wrap: anywhere; }
+.ap-fi__table th { font-weight: 700; }
+.ap-fi__table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ap-fi__table:is(.is-rows, .is-all) :is(th, td) { border-bottom-width: 1px; }
+.ap-fi__table.is-all :is(th, td) { border-right-width: 1px; }
+.ap-fi__table.is-all :is(th, td):first-child { border-left-width: 1px; }
+.ap-fi__table.is-all tr:first-child th, .ap-fi__table.is-all > tbody:first-child > tr:first-child > td { border-top-width: 1px; }
+.ap-fi__more td { font-style: italic; }
+.ap-fi__note { position: absolute; inset: 0; overflow: hidden; font-size: 8px; line-height: 1.2; color: #8c1d18; outline: 1px dashed #8c1d18; outline-offset: -1px; padding: 2px 3px; }
+
+/* The pages on their way to the printer: laid out beside the screen, because the texts are measured. */
+.ap-freeprint { position: fixed; left: -30000px; top: 0; }
+.ap-freeprint__sheet { position: relative; overflow: hidden; background: #fff; }
+.ap-freeprint__sheet > .ap-free__page { position: absolute; left: 0; top: 0; }
+@media print {
+  body.ap-printing-free > *:not(.ap-freeprint) { display: none !important; }
+  body.ap-printing-free { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body.ap-printing-free .ap-freeprint { position: static; }
+  body:not(.ap-printing-free) .ap-freeprint { display: none !important; }
+  .ap-freeprint__sheet { break-after: page; break-inside: avoid; }
+  .ap-freeprint__sheet:last-child { break-after: auto; }
+  .ap-free__page .ap-fi__note, .ap-free__page .is-screenonly { display: none !important; }
+  /* Printed with its page, a label keeps its place and loses the card around it. */
+  .ap-card.ap-free { border: 0 !important; padding: 0 !important; background: none !important; }
+  .ap-free > :is(.ap-free__bar, .ap-free__notice) { display: none !important; }
+  .ap-free__frame { outline: 0; margin: 0; }
+}
+.ap-card.ap-free--sheet { border: 0; padding: 0; background: none; }
+.ap-free--sheet .ap-free__frame { margin: 0; }

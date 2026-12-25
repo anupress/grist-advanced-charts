@@ -3,6 +3,37 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.25.0 — Labels and forms, to the millimetre
+
+Asked for on the Grist community forum, by someone who prints product manuals and labels.
+
+- **New block: Label or form**, under **Data & Metrics**. A page of any size, from a small label to A3, on which
+  you put everything exactly where you want it, in millimetres. It is filled from the rows of a Grist table,
+  one page per row.
+- **A designer to lay it out.** Texts, pictures, QR codes, barcodes, tick boxes, small tables, lines, boxes and
+  ellipses. Drag them, type their place and size, turn them, line them up, put them in front or behind, undo.
+  They settle on each other's edges and on the middle of the page. The arrow keys move by 0.5 mm.
+- **Filled from your columns.** Type `%Column` in a text, a link or a code. A text that is too long gets smaller
+  type until it fits its box, unless you switch that off. A line whose columns are empty can be left out, and
+  an element can show only when a column has a value you choose.
+- **Rows of another table on the same page**, for example the lines of an order, when that table has a
+  reference column to this one.
+- **Printed at exactly that size.** One label per page, for a label printer, or several on a sheet: seven common
+  label sheets are in the list, or type your own. Start at any label of a used sheet, move the print by a
+  fraction of a millimetre if your printer is off, and let a column say how many copies a row gets. A label
+  without a table fills the sheet, or prints as often as you say.
+- **It says what would go wrong before it prints.** Texts that do not fit, codes too small to scan, an EAN
+  number with a typing mistake, table rows without room: you see the rows, and decide.
+- **A picture behind the page**, a scan of a printed form for example, to put the fields where its lines are.
+  Switch off **Print it too** if the paper already has the form on it.
+- It works in a printout too, also with **Repeat**.
+- **The + that adds a block to a printout no longer covers buttons.** With the mouse over a table, an invoice or
+  a calendar, it lay on the end of **Export CSV**, **Print this invoice** or **Today**. Now it sits on the top
+  edge of these blocks. A Grid block has it there too, beside the + of the block in its corner.
+- In the **Image** block, the list of rows is named by a text column. A number column called Labels or Name no
+  longer comes first.
+- **What changes.** Only the place of that +. Your pages look the same.
+
 ## 3.24.6 — Everything stays inside its block
 
 Reported on the Grist community forum, by someone who prints product manuals.

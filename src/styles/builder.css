@@ -609,3 +609,143 @@
 
 /* The "What changed" link beside the version: underlined, so colour is not the only sign. */
 .ap-version a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---- The designer of a label or form (3.25.0) ----
+   Its job: to put the texts, pictures and codes of a row exactly where they belong. Loudest is the
+   white page, then the selection and its numbers; tools and lists stay quiet. Blue means selected, and
+   the one main action. The warning colour means that something will not print right, and the words
+   beside it say what. No shadows and no cards: hairlines part the panels. */
+.ap-fd { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--ap-surface); color: var(--ap-text); font-family: var(--ap-font-body); font-size: var(--ap-fs-sm); line-height: 1.4; outline: none; }
+.ap-fd :is(button, input, select, textarea) { font-family: inherit; }
+.ap-fd :is(.ap-input, .ap-select) { padding: 5px 7px; border-radius: 6px; }
+.ap-fd .ap-textarea { font-family: inherit; min-height: 74px; padding: 6px 7px; border-radius: 6px; }
+.ap-fd .ap-btn { justify-content: center; }
+.ap-fd .ap-btn, .ap-fd .ap-btn:hover { box-shadow: none; transform: none; }
+.ap-fd .ap-btn:hover { border-color: var(--ap-text-mute); }
+.ap-fd h3 { margin: 0; font-size: var(--ap-fs-sm); font-weight: 700; }
+.ap-fd__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 7px 12px; border-bottom: 1px solid var(--ap-border); }
+.ap-fd__end { margin-left: auto; display: flex; gap: 8px; }
+.ap-fd__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ap-fd__tool, .ap-fd__zoom { appearance: none; border: 0; background: none; color: var(--ap-text-soft); min-width: 30px; height: 30px; padding: 0; border-radius: 6px; display: inline-grid; place-items: center; cursor: pointer; }
+.ap-fd__tool:hover, .ap-fd__zoom:hover { background: var(--ap-bg-soft); color: var(--ap-text); }
+.ap-fd__tool:disabled { opacity: .35; pointer-events: none; }
+.ap-fd__tool svg { width: 17px; height: 17px; }
+.ap-fd__zoom { min-width: 52px; font-size: var(--ap-fs-xs); font-variant-numeric: tabular-nums; }
+.ap-fd :is(button, summary, input[type="checkbox"]):focus-visible { outline: 2px solid var(--ap-primary); outline-offset: 1px; box-shadow: none; }
+
+.ap-fd__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 216px minmax(0, 1fr) 272px; }
+.ap-fd__side { min-width: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--ap-border); }
+.ap-fd__side.is-props { border-right: 0; border-left: 1px solid var(--ap-border); }
+.ap-fd__side > * { flex: none; }
+.ap-fd__side > h3:not(:first-child) { margin-top: 10px; }
+.ap-fd__add { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.ap-fd__add button { appearance: none; border: 0; background: none; color: var(--ap-text); border-radius: 6px; padding: 8px 0 6px; display: grid; justify-items: center; gap: 4px; font-size: 11px; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; }
+.ap-fd__add button:hover, .ap-fd__col:hover, .ap-fd__li:hover { background: var(--ap-bg-soft); }
+.ap-fd__add svg { width: 19px; height: 19px; color: var(--ap-text-soft); }
+.ap-fd__cols { max-height: 232px; overflow: auto; margin: 0 -6px; }
+.ap-fd__col, .ap-fd__li { appearance: none; border: 0; background: none; color: var(--ap-text); width: 100%; border-radius: 6px; padding: 5px 6px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: var(--ap-fs-sm); cursor: pointer; }
+.ap-fd__col svg, .ap-fd__li svg { width: 15px; height: 15px; flex: none; color: var(--ap-text-mute); }
+.ap-fd__col span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-fd__list { margin: 0 -6px; }
+.ap-fd__li > span { min-width: 0; display: grid; }
+.ap-fd__li > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-fd__li small { font-size: 11px; line-height: 1.3; border-left: 2px solid var(--ap-warn); padding-left: 6px; margin: 2px 0; }
+.ap-fd__li.is-on { background: color-mix(in srgb, var(--ap-primary) 13%, var(--ap-surface)); }
+.ap-fd__hint { margin: 0; font-size: var(--ap-fs-xs); color: var(--ap-text-soft); }
+.ap-fd__hint.is-bad { color: var(--ap-text); font-weight: 700; border-left: 3px solid var(--ap-warn); padding-left: 7px; }
+
+/* The desk: rulers that stay in view, and the page in the middle (rescale() sets where that is). */
+.ap-fd__desk { position: relative; overflow: auto; display: grid; grid-template: 22px minmax(max-content, 1fr) / 22px minmax(max-content, 1fr); background: var(--ap-bg-soft); }
+.ap-fd__corner, .ap-fd__ruler { background: var(--ap-surface); font-size: 9px; color: var(--ap-text-mute); }
+.ap-fd__corner { position: sticky; top: 0; left: 0; z-index: 3; display: grid; place-items: center; border-right: 1px solid var(--ap-border); border-bottom: 1px solid var(--ap-border); }
+.ap-fd__ruler { position: sticky; z-index: 2; overflow: hidden; }
+.ap-fd__ruler svg { display: block; overflow: visible; }
+.ap-fd__ruler path { stroke: var(--ap-text-mute); stroke-width: 1; opacity: .55; }
+.ap-fd__ruler text { fill: var(--ap-text-soft); font-size: 9px; font-variant-numeric: tabular-nums; }
+.ap-fd__ruler.is-x { top: 0; padding-left: var(--ap-fd-x, 28px); border-bottom: 1px solid var(--ap-border); }
+.ap-fd__ruler.is-y { left: 0; padding-top: var(--ap-fd-y, 28px); border-right: 1px solid var(--ap-border); }
+.ap-fd__ruler i { position: absolute; background: var(--ap-primary); }
+.ap-fd__ruler i[hidden] { display: none; }
+.ap-fd__ruler.is-x i { bottom: 0; height: 4px; margin-left: var(--ap-fd-x, 28px); }
+.ap-fd__ruler.is-y i { right: 0; width: 4px; margin-top: var(--ap-fd-y, 28px); }
+.ap-fd__area { padding: var(--ap-fd-y, 28px) 28px 28px var(--ap-fd-x, 28px); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.ap-fd__stage { position: relative; outline: 1px solid var(--ap-border); }
+.ap-fd__paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ap-fd__over { position: absolute; inset: 0; }
+.ap-fd__hit { appearance: none; position: absolute; margin: 0; padding: 0; border: 0; background: none; cursor: move; touch-action: none; outline: 1px solid transparent; }
+.ap-fd__hit::after { content: ""; position: absolute; inset: -3px; }
+.ap-fd__hit:hover { outline-color: color-mix(in srgb, var(--ap-primary) 55%, transparent); }
+.ap-fd__hit.is-bad { outline: 1.5px dashed var(--ap-warn); }
+.ap-fd .ap-fd__hit.is-on { outline: 1.5px solid var(--ap-primary); outline-offset: 0; }
+.ap-fd__sizer { position: absolute; pointer-events: none; }
+.ap-fd__sizer[hidden], .ap-fd__band[hidden] { display: none; }
+.ap-fd__sizer span { position: absolute; width: 9px; height: 9px; margin: -5px; background: #fff; border: 1.5px solid var(--ap-primary); border-radius: 2px; pointer-events: auto; touch-action: none; }
+.ap-fd__sizer span::after { content: ""; position: absolute; inset: -6px; }
+.ap-fd__sizer [data-handle*="n"] { top: 0; } .ap-fd__sizer [data-handle*="s"] { top: 100%; }
+.ap-fd__sizer [data-handle*="w"] { left: 0; } .ap-fd__sizer [data-handle*="e"] { left: 100%; }
+.ap-fd__sizer :is([data-handle="n"], [data-handle="s"]) { left: 50%; cursor: ns-resize; } .ap-fd__sizer :is([data-handle="w"], [data-handle="e"]) { top: 50%; cursor: ew-resize; }
+.ap-fd__sizer :is([data-handle="nw"], [data-handle="se"]) { cursor: nwse-resize; } .ap-fd__sizer :is([data-handle="ne"], [data-handle="sw"]) { cursor: nesw-resize; }
+.ap-fd__sizer.is-small :is([data-handle="n"], [data-handle="s"], [data-handle="w"], [data-handle="e"]) { display: none; }
+.ap-fd__sizer.is-line span { display: none; }
+.ap-fd__sizer.is-line span:is([data-handle="w"], [data-handle="e"], [data-handle="n"], [data-handle="s"]) { display: block; }
+.ap-fd__guide { position: absolute; background: var(--ap-primary); pointer-events: none; }
+.ap-fd__guide.is-x { top: -24px; bottom: -24px; width: 1px; } .ap-fd__guide.is-y { left: -24px; right: -24px; height: 1px; }
+.ap-fd__band { position: absolute; pointer-events: none; border: 1px solid var(--ap-primary); background: color-mix(in srgb, var(--ap-primary) 10%, transparent); }
+.ap-fd__paper .ap-fi.is-off { opacity: .3; }
+.ap-fd__paper .ap-fi.is-empty { display: grid; place-items: center; outline: 1px dashed #aab0bd; outline-offset: -1px; color: #8b92a1; }
+.ap-fd__paper .ap-fi.is-empty > svg:last-child { position: static; width: min(60%, 26px); height: min(60%, 26px); }
+.ap-fd__status { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 12px; border-top: 1px solid var(--ap-border); font-size: var(--ap-fs-xs); color: var(--ap-text-soft); font-variant-numeric: tabular-nums; }
+.ap-fd__status.is-bad { color: var(--ap-text); }
+.ap-fd__status svg { width: 15px; height: 15px; flex: none; color: var(--ap-warn); }
+
+.ap-fd__sec { border-top: 1px solid var(--ap-border); }
+.ap-fd__sec > summary { cursor: pointer; padding: 9px 0; font-weight: 700; font-size: var(--ap-fs-xs); color: var(--ap-text-soft); }
+.ap-fd__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 10px; padding-bottom: 14px; align-items: end; }
+.ap-fd__grid > .is-wide { grid-column: 1 / -1; }
+.ap-fd__f { display: grid; gap: 3px; min-width: 0; }
+.ap-fd__f > span:first-child { font-size: var(--ap-fs-xs); color: var(--ap-text-soft); }
+.ap-fd__f .ap-input { font-variant-numeric: tabular-nums; }
+.ap-fd__color { display: flex; align-items: center; gap: 8px; }
+.ap-fd__color .ap-input-color { width: 44px; height: 30px; border-radius: 6px; }
+.ap-fd__tick { display: flex; align-items: flex-start; gap: 7px; padding: 3px 0; cursor: pointer; }
+.ap-fd__tick input { margin: 2px 0 0; flex: none; }
+.ap-fd__ticks { max-height: 168px; overflow: auto; }
+.ap-fd__seg { display: inline-flex; border: 1px solid var(--ap-border); border-radius: 6px; overflow: hidden; justify-self: start; }
+.ap-fd__seg button { appearance: none; border: 0; border-right: 1px solid var(--ap-border); background: none; color: var(--ap-text-soft); width: 28px; height: 28px; padding: 0; font-size: var(--ap-fs-sm); display: grid; place-items: center; cursor: pointer; }
+.ap-fd__seg button:last-child { border-right: 0; }
+.ap-fd__seg button:hover { background: var(--ap-bg-soft); }
+.ap-fd__seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--ap-primary) 16%, var(--ap-surface)); color: var(--ap-link); }
+.ap-fd__seg button:focus-visible { outline-offset: -2px; }
+.ap-fd__report { list-style: none; margin: 0 -6px; padding: 0; }
+.ap-fd__report button { appearance: none; border: 0; background: none; color: var(--ap-text); width: 100%; border-radius: 6px; padding: 6px; display: grid; gap: 1px; text-align: left; cursor: pointer; }
+.ap-fd__report button:hover { background: var(--ap-bg-soft); }
+.ap-fd__report span { font-size: var(--ap-fs-xs); color: var(--ap-text-soft); }
+.ap-fd__map svg { display: block; width: 92px; max-height: 130px; background: #fff; outline: 1px solid var(--ap-border); margin-bottom: 6px; }
+.ap-fd__map rect { fill: color-mix(in srgb, var(--ap-primary) 16%, #fff); stroke: var(--ap-primary); stroke-width: .6; }
+.ap-fd__map.is-bad rect { fill: color-mix(in srgb, var(--ap-warn) 20%, #fff); stroke: var(--ap-warn); }
+/* Small drawings for "to the left", "in the middle": a line and two bars, turned for the others. */
+.ap-fd__al { position: relative; width: 16px; height: 16px; display: block; }
+.ap-fd__al i { position: absolute; background: currentColor; border-radius: 1px; }
+.ap-fd__al i:nth-child(1) { left: 0; top: 0; width: 1.5px; height: 16px; }
+.ap-fd__al i:nth-child(2) { left: 3.5px; top: 3px; width: 11px; height: 3.5px; }
+.ap-fd__al i:nth-child(3) { left: 3.5px; top: 9.5px; width: 7px; height: 3.5px; }
+.ap-fd__al.is-right { transform: scaleX(-1); } .ap-fd__al.is-top { transform: rotate(90deg) scaleY(-1); } .ap-fd__al.is-bottom { transform: rotate(-90deg); }
+.ap-fd__al:is(.is-center, .is-middle) i:nth-child(1) { left: 7.25px; }
+.ap-fd__al:is(.is-center, .is-middle) i:nth-child(2) { left: 2px; width: 12px; } .ap-fd__al:is(.is-center, .is-middle) i:nth-child(3) { left: 4.5px; width: 7px; }
+.ap-fd__al.is-middle { transform: rotate(90deg); }
+.ap-fd__al.is-justify i { left: 0; width: 16px; height: 2px; }
+.ap-fd__al.is-justify i:nth-child(1) { top: 2px; } .ap-fd__al.is-justify i:nth-child(2) { top: 7px; } .ap-fd__al.is-justify i:nth-child(3) { top: 12px; }
+
+/* Half a page in Grist is about 800px: the panels go under the page, side by side. */
+@media (max-width: 860px) {
+  .ap-fd__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: minmax(200px, 52%) minmax(0, 1fr); }
+  .ap-fd__desk { grid-column: 1 / -1; order: -1; border-bottom: 1px solid var(--ap-border); }
+  .ap-fd__side.is-props { border-left: 0; }
+}
+@media (max-width: 520px) {
+  .ap-fd__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46vh auto auto; overflow: auto; }
+  .ap-fd__side { overflow: visible; border-right: 0; border-bottom: 1px solid var(--ap-border); }
+  /* The settings of what was tapped come first, right under the page. */
+  .ap-fd__desk { order: -2; }
+  .ap-fd:has(.ap-fd__hit.is-on) .ap-fd__side.is-props { order: -1; }
+}

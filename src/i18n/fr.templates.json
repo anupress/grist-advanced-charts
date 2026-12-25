@@ -100,7 +100,7 @@
   "Add as many as you like. They wrap onto their own row on a narrow screen.": "Ajoutez-en autant que vous voulez. Sur un écran étroit, ils passent à la ligne.",
   "Pricing tables, if you need one": "Des grilles tarifaires, si besoin",
   "forever": "pour toujours",
-  "All 27 block types": "Les 27 types de blocs",
+  "All 28 block types": "Les 28 types de blocs",
   "All 11 chart types": "Les 11 types de graphiques",
   "9 starter templates": "9 modèles de départ",
   "Open source and self-hostable": "Libre et auto-hébergeable",
@@ -1112,5 +1112,8 @@
   "Your browser downloads map tiles and any configured GeoJSON file from their hosts. Area values are matched and colored locally.": "Votre navigateur télécharge les tuiles et le fichier GeoJSON configuré auprès de leurs hébergeurs. L’association des valeurs aux zones et leur coloration se font localement.",
   "Satisfaction, latest month": "Satisfaction, dernier mois",
   "Average salary by country": "Salaire moyen par pays",
-  "Points or areas, from the same rows": "Des points ou des zones, à partir des mêmes lignes"
+  "Points or areas, from the same rows": "Des points ou des zones, à partir des mêmes lignes",
+  "Works remotely": "Travaille à distance",
+  "Labels, badges and forms, to the millimetre": "Étiquettes, badges et formulaires, au millimètre",
+  "Each badge is one row of the People table. In the designer you drag texts, pictures, codes, tick boxes and small tables to their place, in millimetres, and they print at exactly that size: one per page, or on a sheet of labels. Use the arrows to see the next person.": "Chaque badge est une ligne de la table People. Dans l’éditeur de page, vous placez textes, images, codes, cases à cocher et petits tableaux au millimètre, et ils s’impriment exactement à cette taille : un par page, ou sur une planche d’étiquettes. Les flèches montrent la personne suivante."
 }

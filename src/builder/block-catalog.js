@@ -120,6 +120,11 @@ export const BLOCK_CATALOG = [
     info: tr('Generates a scannable barcode at a real physical size, in the browser. Code 128 takes any text and suits asset tags and internal references; EAN and UPC take the digits printed on retail packaging. Sized in millimetres rather than pixels, because a linear barcode that gets scaled no longer scans.'),
   },
   {
+    type: 'free', star: true, category: 'data', icon: 'tag2', title: tr('Label or form'),
+    desc: tr('Text, pictures and codes placed to the millimetre, one page per row'),
+    info: tr('For labels, tags, badges, certificates and forms. Choose the size of the paper, then drag texts, pictures, QR codes, barcodes, lines, boxes, tick boxes and small tables exactly where they belong, in millimetres. Each row of your table becomes one page, or one label on a sheet of labels.'),
+  },
+  {
     type: 'grid', category: 'basic', icon: 'grid', title: tr('Grid'),
     desc: tr('A panel with its own rows and columns'),
     info: tr('A block that holds other blocks. Choose how many columns and rows, then put a block in each cell: four small stat cards in one panel, a chart beside its notes, a 3×3 of icons. Cells can stay empty, and a title turns the grid into a card. A grid cannot hold another grid.'),

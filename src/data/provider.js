@@ -3,6 +3,7 @@
 // GristProvider  -> live Grist tables via the bridge (cached after prime()).
 
 import { DUMMY_DATA } from './dummy-data.js';
+import { normalizeFree, slimItem, starterItems, usedColumns } from '../free/model.js';
 import * as grist from '../grist/bridge.js';
 import { clone } from '../util.js';
 import { flattenBlocks } from './grid.js';
@@ -268,6 +269,8 @@ export function tablesInConfig(config) {
       if (b.config?.clientTable) ids.add(b.config.clientTable);
       if (b.config?.itemsTable) ids.add(b.config.itemsTable);
     }
+    // A label can hold a small table of the rows linked to its own.
+    if (b.type === 'free') for (const i of b.config?.items || []) if (i?.kind === 'table' && i.table) ids.add(i.table);
   }
   return [...ids];
 }
@@ -368,6 +371,11 @@ function repairBlockColumns(b, cols) {
     if ((b.config.popupColumns || []).length) b.config.popupColumns = b.config.popupColumns.filter(has);
     if (b.config.keyColumn && !has(b.config.keyColumn)) b.config.keyColumn = null;
     if (b.config.valueColumn && !has(b.config.valueColumn)) b.config.valueColumn = null;
+  } else if (b.type === 'free') {
+    // Written for other columns altogether, a label would print their names. It starts over with this table's.
+    const used = usedColumns(b.config.items);
+    if (used.length && !used.some(has)) Object.assign(b.config, { items: starterItems(cols, normalizeFree(b.config)).map(slimItem), back: null });
+    for (const k of ['sortColumn', 'copiesColumn']) if (b.config[k] && !has(b.config[k])) b.config[k] = null;
   }
 }
 

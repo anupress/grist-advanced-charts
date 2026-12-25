@@ -22,6 +22,7 @@ import { renderEmbed } from './embed.js';
 import { renderWidgetBlock } from './widget.js';
 import { renderQRCode } from './qrcode.js';
 import { renderBarcode } from './barcode.js';
+import { renderFree } from './free.js';
 import { renderSlicer } from './slicer.js';
 import { renderCountdown } from './countdown.js';
 import { renderTimeline } from './timeline.js';
@@ -61,7 +62,7 @@ function breakdownAsChart(block) {
 
 // Block types that read rows from a table; everything else (text, spacer, qrcode, …) renders the
 // same regardless of what data is around.
-const TABLE_BOUND = new Set(['stat', 'chart', 'breakdown', 'map', 'livetable', 'calendar']);
+const TABLE_BOUND = new Set(['stat', 'chart', 'breakdown', 'map', 'livetable', 'calendar', 'free']);
 
 // A block pointing at a table this document doesn't have — the normal state right after installing
 // a template that names its own tables (see adaptTemplateToTable in data/provider.js: it leaves a
@@ -148,6 +149,7 @@ function renderInner(block, ctx) {
   else if (block.type === 'widget') inner = renderWidgetBlock(block, ctx);
   else if (block.type === 'qrcode') inner = renderQRCode(block, ctx);
   else if (block.type === 'barcode') inner = renderBarcode(block);
+  else if (block.type === 'free') inner = renderFree(block, ctx);
   else if (block.type === 'slicer') inner = renderSlicer(block, ctx);
   else if (block.type === 'countdown') inner = renderCountdown(block);
   else if (block.type === 'timeline') inner = renderTimeline(block);

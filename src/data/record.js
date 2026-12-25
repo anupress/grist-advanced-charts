@@ -17,7 +17,8 @@ import { cellValues, activeSlicers, filteredProvider, getSelection, slicerKey } 
 class ShownDate extends String {
   constructor(shown, cell) { super(shown); this.cell = cell; }
 }
-const forCodes = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v instanceof ShownDate ? v.cell : v]));
+/** The values as a code needs them: a date as the cell holds it. */
+export const forCodes = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v instanceof ShownDate ? v.cell : v]));
 
 /** A row as its cells read: a reference by the name it shows, a date in the format of its column. */
 export function displayRow(row, columns) {
@@ -42,7 +43,8 @@ const DASH = '—';
 // stays markup, which renderText sanitizes with the rest of the block.
 const asHtml = (v) => (/<\/?[a-z][^<>]*>/i.test(v) ? v : escapeHtml(v).replace(/\r?\n/g, '<br>'));
 
-const words = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v ?? DASH]));
+/** The values as a reader sees them: a dash for what no record is picked for. */
+export const words = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v ?? DASH]));
 
 /** A line of words with its %Column tokens filled in. Tokens that name no column stay as written. */
 export const fillText = (text, vars) => (typeof text === 'string' && text.includes('%') && vars ? interpolate(text, words(vars)) : text);
@@ -71,6 +73,8 @@ export function bindTokens(block, vars) {
   } else if (b.type === 'barcode') {
     set('value', forCodes(vars));
     set('caption', say);
+  } else if (b.type === 'free') {
+    c.vars = vars;   // a text there is a template of its own, filled in where it is drawn (free/draw.js)
   } else if (b.type === 'grid' && Array.isArray(c.cells)) {
     c.cells = c.cells.map((x) => (x ? bindTokens(x, vars) : x));
   }

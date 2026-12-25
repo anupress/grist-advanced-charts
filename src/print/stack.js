@@ -65,7 +65,7 @@ let back = null;
 const putBack = () => { back?.(); back = null; };
 function stackPage() {
   putBack();
-  if (document.querySelector('[data-print-only], .ap-printing-layout')) return;   // one block, or a printout
+  if (document.querySelector('[data-print-only], .ap-printing-layout, .ap-printing-free')) return;   // one block, a printout, or labels
   const page = document.querySelector('.ap-tabpanel:not([hidden]) .ap-grid');
   if (!page || [...page.children].some((n) => n.style.order)) return;
   const undo = [...page.children].map(holdMargins);

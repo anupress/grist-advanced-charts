@@ -24,6 +24,7 @@ import { el, clone, uid, toast } from '../util.js';
 import { flattenBlocks } from '../data/grid.js';
 import { copiesOf } from '../data/move.js';
 import { fitOnPaper } from './fit.js';
+import { mountFree } from '../render/free.js';
 import { bindTokens, displayRow, recordProvider, pageVars, fillText, OWN_ROW } from '../data/record.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
@@ -214,6 +215,7 @@ export function bindBlockToRow(block, row, columns = null, base = {}) {
     const c = x.config || (x.config = {});
     if (x.type === 'invoice') c.rowId = row.id;
     else if (x.type === 'qrcode' && c.mode === 'data' && c.table === state.repeat.table) c.rowId = row.id;   // this row's own code, not the whole set again
+    else if (x.type === 'free' && c.table === state.repeat.table) c.rowId = row.id;
     else if (x.type === 'image' && c.mode === 'attachment' && c.ref?.table === state.repeat.table) c.ref = { ...c.ref, row: row.id };
   }
   return bindTokens(b, { ...base, ...(columns ? displayRow(row, columns) : row) });
@@ -702,6 +704,7 @@ export function openLayout(opts) {
     const mine = ++draws;
     setTimeout(() => {
       sheet.querySelectorAll('.ap-livetable__table').forEach(fitOnPaper);
+      mountFree(sheet);
       try { mountCharts(sheet); mountMaps(sheet); mountCounters(sheet, { atOnce: true }); mountCountdowns(sheet); } catch { /* a block that will not mount still prints its card */ }
       const measure = () => {
         // One record per page is a decision, not a measurement, so it is counted rather than

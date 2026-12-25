@@ -26,6 +26,9 @@ import { normalizeGrid, resizeCells, flattenBlocks, laidOutCells, seenIn, cellsF
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
 import { currentSeriesColors, THEME_COLORS } from '../theme/apply.js';
 import { openDataEditor } from './data-editor.js';
+import { openFreeDesigner, describeFree } from './free-designer.js';
+import { starterItems, slimItem } from '../free/model.js';
+import { mountFree } from '../render/free.js';
 import { guessInvoiceConfig, guessInvoiceItems, STYLES, STYLE_LABELS } from '../render/invoice.js';
 import { pickImage, readFileAsDataURL } from './imageutil.js';
 import { layoutStyleSection } from './style-section.js';
@@ -271,6 +274,7 @@ export function openBlockEditor(block, ctx) {
   if (block.type === 'widget') return openWidgetEditor(block, ctx);
   if (block.type === 'qrcode') return openQRCodeEditor(block, ctx);
   if (block.type === 'barcode') return openBarcodeEditor(block, ctx);
+  if (block.type === 'free') return openFreeEditor(block, ctx);
   if (block.type === 'slicer') return openSlicerEditor(block, ctx);
   if (block.type === 'grid') return openGridEditor(block, ctx);
   if (block.type === 'countdown') return openCountdownEditor(block, ctx);
@@ -1799,6 +1803,62 @@ function openBarcodeEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add barcode') : tr('Edit barcode'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
+}
+
+// ---------------- Label or form editor ----------------
+// Which table, which rows and in what order. What stands on the page is the designer's (free-designer.js).
+function openFreeEditor(block, ctx) {
+  const wb = clone(block); wb.config = wb.config || {};
+  const provider = ctx.provider;
+  // A new block starts with the first columns of its table; another table picked before anything was
+  // changed starts over with its own.
+  let starter = block.__isNew ? JSON.stringify(wb.config.items || []) : null;
+  const previewHost = el('div', { class: 'ap-preview' }), summary = el('div', { class: 'ap-muted', style: { fontSize: '12px', margin: '6px 0 14px' } });
+  const load = async () => { if (wb.config.table) await ensureRows(provider, wb.config.table); };
+  const refreshPreview = debounce(async () => {
+    await load();
+    summary.textContent = describeFree(wb.config);
+    previewHost.replaceChildren(renderBlock(clone(wb), { provider, config: {} }));
+    mountFree(previewHost); mountAttachmentImages(previewHost);
+  }, 150);
+  const design = el('button', { class: 'ap-btn ap-btn--primary', type: 'button', style: { width: '100%', justifyContent: 'center' } }, [icon('ruler'), el('span', { text: tr('Open the designer') })]);
+  design.addEventListener('click', async () => {
+    await load();
+    const child = (wb.config.items || []).map((i) => i?.kind === 'table' && i.table).filter(Boolean);
+    if (child.length) { try { await provider.prime?.(child); } catch { /* the designer says what is missing */ } }
+    openFreeDesigner({ config: wb.config, provider: ownRows(wb, provider), onDone: (made) => { Object.assign(wb.config, made); starter = null; refreshPreview(); } });
+  });
+  const dataHost = el('div');
+  const drawData = async () => {
+    await load();
+    const cols = wb.config.table ? provider.columns(wb.config.table) || [] : [], options = cols.map((c) => ({ value: c.id, label: c.label || c.id }));
+    const keep = (key) => (v) => { if (v) wb.config[key] = v; else delete wb.config[key]; refreshPreview(); };
+    dataHost.replaceChildren(...[
+      field(tr('Data table'), tablePicker(provider, wb.config.table || '', (v) => {
+        wb.config.table = v || null;
+        for (const key of ['only', 'sortColumn', 'sortDesc', 'copiesColumn']) delete wb.config[key];
+        if (starter !== null && JSON.stringify(wb.config.items || []) === starter) {
+          wb.config.items = starterItems(v ? provider.columns(v) || [] : [], wb.config).map(slimItem); starter = JSON.stringify(wb.config.items);
+        }
+        drawData(); refreshPreview();
+      }, { blank: tr('— no table: one page —') }), tr('Every row becomes one page, or one label.')),
+      editDataRow(() => wb.config.table, ctx, () => openFreeEditor(wb, ctx)),
+      ...(cols.length ? [
+        twoUp(field(tr('Order of the rows'), selectInput([{ value: '', label: tr('As in the table') }, ...options], wb.config.sortColumn || '', keep('sortColumn'))),
+          field(tr('Copies of each'), selectInput([{ value: '', label: tr('One') }, ...cols.filter((c) => /^(Int|Numeric)/.test(c.type || '')).map((c) => ({ value: c.id, label: c.label || c.id }))], wb.config.copiesColumn || '', keep('copiesColumn')), tr('A number column says how many. 0 prints none.'))),
+        checkboxRow(tr('Largest or latest first'), wb.config.sortDesc, keep('sortDesc')),
+        rowsFields(wb, provider, refreshPreview)] : []),
+    ].filter(Boolean));
+  };
+  const body = [
+    design, summary,
+    field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }), tr('Shown above it on the page, never on the paper.')),
+    dataHost, widthField(wb, ctx, 6),
+    subhead(tr('Live preview')), previewHost,
+  ];
+  const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
+  openEditor(block.__isNew ? tr('Add label or form') : tr('Edit label or form'), body, footer, wb, ctx, refreshPreview);
+  drawData(); refreshPreview();
 }
 
 function openQRCodeEditor(block, ctx) {

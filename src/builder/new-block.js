@@ -15,6 +15,7 @@ import { detectLatLon } from '../render/map.js';
 import { guessInvoiceConfig } from '../render/invoice.js';
 import { DEFAULT_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
 import { emptyCells } from '../data/grid.js';
+import { starterItems, slimItem } from '../free/model.js';
 
 import { tr, trn } from '../i18n.js';
 const link = () => ({ kind: null, tab: null, url: null, newTab: true });
@@ -84,6 +85,8 @@ export function newBlock(type, { table, provider }) {
   // Empty on purpose: the preview says "Add a number or code", which is the truth, where a made-up
   // sample code could be printed onto a label before anyone noticed it was ours.
   if (type === 'barcode') return blk(3, { symbology: 'code128', value: '', moduleMm: DEFAULT_MODULE_MM, heightMm: DEFAULT_HEIGHT_MM, showText: true, fg: '#000000', bg: '#ffffff', caption: '' });
+  // Its first text large and the next columns under it, so the page is not blank before it is designed.
+  if (type === 'free') return blk(6, { title: '', table: table || null, w: 85, h: 55, items: starterItems(cols, { w: 85, h: 55 }).map(slimItem), sheet: null, copiesColumn: null });
   if (type === 'countdown') return blk(4, { title: '', targetDate: new Date(Date.now() + 7 * 86400000).toISOString(), expiredText: tr('This has ended.'), color: null });
   if (type === 'timeline') return blk(12, { title: tr('Our history'), items: [{ date: '', title: tr('Milestone one'), description: '' }] });
   if (type === 'divider') return blk(12, { style: 'solid', thickness: 1, color: null });

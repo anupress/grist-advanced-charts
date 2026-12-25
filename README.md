@@ -1,11 +1,11 @@
 # Advanced Charts — a custom widget for Grist (by ANUPRESS)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563EB.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.24.6-0F1B2D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.25.0-0F1B2D.svg)](CHANGELOG.md)
 [![Live demo](https://img.shields.io/badge/live_demo-try_it-16a34a.svg)](https://anupress.github.io/grist-advanced-charts/?demo=1)
 
 Turn any Grist table into a website-style dashboard: pages of KPI cards, charts, searchable data
-tables, invoices, calendars and maps, edited in place like a page builder. 27 block types, slicers that filter the whole page, 10
+tables, invoices, calendars and maps, edited in place like a page builder. 28 block types, slicers that filter the whole page, 10
 one-click industry templates, several dashboards per document, printable report layouts — and no server anywhere. Everything runs
 in the viewer's browser, and your data never leaves your Grist document.
 
@@ -30,11 +30,11 @@ The full editor runs in a plain browser tab against bundled sample data — noth
 
 ## What's inside
 
-**27 block types**, grouped the way the Add Element panel groups them:
+**28 block types**, grouped the way the Add Element panel groups them:
 
 | Group | Blocks |
 |---|---|
-| Data & Metrics | Stat card (KPI + trend + sparkline) · Chart (11 types via Apache ECharts, values short or in full, your own number format, save as a sharp image) · Breakdown · Map (Leaflet, clustering, optionally a column's value on each point) · Progress bar · Data table (search/sort/paging/highlight ranges, print, export to CSV) · Invoice (a row rendered as a printable document) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips, a menu, or two ends of a date or number range, narrowing every block on the page; can open already picked, follow the row selected in Grist, or offer only the choices that fit the others) |
+| Data & Metrics | Stat card (KPI + trend + sparkline) · Chart (11 types via Apache ECharts, values short or in full, your own number format, save as a sharp image) · Breakdown · Map (Leaflet, clustering, optionally a column's value on each point) · Progress bar · Data table (search/sort/paging/highlight ranges, print, export to CSV) · Invoice (a row rendered as a printable document) · Label or form (texts, pictures, codes, tick boxes and small tables placed to the millimetre, one page per row or a sheet of labels) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips, a menu, or two ends of a date or number range, narrowing every block on the page; can open already picked, follow the row selected in Grist, or offer only the choices that fit the others) |
 | Content | Text · Image (upload or Grist attachment, in four sizes, cropped, whole or in its original shape) · Counter · Testimonials · Accordion · Timeline · Pricing table |
 | Basic | Button · Icon (509-icon library) · Spacer · Divider · Countdown timer · QR code (one link, or one code per row of a column, each in its own colours if you like; PNG or ZIP download; generated locally) · Barcode (Code 128, EAN-13, EAN-8, UPC-A) · Grid (a section of up to 4 × 4 cells, each holding a block; a block can take several columns) · Page break (a new sheet when printing) |
 | Advanced | HTML/CSS/JS embed (sandboxed; reaches your data only if you switch on its Grist access) · Widget (another Grist custom widget, nested inside the page) |

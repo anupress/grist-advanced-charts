@@ -224,6 +224,7 @@ export function encodeEan(value, kind = 'ean13') {
   return {
     symbology: kind,
     text: full,
+    mended: raw.length > bodyLen && raw !== full ? raw : null,   // what was typed, when its check digit was wrong
     modules: toModules(bits),
     // EAN asks for more room on the left than the right, because the left is where a scanner
     // establishes the module width. Nine is the specified minimum for the leading side.

@@ -216,6 +216,10 @@ for (let d = 0; d <= 9; d++) {
 console.log('input handling');
 eq('accepts a code that already carries its check digit', encodeEan('5901234123457', 'ean13').text, '5901234123457');
 eq('corrects a wrong check digit', encodeEan('5901234123450', 'ean13').text, '5901234123457');
+eq('and says which number was typed', encodeEan('590-1234 123450', 'ean13').mended, '5901234123450');
+eq('a right check digit is nothing to report', encodeEan('5901234123457', 'ean13').mended, null);
+eq('nor is a number without one', encodeEan('590123412345', 'ean13').mended, null);
+eq('the same for a short code', encodeEan('96385070', 'ean8').mended, '96385070');
 eq('tolerates spaces and hyphens', encodeEan('590-1234 123457', 'ean13').text, '5901234123457');
 ok('rejects the wrong digit count', (() => { try { encodeEan('123', 'ean13'); return false; } catch { return true; } })());
 ok('rejects letters in an EAN', (() => { try { encodeEan('59012341234A', 'ean13'); return false; } catch { return true; } })());

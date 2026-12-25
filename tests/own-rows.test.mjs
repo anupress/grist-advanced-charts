@@ -67,7 +67,7 @@ eq('a column the table no longer has: no rows, not all of them', kept({ column: 
 eq('...whichever way it was asked', [kept({ column: 'Gone', is: 'none', values: ['true'] }), kept({ column: 'Gone', is: 'between', values: ['1..2'] })], [[], []]);
 eq('a filter written by hand in an unknown way reads as "one of"', onlyOf(block({ column: 'Promo', is: 'like', values: ['true'] })).is, 'one');
 ok('a text block has no rows to keep', onlyOf(block({ column: 'Promo', is: 'one', values: ['true'] }, 'text')) === null);
-eq('the blocks that draw one table', [...FILTERABLE].sort(), ['breakdown', 'calendar', 'chart', 'livetable', 'map', 'progress', 'stat']);
+eq('the blocks that draw one table', [...FILTERABLE].sort(), ['breakdown', 'calendar', 'chart', 'free', 'livetable', 'map', 'progress', 'stat']);
 ok('no provider, no fuss', ownRows(block({ column: 'Promo', is: 'one', values: ['true'] }), undefined) === undefined);
 
 // ---- only its own table, and under everything else ------------------------------------------------
@@ -121,6 +121,7 @@ ok('no provider, no fuss', ownRows(block({ column: 'Promo', is: 'one', values: [
   ok('every way of drawing a block goes through it', /export function renderBlock\(block, page\) \{[\s\S]{0,260}const own = ownRows\(block, page\.provider, /.test(blocks));
   const editor = read('src/builder/block-editor.js');
   eq('the seven editors offer it, the map in both its modes', (editor.match(/^\s+rowsFields\(wb, provider, refreshPreview\),$/gm) || []).length, 8);
+  ok('and so does the label editor', /rowsFields\(wb, provider, refreshPreview\)\] : \[\]\)/.test(editor));
   ok('the chart editor\'s preview uses the same rows', /renderChart\(previewChart, wb, \{ rows: ownRows\(wb, provider\)\.records\(table\)/.test(editor));
   ok('the calendar\'s refresh reads back through the slicers and the filter', /await s\.ctx\.provider\.refresh\(s\.table\); s\.setRows\(s\.ctx\.provider\.records\(s\.table\) \|\| \[\]\);/.test(read('src/render/calendar.js')));
 }

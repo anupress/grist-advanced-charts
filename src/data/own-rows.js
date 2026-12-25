@@ -17,7 +17,7 @@
 import { resolveFilter } from './slicer.js';
 
 /** The blocks that draw the rows of one table, and so can keep to some of them. */
-export const FILTERABLE = new Set(['chart', 'stat', 'progress', 'breakdown', 'livetable', 'map', 'calendar']);
+export const FILTERABLE = new Set(['chart', 'stat', 'progress', 'breakdown', 'livetable', 'map', 'calendar', 'free']);
 
 /** The filter a block carries, normalised, or null when it uses every row. */
 export function onlyOf(block) {

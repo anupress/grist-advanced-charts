@@ -52,7 +52,7 @@ export async function templateMessages() {
   i18n.setLanguage('en');
   const { TEMPLATES } = await import(pathToFileURL(resolve(SRC, 'data/templates/index.js')).href);
   const out = new Set();
-  for (const t of TEMPLATES) i18n.mapTemplateText(t, (s) => { if (/\p{L}{2}/u.test(s) && !/^(https?:|data:)/.test(s)) out.add(s); return s; });
+  for (const t of TEMPLATES) i18n.mapTemplateText(t, (s) => { if (/\p{L}{2}/u.test(s.replace(/%\w+/g, '')) && !/^(https?:|data:)/.test(s)) out.add(s); return s; });
   return out;
 }
 
