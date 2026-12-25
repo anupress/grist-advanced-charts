@@ -1,7 +1,7 @@
 # Advanced Charts — a custom widget for Grist (by ANUPRESS)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563EB.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.25.0-0F1B2D.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.27.0-0F1B2D.svg)](CHANGELOG.md)
 [![Live demo](https://img.shields.io/badge/live_demo-try_it-16a34a.svg)](https://anupress.github.io/grist-advanced-charts/?demo=1)
 
 Turn any Grist table into a website-style dashboard: pages of KPI cards, charts, searchable data
@@ -34,9 +34,9 @@ The full editor runs in a plain browser tab against bundled sample data — noth
 
 | Group | Blocks |
 |---|---|
-| Data & Metrics | Stat card (KPI + trend + sparkline) · Chart (11 types via Apache ECharts, values short or in full, your own number format, save as a sharp image) · Breakdown · Map (Leaflet, clustering, optionally a column's value on each point) · Progress bar · Data table (search/sort/paging/highlight ranges, print, export to CSV) · Invoice (a row rendered as a printable document) · Label or form (texts, pictures, codes, tick boxes and small tables placed to the millimetre, one page per row or a sheet of labels) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips, a menu, or two ends of a date or number range, narrowing every block on the page; can open already picked, follow the row selected in Grist, or offer only the choices that fit the others) |
-| Content | Text · Image (upload or Grist attachment, in four sizes, cropped, whole or in its original shape) · Counter · Testimonials · Accordion · Timeline · Pricing table |
-| Basic | Button · Icon (509-icon library) · Spacer · Divider · Countdown timer · QR code (one link, or one code per row of a column, each in its own colours if you like; PNG or ZIP download; generated locally) · Barcode (Code 128, EAN-13, EAN-8, UPC-A) · Grid (a section of up to 4 × 4 cells, each holding a block; a block can take several columns) · Page break (a new sheet when printing) |
+| Data & Metrics | Stat card (KPI + trend + sparkline, higher or lower is better) · Chart (11 types via Apache ECharts, dates by day, week, month, quarter or year, or several columns side by side along the axis, running totals, stacks to 100%, values short or in full, your own number format, save as a sharp image) · Breakdown · Map (Leaflet, clustering, optionally a column's value on each point) · Progress bar · Data table (search/sort/paging, groups to fold, totals, colors by value, highlight ranges, print, export to CSV) · Invoice (a row rendered as a printable document) · Label or form (texts, pictures, codes, tick boxes and small tables placed to the millimetre, filled from a row and the rows it links to, one page per row or a sheet of labels, copies numbered) · Calendar (drag to reschedule, writes back to Grist) · Slicer (chips, a menu, or two ends of a date or number range, narrowing every block on the page; can open already picked, follow the row selected in Grist, or offer only the choices that fit the others) |
+| Content | Text (with buttons for headings, lists, links and column values) · Image (upload or Grist attachment, in four sizes, cropped, whole or in its original shape) · Counter · Testimonials · Accordion · Timeline · Pricing table |
+| Basic | Button · Icon (509-icon library) · Spacer · Divider · Countdown timer · QR code or DataMatrix (one link, or one code per row of a column, each in its own colours if you like; PNG or ZIP download; generated locally) · Barcode (Code 128, EAN-13, EAN-8, UPC-A) · Grid (a section of up to 4 × 4 cells, each holding a block; a block can take several columns) · Page break (a new sheet when printing) |
 | Advanced | HTML/CSS/JS embed (sandboxed; reaches your data only if you switch on its Grist access) · Widget (another Grist custom widget, nested inside the page) |
 
 **10 starter templates** install a complete multi-page dashboard plus sample tables, each table
@@ -49,7 +49,8 @@ up the tables the widget created earlier — never yours.
 that draws one copy of a chart, stat card or progress bar per value of a column (a budget bar per
 project ledger, each narrowed by the page's slicers; a progress bar's target can come from the
 ledger's own row; pick which copies show, in which order and under which name), a filter of its own
-for each data block (promo days only, every region but one, a range of dates), a Move button that
+for each data block (promo days only, every region but one, this month or the last 30 days, several
+conditions at once), a Move button that
 takes a block to another page, into a section or out of one, printable
 layouts (collect blocks from any page, arrange on A4/US Letter, print or save as PDF), an in-page
 data editor (fix a value or add a row without leaving the dashboard, one undoable step), 16 colour

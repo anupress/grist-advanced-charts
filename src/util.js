@@ -1,10 +1,14 @@
 // Tiny DOM + helper kit shared across modules. No framework, no dependencies.
 
 import { tr } from './i18n.js';
-import { urlOk } from './security/sanitize.js';
+import { urlOk, isWebAddress } from './security/sanitize.js';
 
 // Valid HTML attribute name (spec-lax): starts with letter/underscore, then letters/digits/hyphens/dots/colons/underscores.
 const ATTR_RE = /^[a-zA-Z_][\w.:-]*$/;
+
+// Where a link opens. Left alone, it would load inside the widget's own frame: most sites refuse to be
+// shown there, and the dashboard is gone until Grist is reloaded. "Not in a new tab" means this tab.
+export const linkTarget = (url, newTab) => (newTab ? '_blank' : isWebAddress(url) ? '_top' : null);
 
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -336,13 +340,16 @@ export function formatCellValue(value, col) {
   // working and it being the "too many fetches" problem in a different coat.
   if (/^Ref(List)?(:|$)/i.test(type)) {
     const labels = col?.refLabels || null;
+    // A row that is there and has no name reads as nothing, like its cell in Grist. Its number stood
+    // in until 3.26.0, so an address label printed "2" for a customer nobody had named yet. The number
+    // is only for what cannot be looked up: a table not loaded, a row that is gone.
     const one = (id) => {
-      const v = labels ? labels[id] : undefined;
-      return v == null || v === '' ? String(id) : String(v);
+      if (!labels || !(id in labels)) return String(id);
+      return String(labels[id] ?? '').trim() && String(labels[id]);
     };
     if (/^RefList/i.test(type)) {
       const list = Array.isArray(value) ? (value[0] === 'L' ? value.slice(1) : value) : [value];
-      return list.filter((x) => x != null && x !== 0 && x !== '').map(one).join(', ');
+      return list.filter((x) => x != null && x !== 0 && x !== '').map(one).filter(Boolean).join(', ');
     }
     // 0 is Grist's empty reference, not a row.
     return value === 0 ? '' : one(value);
@@ -438,7 +445,9 @@ export function formatCategory(value, col) {
   const o = col?.widgetOptions || {};
   if (/^(Numeric|Int)/i.test(type) && isFiniteNum(value) && Number.isInteger(Number(value))
     && !o.numMode && o.decimals == null && o.maxDecimals == null) return String(Number(value));
-  return formatCellValue(value, col);
+  // A group needs something to be called, and a row without a name is not the same as no row at all.
+  const points = /^Ref/i.test(type) && (Array.isArray(value) ? value : [value]).some((x) => x && x !== 'L');
+  return formatCellValue(value, col) || (points ? tr('(blank)') : '');
 }
 
 // A toggle's two values as people write them. A chart calls its groups "true" and "false", a split
@@ -453,12 +462,13 @@ export function toggleWord(text) {
   return YES.has(w) ? 'true' : NO.has(w) ? 'false' : null;
 }
 
-// Replace %placeholders in a template with values (numbers are locale-formatted).
+// Replace %placeholders in a template with values (numbers are locale-formatted). "%Customer.Street" is
+// one name when the values have it (data/record.js); otherwise ".Street" is text after %Customer.
 export function interpolate(template, vars) {
-  return String(template == null ? '' : template).replace(/%(\w+)/g, (m, k) => {
-    if (!(k in vars)) return m;
-    const v = vars[k];
-    return typeof v === 'number' ? v.toLocaleString(docLocale()) : String(v ?? '');
+  const say = (v) => (typeof v === 'number' ? v.toLocaleString(docLocale()) : String(v ?? ''));
+  return String(template == null ? '' : template).replace(/%(\w+)(?:\.(\w+))?/g, (m, k, on) => {
+    if (on && `${k}.${on}` in vars) return say(vars[`${k}.${on}`]);
+    return k in vars ? say(vars[k]) + (on ? '.' + on : '') : m;
   });
 }
 

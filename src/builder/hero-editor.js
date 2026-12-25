@@ -4,7 +4,7 @@
 import { el } from '../util.js';
 import { icon } from '../assets/icons.js';
 import { field, textInput, checkboxRow, segmented, selectInput, colorInput, subhead, divider } from './ui.js';
-import { pickImage, readFileAsDataURL } from './imageutil.js';
+import { pickImage, pictureOf } from './imageutil.js';
 
 import { tr, trn } from '../i18n.js';
 export function heroEditorBody(tab, { onChange }) {
@@ -62,7 +62,7 @@ export function heroEditorBody(tab, { onChange }) {
   }
   function swap(a, b) { const s = hero.slides; [s[a], s[b]] = [s[b], s[a]]; renderSlides(); onChange(); }
   function addSlide() {
-    pickImage(async (f) => { const image = await readFileAsDataURL(f, 1600); hero.slides.push({ image, title: '', subtitle: '' }); renderSlides(); onChange(); });
+    pickImage(async (f) => { const image = await pictureOf(f, 1600); if (!image) return; hero.slides.push({ image, title: '', subtitle: '' }); renderSlides(); onChange(); });
   }
 
   renderSlides();

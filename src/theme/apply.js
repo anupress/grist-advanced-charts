@@ -127,6 +127,7 @@ export function applyTheme(theme = {}, rootEl) {
   (pal.series || []).forEach((c, i) => set(style, `--ap-series-${i + 1}`, c));
   if (theme.primary) set(style, '--ap-series-1', theme.primary);
   if (theme.accent) set(style, '--ap-series-2', theme.accent);
+  set(style, '--ap-bad', pal.bad || '#ef476f');   // always set, so that a theme's own red goes with it
   set(style, '--ap-font-head', fonts.head);
   set(style, '--ap-font-body', fonts.body);
 

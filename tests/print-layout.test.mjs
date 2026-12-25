@@ -96,7 +96,7 @@ const looks = (rules, prefix) => {
       const k = s.slice(prefix.length) + ' ' + prop;
       // a table too wide for the paper scrolls on the sheet (and would cut round corners into its
       // rows there), and a coloured cell keeps its readable text
-      if (!/__scroll (overflow|border-radius)$/.test(k) && k !== '.ap-livetable__table td color') out[k] = value;
+      if (!/__scroll (overflow|border-radius)$/.test(k) && k !== '.ap-livetable__table td:not(.is-tinted) color') out[k] = value;
     }
   }
   return out;

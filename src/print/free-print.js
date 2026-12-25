@@ -4,7 +4,7 @@
 
 import { el } from '../util.js';
 import { drawPage, fitPages, pageValues, problemsOn } from '../free/draw.js';
-import { labelsFor, ontoSheets, sheetPlan, PRINT_MAX } from '../free/model.js';
+import { copiesOf, labelsFor, ontoSheets, sheetPlan, PRINT_MAX } from '../free/model.js';
 import { mountAttachmentImages, settleImages } from '../render/media-mount.js';
 
 const WAIT_MS = 8000;
@@ -12,14 +12,15 @@ const WAIT_MS = 8000;
 /**
  * Draws the pages of `rows` off the screen. Returns { host, labels, all, sheets, paper }: `all` counts
  * the labels asked for, `labels` those drawn, `paper` is the size of one sheet in mm. `from` and `of`
- * are what %number and %total say, for one page out of many.
+ * are what %number and %total say, for one page out of many. Without `copies` each row comes once.
  */
 export function layOut({ free, provider, columns, rows, base = {}, start = 1, cap = PRINT_MAX, copies = true, from = 0, of = null }) {
-  const { labels, all } = labelsFor(rows, copies ? free.copiesColumn : null, cap);
+  const { labels, nth, all } = labelsFor(rows, copies ? free.copiesColumn : null, cap);
   const plan = sheetPlan(free.w, free.h, free.sheet);
   const paper = plan ? { w: plan.w, h: plan.h } : { w: free.w, h: free.h };
   const one = (row, n) => {
-    const page = drawPage(free, { provider, columns, row, values: pageValues(row, columns, { base, n: from + n, total: of ?? labels.length }) });
+    const times = row && { copy: nth[n][0], copies: copies ? nth[n][1] : copiesOf(row, free.copiesColumn) || 1 };
+    const page = drawPage(free, { provider, columns, row, values: pageValues(row, columns, { base, provider, items: free.items, n: from + n, total: of ?? labels.length, ...times }) });
     page._apRow = row;
     return page;
   };

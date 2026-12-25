@@ -3,13 +3,14 @@
 // has a measurable size.
 
 import { fmtValue, isPercent, validPattern } from '../number-format.js';
-import { el, fromHTML, fmtNumber, fmtProgress, fmtFigure, interpolate, clamp, pctText } from '../util.js';
+import { el, linkTarget, fromHTML, fmtNumber, fmtProgress, fmtFigure, interpolate, clamp, pctText } from '../util.js';
 import { sanitizeToFragment } from '../security/sanitize.js';
 import { renderInvoice } from './invoice.js';
 import { icon, chartIcon, EMPTY_ART } from '../assets/icons.js';
-import { computeKpi, sparkSeries, aggregate, AGGREGATIONS, resolveDeltaBy } from '../stats/aggregate.js';
+import { computeKpi, sparkSeries, aggregate, cellReader, changeOf, AGGREGATIONS, ADDS_UP, resolveDeltaBy } from '../stats/aggregate.js';
+import { PERIOD_UNITS, daysInWords, periodKeyer, unitWord } from '../stats/periods.js';
 import { renderChart, isMeasureFunnel, saveChartImage } from '../charts/echarts-adapter.js';
-import { getChartType } from '../charts/catalog.js';
+import { getChartType, CARTESIAN, columnsAcross } from '../charts/catalog.js';
 import { readVar } from '../theme/apply.js';
 import { renderBreakdown } from './breakdown.js';
 import { buildMapCard } from './map.js';
@@ -46,7 +47,7 @@ const colLabel = (cols, id) => cols.find((c) => c.id === id)?.label || id;
 // its rows before the page's slicers and a split, and the whole table. The editor's preview asks for
 // the same, or it would show another order than the page.
 export function groupRows(block, provider, table) {
-  if (!block.config?.dims?.[1]) return {};
+  if (!block.config?.dims?.[columnsAcross(block.config) ? 0 : 1]) return {};
   const root = rootProvider(provider);
   return { allRows: ownRows(block, root, table).records(table), tableRows: root.records(table) };
 }
@@ -56,7 +57,7 @@ function breakdownAsChart(block) {
   const c = block.config || {};
   return { id: block.id, span: block.span, type: 'chart', config: {
     table: c.table, title: c.title, subtitle: c.subtitle, chartType: c.chartType || 'doughnut',
-    dims: [c.column], measures: [], agg: 'count', order: c.order || 'value', customOrder: c.customOrder, labels: c.labels,
+    dims: [c.column], measures: [], agg: 'count', order: c.order || (c.period ? 'auto' : 'value'), customOrder: c.customOrder, labels: c.labels, period: c.period,
     limit: c.limit, colors: c.colors, only: c.only } };
 }
 
@@ -270,8 +271,16 @@ function renderStat(block, ctx) {
   // A pattern says its own unit, and a percentage already carries its sign.
   const suffix = String(c.format?.suffix || '').trim();
   const unit = !suffix || pattern || (suffix === '%' && isPercent(as.col, as.agg)) ? '' : ' ' + suffix;
-  const { value, delta } = computeKpi(rows, { column: c.column, agg: as.agg, deltaBy, value: c.value, precise });
-  const spark = sparkSeries(rows, { column: c.column, deltaBy, agg: c.agg || 'sum' });
+  const figure = { column: c.column, agg: as.agg, precise, cols: columns };
+  let { value, delta } = computeKpi(rows, { ...figure, deltaBy, value: c.value });
+  // Kept to "this month", a card is compared with the month before (3.26.0). Its rows alone would
+  // only give one half of the month against the other.
+  let spans = null;
+  if (c.deltaBy !== null && c.value !== 'latest') ctx.provider.before?.((days) => {
+    spans = days;
+    delta = changeOf(value, computeKpi(ctx.provider.records(c.table || ctx.config?.dataTable), figure).value);
+  });
+  const spark = sparkSeries(rows, { column: c.column, deltaBy, agg: c.agg || 'sum', cols: columns });
   const card = el('div', { class: 'ap-card ap-stat', dataset: { blockId: block.id } }, [
     el('div', { class: 'ap-stat__head' }, [
       el('div', {}, [
@@ -284,14 +293,23 @@ function renderStat(block, ctx) {
       ]),
     ]),
   ]);
-  if (delta != null) {
-    const up = delta >= 0;
-    card.append(el('div', { class: 'ap-stat__delta ' + (up ? 'ap-stat__delta--up' : 'ap-stat__delta--down') }, [
-      icon(up ? 'arrowUp' : 'arrowDown'), `${up ? '+' : ''}${pctText(delta)}`, el('span', { class: 'ap-muted', text: tr(' vs prev. period') }),
-    ]));
-  }
+  if (delta != null) card.append(deltaRow(delta, c.lowerBetter, spans && tr('{days} against {before}', { days: daysInWords(spans.now.from, spans.now.to), before: daysInWords(spans.then.from, spans.then.to) })));
   if (spark.length > 1) card.append(sparkline(spark));
   return card;
+}
+
+/**
+ * The change under a number. The arrow says which way it went; the colour says whether that is good.
+ * For open invoices or returns a rise is not, so those cards can say that lower is better (3.26.0).
+ * No change at all takes neither: "+0%" stood there in the green of a rise.
+ */
+function deltaRow(delta, lowerBetter, days) {
+  const good = lowerBetter ? delta < 0 : delta > 0;
+  return el('div', { class: 'ap-stat__delta ap-stat__delta--' + (delta === 0 ? 'flat' : good ? 'up' : 'down'),
+    title: [days, lowerBetter && delta ? tr('Lower is better here') : null].filter(Boolean).join('. ') || null }, [
+    delta === 0 ? null : icon(delta > 0 ? 'arrowUp' : 'arrowDown'),
+    `${delta > 0 ? '+' : ''}${pctText(delta || 0)}`, el('span', { class: 'ap-muted', text: tr(' vs prev. period') }),
+  ]);
 }
 
 function sparkline(data) {
@@ -311,8 +329,11 @@ function sparkline(data) {
 function renderChartCard(block, ctx) {
   const c = block.config || {};
   const { columns, rows, table } = blockData(block, ctx);
-  const dimNames = (c.dims || []).map((d) => colLabel(columns, d)).join(' · ');
-  const meaNames = (c.measures || []).map((m) => colLabel(columns, m)).join(', ');
+  const units = [c.period, c.seriesPeriod].map((u) => (PERIOD_UNITS.includes(u) ? u : null));
+  const dimNames = (c.dims || []).map((d, i) => colLabel(columns, d) + (units[i] ? ` (${unitWord(units[i])})` : '')).join(' · ');
+  // Twelve years side by side are named by the first and the last.
+  const across = columnsAcross(c), names = (c.measures || []).map((m) => colLabel(columns, m));
+  const meaNames = across && names.length > 3 ? tr('{first} to {last}', { first: names[0], last: names[names.length - 1] }) : names.join(', ');
   // "Count rows" already names what it counts, so it takes no "of" clause. Pasting one on anyway
   // produced "Count rows of — by Status" on every counting chart, where the dash is a placeholder
   // standing in for a measure that correctly does not exist.
@@ -320,14 +341,19 @@ function renderChartCard(block, ctx) {
   // A staged funnel is a sequence, so it says so. "Sum of Impressions, Clicks, Leads, Customers"
   // is technically what happened and tells the reader nothing about the order that gives the chart
   // its meaning; an arrow between the stages does.
-  const auto = isMeasureFunnel(c)
-    ? (c.measures || []).map((m) => colLabel(columns, m)).join(' → ')
+  const plain = isMeasureFunnel(c)
+    ? names.join(' → ')
     : c.chartType === 'scatter'
       ? `${meaNames}` : `${aggLabel(c.agg)}${measurePart}${dimNames ? tr(' by {dims}', { dims: dimNames }) : ''}`;
+  // A running total or a share reads as a plain sum unless the card says so.
+  const drawn = CARTESIAN.has(c.chartType || 'column');
+  const summed = drawn && c.running && (!c.measures?.length || ADDS_UP.has(c.agg || 'sum')) ? tr('{what}, running total', { what: plain }) : plain;
+  const auto = drawn && c.stacked && c.percentStack ? tr('{what}, shares in %', { what: summed }) : summed;
   const dim0 = (c.dims || [])[0];
-  const groups = dim0 ? new Set(rows.map((r) => (r[dim0] == null ? '' : String(r[dim0])))).size : 0;
-  const m0 = (c.measures || [])[0];
-  const total = Math.round(m0 ? rows.reduce((s, r) => s + (parseFloat(r[m0]) || 0), 0) : rows.length);
+  const groupOf = units[0] ? periodKeyer(units[0]) : (v) => (v == null ? '' : String(v));
+  const groups = dim0 ? new Set(rows.map((r) => groupOf(r[dim0]))).size : across ? names.length : 0;
+  const summing = (c.measures || []).slice(0, across ? undefined : 1);
+  const total = Math.round(summing.length ? rows.reduce((s, r) => s + summing.reduce((sum, m) => sum + (parseFloat(r[m]) || 0), 0), 0) : rows.length);
   const sub = c.subtitle ? interpolate(c.subtitle, { count: rows.length, groups, total }) : auto;
 
   const chartEl = el('div', { class: 'ap-chart' });
@@ -396,7 +422,7 @@ function renderDivider(block) {
 function clickTarget(target, ctx, cls) {
   const isLivePage = ctx.edit === null;
   if (target?.kind === 'url' && target.url) {
-    const node = el('a', { class: cls, href: target.url, target: target.newTab ? '_blank' : null, rel: target.newTab ? 'noopener noreferrer' : null });
+    const node = el('a', { class: cls, href: target.url, target: linkTarget(target.url, target.newTab), rel: target.newTab ? 'noopener noreferrer' : null });
     node.addEventListener('click', (e) => { if (!isLivePage) e.preventDefault(); });
     return node;
   }
@@ -444,8 +470,8 @@ function renderProgressBlock(block, ctx) {
   const c = block.config || {};
   let value = Number(c.value) || 0;
   if (c.mode === 'data' && c.valueColumn) {
-    const { rows } = blockData(block, ctx);
-    value = aggregate(rows.map((r) => r[c.valueColumn]), c.agg || 'sum');
+    const { rows, columns } = blockData(block, ctx);
+    value = aggregate(rows.map(cellReader(columns, c.valueColumn)), c.agg || 'sum');
   }
   // The target too can come from the data (3.11.0): a column of the same rows (a Budget looked up
   // onto every invoice, summarised — max, since every row of a ledger carries the same figure), or,
@@ -456,8 +482,8 @@ function renderProgressBlock(block, ctx) {
     const row = (rootProvider(ctx.provider)?.records?.(c.splitRef.table) || []).find((r) => r.id === c.splitRef.id);
     target = Number(row?.[c.targetColumn]) || 0;
   } else if (c.mode === 'data' && c.targetMode === 'data' && c.targetColumn) {
-    const { rows } = blockData(block, ctx);
-    target = aggregate(rows.map((r) => r[c.targetColumn]), c.targetAgg || 'max') || 0;
+    const { rows, columns } = blockData(block, ctx);
+    target = aggregate(rows.map(cellReader(columns, c.targetColumn)), c.targetAgg || 'max') || 0;
   }
   const pct = target > 0 ? clamp(Math.round((value / target) * 100), 0, 100) : 0;
   // Units go after the number ("9,000 leads"); currency goes before it. Without a prefix the only

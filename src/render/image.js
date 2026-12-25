@@ -3,7 +3,7 @@
 // mirroring the mountCharts/mountMaps pattern). Optionally wrapped in a link, same idea as
 // Button/Icon's clickTarget in blocks.js but wrapping an existing child instead of building one.
 
-import { el, fromHTML } from '../util.js';
+import { el, linkTarget, fromHTML } from '../util.js';
 import { EMPTY_ART } from '../assets/icons.js';
 import { markAttachmentImg } from './media-mount.js';
 
@@ -18,7 +18,7 @@ function wrapLink(node, link, ctx) {
   if (!link?.kind) return node;
   const isLivePage = ctx.edit === null;
   if (link.kind === 'url' && link.url) {
-    const a = el('a', { class: 'ap-image__link', href: link.url, target: link.newTab ? '_blank' : null, rel: link.newTab ? 'noopener noreferrer' : null }, [node]);
+    const a = el('a', { class: 'ap-image__link', href: link.url, target: linkTarget(link.url, link.newTab), rel: link.newTab ? 'noopener noreferrer' : null }, [node]);
     a.addEventListener('click', (e) => { if (!isLivePage) e.preventDefault(); });
     return a;
   }

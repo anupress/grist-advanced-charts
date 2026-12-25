@@ -25,7 +25,7 @@ import { flattenBlocks } from '../data/grid.js';
 import { copiesOf } from '../data/move.js';
 import { fitOnPaper } from './fit.js';
 import { mountFree } from '../render/free.js';
-import { bindTokens, displayRow, recordProvider, pageVars, fillText, OWN_ROW } from '../data/record.js';
+import { bindTokens, displayRow, linkedNames, recordProvider, pageVars, fillText, ownsRow } from '../data/record.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { renderBlock, mountCharts } from '../render/blocks.js';
 import { mountMaps, settleMapsForPrint } from '../render/map.js';
@@ -207,9 +207,10 @@ export { displayRow };
  * renderer — it just gets told which row it is this time. So does a QR code block reading the
  * repeated table, and an Image block showing one of its attachments: the row's own picture, not the
  * one row picked in the editor. Text, captions and titles interpolate %Column tokens against the row
- * (data/record.js), inside a Grid block too; `base` supplies values the row has no column for.
+ * (data/record.js), inside a Grid block too; `base` supplies values the row has no column for, and
+ * `provider` what "%Customer.Street" reads.
  */
-export function bindBlockToRow(block, row, columns = null, base = {}) {
+export function bindBlockToRow(block, row, columns = null, base = {}, provider = null) {
   const b = clone(block);
   for (const x of flattenBlocks([b])) {
     const c = x.config || (x.config = {});
@@ -218,7 +219,8 @@ export function bindBlockToRow(block, row, columns = null, base = {}) {
     else if (x.type === 'free' && c.table === state.repeat.table) c.rowId = row.id;
     else if (x.type === 'image' && c.mode === 'attachment' && c.ref?.table === state.repeat.table) c.ref = { ...c.ref, row: row.id };
   }
-  return bindTokens(b, { ...base, ...(columns ? displayRow(row, columns) : row) });
+  const linked = provider ? linkedNames(JSON.stringify(b.config || {})) : new Set();
+  return bindTokens(b, { ...base, ...(columns ? displayRow(row, columns, linked.size ? provider : null, linked) : row) });
 }
 
 /**
@@ -464,8 +466,11 @@ function insideOf(item, pageH) {
   const table = item.querySelector('.ap-livetable__table, .ap-invoice__table');
   if (!table) return { titles: titlesOf(item.querySelector('.ap-textblock'), y) };
   const head = table.tHead ? rectOf(table.tHead).height : 0;
+  // The heading of a group stays with its first row, and the total row with the last one (site.css).
+  const lines = [...table.querySelectorAll('tbody tr, tfoot tr')];
+  const free = lines.filter((tr, i) => i && !lines[i - 1].matches('.ap-livetable__group:not(.is-folded)') && !tr.matches('.ap-livetable__total'));
   return { cuts: [
-    ...[...table.querySelectorAll('tbody tr')].slice(1).map((tr) => ({ y: y(tr), head })),
+    ...free.map((tr) => ({ y: y(tr), head })),
     ...[...item.querySelectorAll('.ap-invoice__totals, .ap-invoice__foot')].map((n) => ({ y: y(n) })),
   ].sort((a, b) => a.y - b.y) };
 }
@@ -569,6 +574,9 @@ export function openLayout(opts) {
       pageInfo.textContent = '';
       return;
     }
+    // The record each page is about, looked up once and not again for every copy.
+    const said = new Map();
+    const varsOf = (tab) => { if (!said.has(tab)) said.set(tab, pageVars(tab, provider)); return said.get(tab); };
     // `sheet` says this is paper: blocks leave out their screen controls.
     // Repeat mode binds each block to one record of the chosen table, so it reads the table whole.
     const ctx = { provider, config, edit: null, sheet: true };
@@ -578,7 +586,7 @@ export function openLayout(opts) {
     // (reported on the Grist community forum, 2026-10-13).
     const ctxFor = (found) => {
       const c = { provider: filteredProvider(provider, slicersFor(found.block, found.tab)), config, edit: null, sheet: true,
-        brandName: fillText(config.header?.title, pageVars(found.tab, provider)) };
+        brandName: fillText(config.header?.title, varsOf(found.tab)) };
       // A Grid block prints its cells narrowed on their own terms, as on the page.
       c.cellContext = (child) => ({ ...c, nested: true, provider: filteredProvider(provider, slicersFor(child, found.tab)) });
       return c;
@@ -590,7 +598,7 @@ export function openLayout(opts) {
     // waste the first label and puzzle everyone.
     // %Column in the letterhead: the record of the page the first block came from.
     const firstTab = selection().map((id) => findBlock(config, id)).find(Boolean)?.tab || null;
-    const letterhead = firstTab ? pageVars(firstTab, provider) : {};
+    const letterhead = firstTab ? varsOf(firstTab) : {};
     if (!rows.length) {
       // The site's own header and footer, so the printout reads as the site rather than as a
       // detached grid of cards. Rendered as static marks — the nav and its buttons would be dead
@@ -628,11 +636,11 @@ export function openLayout(opts) {
             if (block.type === 'invoice') return provider;
             const page = filteredProvider(provider, slicersFor(block, found.tab));
             if (block.type === 'image') return page;   // one picked cell, not a table to narrow
-            return state.repeat.linked !== false ? recordProvider(page, state.repeat.table, row, { own: OWN_ROW.has(block.type) }) : page;
+            return state.repeat.linked !== false ? recordProvider(page, state.repeat.table, row, { own: ownsRow(block) }) : page;
           };
           const c = { ...ctx, provider: read(found.block) };
           c.cellContext = (child) => ({ ...c, nested: true, provider: read(child) });
-          const node = onSheet(renderBlock(bindBlockToRow(found.block, row, repeatCols, pageVars(found.tab, provider)), c));
+          const node = onSheet(renderBlock(bindBlockToRow(found.block, row, repeatCols, varsOf(found.tab), provider), c));
           if (found.block.type === 'pagebreak') broke = true;
           else { if (broke || optsFor(id).newPage) node.classList.add('ap-newpage'); broke = false; }
           rec.append(node);
@@ -666,7 +674,7 @@ export function openLayout(opts) {
             title: tr('Take out of the printout'), 'aria-label': tr('Take out of the printout'),
             onClick: () => { remove(id); draw(); } }, [icon('trash')]),
         ]),
-        onSheet(renderBlock(bindTokens(found.block, pageVars(found.tab, provider)), ctxFor(found))),
+        onSheet(renderBlock(bindTokens(found.block, varsOf(found.tab)), ctxFor(found))),
       );
       sheet.append(wrap);
     }
@@ -986,10 +994,18 @@ export function openLayout(opts) {
     el('label', { class: 'ap-mm', title: tr('Each copy\'s tables show only its rows: rows that point at the record, rows it points at, or the record itself. Untick to show every row.') },
       [linkedOnly, el('span', { text: tr('Linked rows only') })]));
 
+  // The list has every table, but a dashboard only loads the ones its blocks read. Over another one, a
+  // page with nothing but "%Tag" in a QR code on it was not repeated at all (3.26.0).
+  const loadRepeated = async () => {
+    const table = state.repeat.table, there = () => (provider?.records?.(table) || []).length > 0;
+    if (!table || !provider?.prime || there()) return;
+    try { await provider.prime([table]); } catch { return; }
+    if (there() && state.repeat.table === table && overlay.isConnected) draw();
+  };
   tableSelect.addEventListener('change', () => {
     state.repeat.table = tableSelect.value || null;
     repeatOpts.hidden = !state.repeat.table;
-    draw();
+    draw(); loadRepeated();
   });
 
   const repeatPicker = el('div', { class: 'ap-row ap-repeat' }, [
@@ -1067,7 +1083,7 @@ export function openLayout(opts) {
   ]);
   document.head.appendChild(pageStyle);
   document.body.appendChild(overlay);
-  draw();
+  draw(); loadRepeated();   // the choice stays between two openings, the rows may not
 
   overlay.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

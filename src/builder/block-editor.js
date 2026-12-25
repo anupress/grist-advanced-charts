@@ -6,9 +6,11 @@ import { fmtValue, formatPattern, patternPresets, validPattern } from '../number
 import { blockCatalogEntry } from './block-catalog.js';
 import { icon, chartIcon } from '../assets/icons.js';
 import { openDrawer, closeDrawer, field, textInput, selectInput, tablePicker, checkboxRow, segmented, subhead, divider, primaryBtn, ghostBtn, iconPickerField, linkTargetField, colorInput, linesInput, pairsInput } from './ui.js';
-import { CHART_TYPES, getChartType, CARTESIAN } from '../charts/catalog.js';
+import { CHART_TYPES, getChartType, CARTESIAN, SINGLE_SERIES, ACROSS, columnsAcross } from '../charts/catalog.js';
 import { evaluateTypes, isMeasure, autoPick } from '../charts/recommend.js';
-import { AGGREGATIONS, autoDeltaColumn, groupAggregate } from '../stats/aggregate.js';
+import { AGGREGATIONS, ADDS_UP, autoDeltaColumn, groupAggregate } from '../stats/aggregate.js';
+import { MOVING, daysInWords, fittingPeriod, holdsDays, movingRange } from '../stats/periods.js';
+import { firstTotal, holdsNumbers } from '../stats/table-groups.js';
 import { renderChart, isMeasureFunnel } from '../charts/echarts-adapter.js';
 import { renderBlock, mountCharts, groupRows } from '../render/blocks.js';
 import { mountMaps, detectLatLon, geoProperties, areaColors, areaSteps } from '../render/map.js';
@@ -20,17 +22,20 @@ import { mountCountdowns } from '../render/countdown.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
 import { affectedBlocks, slicerOptions, columnChoices, parseRange, rangeKey, rangeOf } from '../data/slicer.js';
 import { rangeInputs } from '../render/slicer.js';
+import { hasChoiceColors } from '../render/livetable.js';
 import { SPLIT_MAX, SPLIT_DEFAULT } from '../data/split.js';
-import { onlyOf, ownRows } from '../data/own-rows.js';
+import { slicerRecords } from '../data/record.js';
+import { BARE, conditionList, conditionsOf, joinConditions, ownRows } from '../data/own-rows.js';
 import { normalizeGrid, resizeCells, flattenBlocks, laidOutCells, seenIn, cellsFrom, cellSpan, GRID_MIN, GRID_MAX } from '../data/grid.js';
 import { DEFAULT_MODULE_MM, MIN_MODULE_MM, MAX_MODULE_MM, DEFAULT_HEIGHT_MM } from '../render/barcode.js';
 import { currentSeriesColors, THEME_COLORS } from '../theme/apply.js';
 import { openDataEditor } from './data-editor.js';
+import { richTextField } from './rich-text.js';
 import { openFreeDesigner, describeFree } from './free-designer.js';
 import { starterItems, slimItem } from '../free/model.js';
 import { mountFree } from '../render/free.js';
 import { guessInvoiceConfig, guessInvoiceItems, STYLES, STYLE_LABELS } from '../render/invoice.js';
-import { pickImage, readFileAsDataURL } from './imageutil.js';
+import { pickImage, pictureOf } from './imageutil.js';
 import { layoutStyleSection } from './style-section.js';
 import { clearNestedOptions, linkedTableId } from '../grist/widget-host.js';
 import { widgetHeight, WIDGET_MAX_HEIGHT, mountWidgets } from '../render/widget.js';
@@ -116,58 +121,84 @@ function valueChips(options, picked, onPick, label, { ordered = false } = {}) {
 // which rows count is part of what the block reads. It repaints itself and calls onChange for the
 // preview, so picking a value never rebuilds the editor around it.
 //
-// Moving the block to another table drops a filter on a column that table does not have. Opening the
+// One condition or several (3.26.0): a row has to meet them all. The first is `config.only` itself
+// and the others follow in its `and`, so a design saved earlier reads the same.
+//
+// Moving the block to another table drops a condition on a column that table does not have. Opening the
 // editor never does: a column renamed in Grist is shown as "not in this document", because dropping
 // it would turn a card for the promo days into one for every sale at the next Apply.
 const rowsTable = new WeakMap();
+// The fields of one condition: the column, what counts in it, and the values, dates or numbers. `only` is
+// changed in place. `redraw` is for a change that shows other fields, `onValues` for one that does not.
+// A colour rule of a data table asks for the same (3.27.0), in words of its own.
+function conditionFields(only, { cols, provider, table, redraw, onValues, words = {} }) {
+  const set = (values) => { only.values = values; onValues(); };
+  const col = cols.find((c) => c.id === only.column) || null;
+  const ends = rangeOf(col);
+  const toggle = /^Bool/i.test(String(col?.type || ''));
+  const column = field(words.column || tr('Keep rows by'), selectInput([{ value: '', label: tr('Choose a column…') }, ...cols.map((c) => ({ value: c.id, label: c.label || c.id }))], only.column || '', (v) => {
+    // Dates are mostly wanted by a period, numbers as a range, everything else by its values.
+    const as = rangeOf(cols.find((c) => c.id === v))?.type, period = words.period || 'month';
+    Object.assign(only, { column: v, is: as === 'date' ? 'period' : as ? 'between' : 'one', values: as === 'date' ? [period] : [] });
+    redraw();
+  }));
+  // "All but" says nothing a toggle's other value does not say more plainly.
+  const which = col && !toggle ? field(words.which || tr('Keep'), selectInput([
+    ...(only.is === 'period' || holdsDays(col, provider.records(table)) ? [{ value: 'period', label: tr('Today, this month…') }] : []),
+    ...(ends ? [{ value: 'between', label: ends.type === 'date' ? tr('A range of dates') : tr('A range of numbers') }] : []),
+    { value: 'one', label: tr('The values I pick') }, { value: 'none', label: tr('All but the values I pick') },
+    { value: 'empty', label: tr('Rows where it is empty') }, { value: 'filled', label: tr('Rows where it is filled in') },
+  ], only.is || 'one', (v) => {
+    // Picked values serve "the values I pick" and "all but" alike. Nothing else reads them.
+    const picks = (is) => is === 'one' || is === 'none';
+    if (!picks(v) || !picks(only.is || 'one')) only.values = v === 'period' ? [words.period || 'month'] : [];
+    only.is = v; redraw();
+  })) : null;
+  const values = () => {
+    if (!only.column || BARE.has(only.is)) return null;
+    if (only.is === 'period') return movingFields(only, set);
+    if (only.is === 'between' && ends) {
+      const label = ends.type === 'date' ? words.dates || tr('Dates to keep') : words.numbers || tr('Numbers to keep');
+      return field(label, rangeInputs(parseRange(only.values?.[0]), (from, to) => { const k = rangeKey(from, to); set(k ? [k] : []); }, { col, label }),
+        tr('Both ends are included. Leave one empty for no limit on that side.'));
+    }
+    const label = only.is === 'none' ? tr('Values to leave out') : words.values || tr('Values to keep');
+    return field(label, valueChips(columnChoices(provider, table, only.column, { keep: only.values || [] }), (only.values || []).map(String), set, label));
+  };
+  return [which ? twoUp(column, which) : column, values()];
+}
 function rowsFields(wb, provider, onChange) {
   const table = wb.config.table;
   const cols = provider.columns(table) || [];
   const moved = rowsTable.has(wb) && rowsTable.get(wb) !== table;
   rowsTable.set(wb, table);
-  if (moved && wb.config.only && !cols.some((c) => c.id === wb.config.only.column)) delete wb.config.only;
+  const list = () => conditionList(wb.config.only);
+  const save = (next) => { wb.config.only = joinConditions(next); if (!wb.config.only) delete wb.config.only; };
+  if (moved && wb.config.only) save(list().filter((o) => cols.some((c) => c.id === o.column)));
 
   const host = el('div');
   const status = el('div', { class: 'ap-muted ap-rowsfield__count', role: 'status' });
   const say = () => {
     const all = provider.records(table) || [];
     status.textContent = !wb.config.only?.column ? ''
-      : onlyOf(wb) ? trn('Uses {used} of {count} row.', 'Uses {used} of {count} rows.', all.length, { used: fmtValue((ownRows(wb, provider, table).records(table) || []).length) })
+      : conditionsOf(wb).length ? trn('Uses {used} of {count} row.', 'Uses {used} of {count} rows.', all.length, { used: fmtValue((ownRows(wb, provider, table).records(table) || []).length), count: fmtValue(all.length) })
       : tr('Nothing picked yet, so every row counts.');
   };
-  const set = (values) => { wb.config.only.values = values; say(); onChange(); };
   const draw = () => {
-    const only = wb.config.only;
-    if (!only) { host.replaceChildren(); return; }
-    const col = cols.find((c) => c.id === only.column) || null;
-    const ends = rangeOf(col);
-    const toggle = /^Bool/i.test(String(col?.type || ''));
-    const column = field(tr('Keep rows by'), selectInput([{ value: '', label: tr('Choose a column…') }, ...cols.map((c) => ({ value: c.id, label: c.label || c.id }))], only.column || '', (v) => {
-      // Dates and numbers are mostly wanted as a range, everything else by its values.
-      wb.config.only = { column: v, is: rangeOf(cols.find((c) => c.id === v)) ? 'between' : 'one', values: [] };
-      draw(); onChange();
-    }));
-    // "All but" says nothing a toggle's other value does not say more plainly.
-    const which = col && !toggle ? field(tr('Keep'), selectInput([
-      ...(ends ? [{ value: 'between', label: ends.type === 'date' ? tr('A range of dates') : tr('A range of numbers') }] : []),
-      { value: 'one', label: tr('The values I pick') }, { value: 'none', label: tr('All but the values I pick') },
-    ], only.is || 'one', (v) => {
-      if ((v === 'between') !== (only.is === 'between')) only.values = [];
-      only.is = v; draw(); onChange();
-    })) : null;
-    const values = () => {
-      if (!only.column) return null;
-      if (only.is === 'between' && ends) {
-        const label = ends.type === 'date' ? tr('Dates to keep') : tr('Numbers to keep');
-        return field(label, rangeInputs(parseRange(only.values?.[0]), (from, to) => { const k = rangeKey(from, to); set(k ? [k] : []); }, { col, label }),
-          tr('Both ends are included. Leave one empty for no limit on that side.'));
-      }
-      const label = only.is === 'none' ? tr('Values to leave out') : tr('Values to keep');
-      return field(label, valueChips(columnChoices(provider, table, only.column, { keep: only.values || [] }), (only.values || []).map(String), set, label));
-    };
+    if (!wb.config.only) { host.replaceChildren(); return; }
+    const all = list();
     say();
-    host.replaceChildren(...[which ? twoUp(column, which) : column, values(), status].filter(Boolean));
+    host.replaceChildren(...[...all.map((only, i) => condition(only, i, all.length)),
+      all[all.length - 1].column ? el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm ap-rowsfield__add', type: 'button', onClick: () => { save([...list(), { column: '', is: 'one', values: [] }]); draw(); } },
+        [icon('plus'), el('span', { text: tr('Add a condition') })]) : null, status].filter(Boolean));
   };
+  const condition = (only, i, count) => el('div', { class: 'ap-rowsfield__one' }, [
+    count > 1 ? el('div', { class: 'ap-rowsfield__head' }, [
+      el('span', { class: 'ap-muted', text: i ? tr('and also') : tr('Rows have to meet all of these') }),
+      iconBtn('trash', tr('Remove this condition'), () => { save(list().filter((_, k) => k !== i)); draw(); onChange(); }),
+    ]) : null,
+    ...conditionFields(only, { cols, provider, table, redraw: () => { draw(); onChange(); }, onValues: () => { say(); onChange(); } }),
+  ]);
   draw();
   // The rows may still be on their way when the editor opens on a live document.
   if (wb.config.only && !(provider.records(table) || []).length) ensureRows(provider, table).then((rows) => { if (rows?.length && host.isConnected) draw(); });
@@ -178,6 +209,25 @@ function rowsFields(wb, provider, onChange) {
     })),
     host,
   ]);
+}
+
+// "This month", "before today" or a number of days, with the dates that means today. Counting the days
+// is left to the calendar, so a card made in December still shows the month in March.
+function movingFields(only, set) {
+  const [id, n] = only.values || [];
+  const kind = MOVING.find((m) => m.id === id) || MOVING.find((m) => m.id === 'month');
+  const hint = el('div', { class: 'ap-muted ap-rowsfield__days' });
+  const say = () => { const r = movingRange(only.values) || movingRange([kind.id]); hint.textContent = tr('Today that means {days}. It moves with the calendar.', { days: daysInWords(r.from, r.to) }); };
+  const host = el('div');
+  const days = textInput(String(n || kind.days || ''), (v) => { const count = Math.floor(Number(v)); if (count >= 1) { set([kind.id, String(Math.min(count, 36500))]); say(); } }, { type: 'number' });
+  const pick = field(tr('Period'), selectInput(MOVING.map((m) => ({ value: m.id, label: m.label })), kind.id, (v) => {
+    const next = MOVING.find((m) => m.id === v);
+    set(next.days ? [v, String(next.days)] : [v]);
+    host.replaceWith(movingFields(only, set));
+  }));
+  say();
+  host.append(kind.days ? twoUp(pick, field(tr('Number of days'), days)) : pick, hint);
+  return host;
 }
 
 // ---------------- One copy per value ----------------
@@ -355,16 +405,27 @@ function openChartEditor(block, ctx) {
     // "Categories" and "Values" there would describe a chart the user is not building.
     const staged = isMeasureFunnel(wb.config);
     const funnelSelected = wb.config.chartType === 'funnel';
+    // The value columns can be the groups themselves: a table with a column per year (3.27.0).
+    const across = columnsAcross(wb.config);
     // Filtered: replaceChildren() turns a null child into the text "null", which the funnel note's
     // ternary handed it on every chart that is not a funnel (seen under "Values" since 3.8; 3.11.0).
     dynHost.replaceChildren(...[
       rowsFields(wb, provider, refreshPreview),
       subhead(staged ? tr('Categories  ·  leave empty to use the values below as stages')
-        : tr('Categories  ·  the groups along the axis')),
-      columnPicker(columns, wb.config.dims || [], (ids) => { if (ids[1] !== wb.config.dims?.[1]) dropSeriesOrder(); wb.config.dims = ids; update(); }, { pickOrder: true }),
+        : !across ? tr('Categories  ·  the groups along the axis')
+        : wb.config.dims?.length ? tr('Category  ·  a line, bar or shape for each group')
+        : tr('Categories  ·  empty, so each value below is a group')),
+      columnPicker(columns, wb.config.dims || [], (ids) => change(() => {
+        const before = wb.config.dims || [];
+        wb.config.dims = ids; suggestPeriods(wb, provider, before);
+      }), { pickOrder: true }),
+      wb.config.chartType === 'scatter' ? null : periodField(wb, 'period', columns, provider, update),
+      CARTESIAN.has(wb.config.chartType) ? periodField(wb, 'seriesPeriod', columns, provider, update) : null,
       subhead(staged ? tr('Stages  ·  in order, widest first')
+        : across ? tr('Values  ·  side by side, in the order you pick them')
         : tr('Values  ·  the numbers to measure')),
       columnPicker(columns, wb.config.measures || [], (ids) => { wb.config.measures = ids; update(); }, { pickOrder: true }),
+      acrossField(columns),
       funnelSelected ? el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px', lineHeight: '1.5' }, text: staged
         ? tr('Each value is a stage, in the order listed, labelled with how much of the previous stage survived it. Reorder by unpicking and picking again.')
         : tr('A funnel means stages that each contain the next — pick no category and two or more values (impressions, clicks, leads) to build one. Grouping by a category instead only reads correctly when that column is cumulative.') }) : null,
@@ -380,6 +441,25 @@ function openChartEditor(block, ctx) {
   function update() { rebuild(); refreshPreview(); }
   // An order typed for the groups of one column means nothing to those of another.
   function dropSeriesOrder() { delete wb.config.seriesOrder; delete wb.config.seriesCustom; }
+  function change(set) {
+    const legend = () => { const { dims = [], across } = wb.config; return across && dims.length === 1 ? dims[0] : dims[1]; }, before = legend();
+    set();
+    if (legend() !== before) dropSeriesOrder();
+    update();
+  }
+
+  // What stands along the axis. Asked once two value columns are picked beside one category, and
+  // hinted at before, when the table has the columns for it.
+  function acrossField(columns) {
+    const { dims = [], measures = [], chartType } = wb.config;
+    if (!ACROSS.has(chartType) || dims.length > 1 || (!dims.length && measures.length > 1)) return null;
+    if (measures.length < 2) return columns.filter(isMeasure).length < 3 ? null
+      : el('div', { class: 'ap-muted', style: { fontSize: '11.5px', marginTop: '4px', lineHeight: '1.5' }, text: tr('A column for each year, month or question? Pick them all and they can stand side by side along the axis.') });
+    return field(tr('Along the axis'), segmented([
+      { value: 'groups', label: tr('The groups of {column}', { column: columns.find((c) => c.id === dims[0])?.label || dims[0] }) }, { value: 'columns', label: tr('The value columns') },
+    ], wb.config.across ? 'columns' : 'groups', (v) => change(() => { if (v === 'columns') wb.config.across = true; else delete wb.config.across; })),
+    tr('The value columns suit a table with a column for each year, month or question. Each group is then a line, bar or shape of its own.'));
+  }
 
   function typeGrid(columns) {
     const evals = evaluateTypes(columns, { dims: wb.config.dims || [], measures: wb.config.measures || [], agg: wb.config.agg || 'sum' });
@@ -399,26 +479,42 @@ function openChartEditor(block, ctx) {
   function optionsBlock() {
     const type = wb.config.chartType;
     const box = el('div');
+    // An option that belongs to the one above it stands under it, and only while that one is on.
+    const under = [];
+    const paint = () => { for (const [row, shown] of under) row.style.display = shown() ? '' : 'none'; };
+    const option = (label, key, shown) => {
+      const row = checkboxRow(label, !!wb.config[key], (v) => { if (v) wb.config[key] = true; else delete wb.config[key]; paint(); refreshPreview(); });
+      if (shown) { row.style.marginLeft = '24px'; under.push([row, shown]); }
+      return row;
+    };
+    const shares = () => !!(wb.config.stacked && wb.config.percentStack);
     if (CARTESIAN.has(type) || type === 'funnel') {
-      // A funnel writes its figures in full already, so only the other charts get the choice.
-      const fullRow = CARTESIAN.has(type) ? checkboxRow(tr('Show full numbers, not shortened'), !!wb.config.fullValues, (v) => { if (v) wb.config.fullValues = true; else delete wb.config.fullValues; refreshPreview(); }) : null;
-      if (fullRow) { fullRow.style.marginLeft = '24px'; if (!wb.config.showValues) fullRow.style.display = 'none'; }
-      box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; if (fullRow) fullRow.style.display = v ? '' : 'none'; refreshPreview(); }));
-      if (fullRow) box.append(fullRow);
+      box.append(checkboxRow(tr('Show values'), wb.config.showValues, (v) => { wb.config.showValues = v; paint(); refreshPreview(); }));
+      // A funnel writes its figures in full already, and a share has no longer form.
+      if (type !== 'funnel') box.append(option(tr('Show full numbers, not shortened'), 'fullValues', () => wb.config.showValues && !shares()));
     }
     if (CARTESIAN.has(type)) {
-      box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; refreshPreview(); }));
+      box.append(checkboxRow(tr('Stack series'), wb.config.stacked, (v) => { wb.config.stacked = v; paint(); refreshPreview(); }));
+      box.append(option(tr('Stretch each stack to 100%, to compare shares'), 'percentStack', () => !!wb.config.stacked));
+      if (!wb.config.measures?.length || ADDS_UP.has(wb.config.agg || 'sum')) box.append(option(tr('Running total: each value adds the ones before it'), 'running'));
       if (type === 'column' || type === 'bar') box.append(checkboxRow(tr('Square corners on the bars'), !!wb.config.squareBars, (v) => { if (v) wb.config.squareBars = true; else delete wb.config.squareBars; refreshPreview(); }));
       if (type === 'line' || type === 'area') box.append(checkboxRow(tr('Smooth curve'), wb.config.smooth !== false, (v) => { wb.config.smooth = v; refreshPreview(); }));
-
     }
+    paint();
     // A scatter has a column on each axis, and one pattern cannot suit both.
     if (type !== 'scatter') box.append(numberFormatField(wb, refreshPreview));
-    if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
-      const columns = provider.columns(wb.config.table);
+    const columns = provider.columns(wb.config.table);
+    if (columnsAcross(wb.config)) {
+      if (!wb.config.dims?.length) {
+        const byValue = wb.config.order ? wb.config.order === 'value' : wb.config.sortByValue ?? SINGLE_SERIES.has(type);
+        box.append(field(tr('Order of groups'), selectInput([{ value: 'auto', label: tr('As you picked them') }, { value: 'value', label: tr('Largest first') }], byValue ? 'value' : 'auto',
+          (v) => { wb.config.order = v; delete wb.config.sortByValue; refreshPreview(); })));
+      } else if (!wb.config.period) box.append(seriesOrderFields(wb, columns, provider, update, refreshPreview));
+      box.append(renameField(wb, columns, refreshPreview));
+    } else if (type !== 'scatter' && type !== 'gauge' && (wb.config.dims || []).length) {
       box.append(groupOrderFields(wb, columns, wb.config.dims[0], () => { rebuild(); refreshPreview(); }, refreshPreview));
       // Only these charts draw a second column's groups.
-      if (wb.config.dims[1] && CARTESIAN.has(type)) box.append(seriesOrderFields(wb, columns, provider, update, refreshPreview));
+      if (wb.config.dims[1] && !wb.config.seriesPeriod && CARTESIAN.has(type)) box.append(seriesOrderFields(wb, columns, provider, update, refreshPreview));
     }
     return box;
   }
@@ -446,7 +542,7 @@ function openChartEditor(block, ctx) {
     field(tr('Title'), textInput(wb.config.title || '', (v) => { wb.config.title = v; }, { placeholder: tr('Chart title') })),
     subtitleField(wb, 'chart', () => {}, tr('Auto, or e.g. %count rows across %groups groups')),
     field(tr('Data table'), tablePicker(provider, wb.config.table,
-      (v) => { wb.config.table = v; const cols = provider.columns(v); dropSeriesOrder(); Object.assign(wb.config, autoPick(cols)); ensureRows(provider, v).then(update); })),
+      (v) => { wb.config.table = v; const cols = provider.columns(v); dropSeriesOrder(); delete wb.config.across; Object.assign(wb.config, autoPick(cols)); ensureRows(provider, v).then(() => { suggestPeriods(wb, provider); update(); }); })),
     editDataRow(() => wb.config.table, ctx, () => openChartEditor(block, ctx)),
     dynHost,
     widthField(wb, ctx, 6),
@@ -460,6 +556,40 @@ function openChartEditor(block, ctx) {
   openEditor(block.__isNew ? tr('Add chart') : tr('Edit chart'), body, footer, wb, ctx, refreshPreview);
   rebuild();
   refreshPreview();
+  if (block.__isNew) ensureRows(provider, wb.config.table).then(() => { suggestPeriods(wb, provider); update(); });
+}
+
+// Dates by week, month, quarter or year (3.26.0). A chart's first column and its second each have their
+// own, `period` and `seriesPeriod`; a breakdown has one column. Without it every date is a group of its
+// own, as it always was: 651 bars for two years of invoices, and a helper column in Grist to avoid them.
+const PERIOD_KEYS = ['period', 'seriesPeriod'];
+const periodColumn = (config, key) => (config.dims ? config.dims[PERIOD_KEYS.indexOf(key)] : config.column);
+function periodField(wb, key, columns, provider, onChange) {
+  const col = columns.find((c) => c.id === periodColumn(wb.config, key));
+  if (!holdsDays(col, provider.records(wb.config.table))) return null;
+  return field(tr('Group {column} by', { column: col.label || col.id }), selectInput(periodChoices(), wb.config[key] || '', (v) => { setPeriod(wb.config, key, v); onChange(); }));
+}
+const periodChoices = () => [
+  { value: '', label: tr('Day, each date on its own') }, { value: 'week', label: tr('Week, Monday to Sunday') },
+  { value: 'month', label: tr('Month') }, { value: 'quarter', label: tr('Quarter') }, { value: 'year', label: tr('Year') },
+];
+function setPeriod(config, key, unit) {
+  if (!unit) { delete config[key]; return; }
+  // Periods come in the order of time. An order made for single groups would mix them up.
+  const legend = ['seriesOrder', 'seriesCustom'], axis = ['order', 'customOrder', 'sortByValue'];
+  for (const k of key !== 'period' ? legend : config.across ? [...axis, ...legend] : axis) delete config[k];
+  config[key] = unit;
+}
+// A date column that was just picked starts with the period that fits its dates. One that was there
+// before keeps what it has.
+function suggestPeriods(wb, provider, before = []) {
+  const rows = provider.records(wb.config.table) || [], columns = provider.columns(wb.config.table);
+  PERIOD_KEYS.forEach((key, i) => {
+    const id = periodColumn(wb.config, key);
+    if (id === before[i] || (i && !wb.config.dims)) return;
+    delete wb.config[key];
+    if (holdsDays(columns.find((c) => c.id === id), rows)) setPeriod(wb.config, key, fittingPeriod(rows, id, i ? 12 : 0));
+  });
 }
 
 // The order of a chart's groups and what they are called. Shared by the chart and breakdown
@@ -471,8 +601,11 @@ function openChartEditor(block, ctx) {
 function groupOrderFields(wb, columns, dim, onChange, onText = onChange) {
   const col = (columns || []).find((c) => c.id === dim);
   const hasChoices = Array.isArray(col?.widgetOptions?.choices) && col.widgetOptions.choices.length > 0;
-  const current = wb.config.order || (wb.config.sortByValue ? 'value' : 'auto');
-  const options = [
+  const dated = !!wb.config.period;
+  // A pie, a doughnut and a treemap start with the largest slice, as long as nobody chose otherwise.
+  const byValue = wb.config.sortByValue ?? SINGLE_SERIES.has(wb.config.chartType);
+  const current = dated ? (wb.config.order === 'value' ? 'value' : 'auto') : wb.config.order || (byValue ? 'value' : 'auto');
+  const options = dated ? [{ value: 'auto', label: tr('By date (default)') }, { value: 'value', label: tr('Largest first') }] : [
     { value: 'auto', label: tr('As the rows come (default)') },
     { value: 'value', label: tr('Largest first') },
     { value: 'label', label: tr('A to Z (numbers in order)') },
@@ -482,27 +615,29 @@ function groupOrderFields(wb, columns, dim, onChange, onText = onChange) {
   const box = el('div');
   box.append(field(tr('Order of groups'), selectInput(options, current === 'source' ? 'auto' : current, (v) => {
     wb.config.order = v; delete wb.config.sortByValue; onChange();
-  }), hasChoices && current !== 'choice'
+  }), dated ? null : hasChoices && current !== 'choice'
     ? tr('Tip: "The column\'s Choice list" shows the groups in the order they are defined in Grist.')
     : (!hasChoices && col?.type === 'Text' ? tr('Tip: make this a Choice column in Grist and its Choice list becomes an option here.') : null)));
   if (current === 'custom') {
     box.append(field(tr('Groups, one per line, in order'), linesInput(wb.config.customOrder || [], (v) => { wb.config.customOrder = v; onText(); }, { placeholder: '18–24\n25–34\n35–44' }),
       tr('Groups you leave out follow at the end, in the order the rows come.')));
   }
-  box.append(field(tr('Rename groups (optional)'), pairsInput(wb.config.labels || null, (v) => { wb.config.labels = v; onText(); }, { placeholder: tr('M = Male\nF = Female') }),
-    renameGroupsHint(wb.config, columns)));
+  box.append(renameField(wb, columns, onText));
   return box;
 }
+const renameField = (wb, columns, onText) => field(tr('Rename groups (optional)'),
+  pairsInput(wb.config.labels || null, (v) => { wb.config.labels = v; onText(); }, { placeholder: tr('M = Male\nF = Female') }), renameGroupsHint(wb.config, columns));
 
 // The order of the second column's groups: the legend's, the bars' side by side, a stack's from the
 // bottom up. "My own order" above only ever moved the first column's (issue 15). The box opens with
 // the groups as they are now, so there is something to reorder and no spelling to guess.
 function seriesOrderFields(wb, columns, provider, onChange, onText) {
-  const dim = wb.config.dims[1];
+  const across = columnsAcross(wb.config), dims = across ? wb.config.dims : wb.config.dims.slice(0, 2);
+  const dim = dims[dims.length - 1];
   const col = (columns || []).find((c) => c.id === dim);
   const hasChoices = Array.isArray(col?.widgetOptions?.choices) && col.widgetOptions.choices.length > 0;
   const current = wb.config.seriesOrder || 'auto';
-  const groups = () => groupAggregate(ownRows(wb, provider).records(wb.config.table) || [], { dims: wb.config.dims.slice(0, 2), cols: columns, ...groupRows(wb, provider, wb.config.table) }).series.map((s) => s.name).slice(0, 40);
+  const groups = () => groupAggregate(ownRows(wb, provider).records(wb.config.table) || [], { dims, across, cols: columns, ...groupRows(wb, provider, wb.config.table) }).series.map((s) => s.name).slice(0, 40);
   const box = el('div');
   box.append(field(tr('Order of the {column} groups', { column: col?.label || dim }), selectInput([
     { value: 'auto', label: tr('As the rows come (default)') },
@@ -527,7 +662,10 @@ function seriesOrderFields(wb, columns, provider, onChange, onText) {
 // funnel takes only the first column's groups for its slices, and a breakdown has one column, so
 // neither mentions it. Exported for the tests.
 export function renameGroupsHint(config, columns) {
+  const across = columnsAcross(config);
+  if (across && !config.dims?.length) return tr('One per line: the column\'s name, an equals sign, then the name to show. Two columns renamed alike are added together.');
   const base = tr('One per line: the value as it appears, an equals sign, then the name to show. Two values renamed alike are added together.');
+  if (across) return `${base} ${tr('The same list renames the columns along the axis.')}`;
   const second = config?.dims?.[1];
   if (!second || !CARTESIAN.has(config.chartType)) return base;
   const label = (columns || []).find((c) => c.id === second)?.label || second;
@@ -631,7 +769,8 @@ function openStatEditor(block, ctx) {
             else wb.config.deltaBy = v || null;
             refreshPreview();
           }),
-        tr('The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. Automatic uses the table\'s date column.')),
+        tr('The little wave and the "vs prev. period" figure under the number: the later half of the months (or days) shown, against the earlier half. A card kept to a period like "This month" is compared with the period before it. Automatic uses the table\'s date column.')),
+      checkboxRow(tr('Lower is better: show a fall in green (open invoices, returns)'), !!wb.config.lowerBetter, (v) => { if (v) wb.config.lowerBetter = true; else delete wb.config.lowerBetter; refreshPreview(); }),
       field(tr('Number shown'),
         selectInput([{ value: '', label: tr('Whole range') }, { value: 'latest', label: tr('Latest period only') }],
           wb.config.value || '', (v) => { if (v) wb.config.value = v; else delete wb.config.value; refreshPreview(); }),
@@ -705,12 +844,30 @@ function openTextEditor(block, ctx) {
   const wb = clone(block); wb.config = wb.config || {};
   const body = [
     field(tr('Heading'), textInput(wb.config.heading || '', (v) => { wb.config.heading = v; }, { placeholder: tr('Section heading') })),
-    field(tr('Body (basic HTML allowed)'), textInput(wb.config.html || '', (v) => { wb.config.html = v; }, { textarea: true, placeholder: tr('Write something friendly…') }),
-      tr('%ColumnID shows that column of the record the page is about: the one a slicer picks, or in a printout with Repeat, each copy\'s row.')),
+    field(tr('Text'), richTextField(wb.config.html, (v) => { wb.config.html = v; }, { columns: columnNames(ctx), placeholder: tr('Write something friendly…') }),
+      tr('A column shows its value for the record the page is about: the one a slicer picks, or in a printout with Repeat, each copy\'s row.')),
     widthField(wb, ctx, 12),
   ];
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add text') : tr('Edit text'), body, footer, wb, ctx, null);
+}
+
+// What %Column can say in a text, for selectInput: first the tables a slicer of this page picks a record
+// of, with what their references lead to, then the others, which a printout with Repeat can be about.
+function columnNames({ provider, site, tabId }) {
+  const tab = site?.tabs?.find((t) => t.id === tabId), out = [];
+  const label = (id) => (provider.tables() || []).find((t) => t.id === id)?.label || id;
+  const choices = (cols) => cols.map((c) => ({ value: c.id, label: c.label || c.id }));
+  const first = new Map((tab ? slicerRecords(tab, provider) : []).map((x) => [x.table, x.columns]));
+  for (const [table, cols] of first) {
+    out.push({ label: label(table), options: choices(cols) });
+    for (const ref of cols) {
+      const there = ref.refTable ? provider.columns(ref.refTable) || [] : [];
+      if (there.length) out.push({ label: `${label(table)} › ${ref.label || ref.id}`, options: there.map((c) => ({ value: `${ref.id}.${c.id}`, label: c.label || c.id })) });
+    }
+  }
+  for (const t of provider.tables() || []) if (!first.has(t.id)) out.push({ label: t.label || t.id, options: choices(provider.columns(t.id) || []) });
+  return out.filter((g) => g.options.length);
 }
 
 // ---------------- Breakdown editor ----------------
@@ -728,14 +885,15 @@ function openBreakdownEditor(block, ctx) {
   const dynHost = el('div');
   function buildDyn() {
     const cols = provider.columns(wb.config.table);
-    if (cols.length && !cols.find((c) => c.id === wb.config.column)) wb.config.column = cols[0].id;
-    dynHost.replaceChildren(
+    if (cols.length && !cols.find((c) => c.id === wb.config.column)) { const before = [wb.config.column]; wb.config.column = cols[0].id; suggestPeriods(wb, provider, before); }
+    dynHost.replaceChildren(...[
       rowsFields(wb, provider, refreshPreview),
-      field(tr('Group by column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.column, (v) => { wb.config.column = v; buildDyn(); refreshPreview(); })),
+      field(tr('Group by column'), selectInput(cols.map((c) => ({ value: c.id, label: c.label })), wb.config.column, (v) => { const before = [wb.config.column]; wb.config.column = v; suggestPeriods(wb, provider, before); buildDyn(); refreshPreview(); })),
+      periodField(wb, 'period', cols, provider, () => { buildDyn(); refreshPreview(); }),
       field(tr('Max rows shown'), textInput(String(wb.config.limit || 12), (v) => { wb.config.limit = Math.max(3, Math.min(40, Number(v) || 12)); refreshPreview(); }, { type: 'number' })),
       // A breakdown's own default is largest first; `order` is only written once the author picks.
-      groupOrderFields({ config: new Proxy(wb.config, { get: (t, k) => (k === 'order' ? (t.order || 'value') : t[k]) }) }, cols, wb.config.column, () => { buildDyn(); refreshPreview(); }, refreshPreview),
-    );
+      groupOrderFields({ config: new Proxy(wb.config, { get: (t, k) => (k === 'order' ? (t.order || (t.period ? 'auto' : 'value')) : t[k]) }) }, cols, wb.config.column, () => { buildDyn(); refreshPreview(); }, refreshPreview),
+    ].filter(Boolean));
   }
 
   const showAs = () => (wb.config.display === 'chart' ? (wb.config.chartType || 'doughnut') : 'list');
@@ -757,6 +915,7 @@ function openBreakdownEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add breakdown') : tr('Edit breakdown'), body, footer, wb, ctx, refreshPreview);
   refreshPreview();
+  if (block.__isNew) ensureRows(provider, wb.config.table).then(() => { suggestPeriods(wb, provider); buildDyn(); refreshPreview(); });
 }
 
 // ---------------- Map editor ----------------
@@ -1150,7 +1309,8 @@ function openImageEditor(block, ctx) {
       dynHost.replaceChildren(
         el('div', { class: 'ap-row' }, [
           el('button', { class: 'ap-btn ap-btn--soft', onClick: () => pickImage(async (f) => {
-            wb.config.imageData = await readFileAsDataURL(f, 1600); buildDyn(); refreshPreview();
+            const picture = await pictureOf(f, 1600);
+            if (picture) { wb.config.imageData = picture; buildDyn(); refreshPreview(); }
           }) }, [icon('image'), wb.config.imageData ? tr('Replace image') : tr('Upload image')]),
           wb.config.imageData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--danger', onClick: () => { wb.config.imageData = null; buildDyn(); refreshPreview(); } }, [icon('trash'), tr('Remove')]) : null,
         ]),
@@ -1251,7 +1411,8 @@ function openTestimonialsEditor(block, ctx) {
           avatarPreview,
           el('div', { class: 'ap-row' }, [
             el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', onClick: () => pickImage(async (f) => {
-              e.photoData = await readFileAsDataURL(f, 200); avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview();
+              const picture = await pictureOf(f, 200);
+              if (picture) { e.photoData = picture; avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview(); }
             }) }, [icon('image'), e.photoData ? tr('Replace photo') : tr('Add photo')]),
             e.photoData ? el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm ap-btn--danger', onClick: () => { e.photoData = null; avatarPreview.replaceChildren(avatarThumb(e)); refreshPreview(); } }, [icon('trash'), tr('Remove')]) : null,
           ]),
@@ -1342,24 +1503,30 @@ function openLiveTableEditor(block, ctx) {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider, config: {} }));
   }, 150);
 
-  const dynHost = el('div');
+  const dynHost = el('div'), groupHost = el('div'), colorHost = el('div');
   function buildDyn() {
     const cols = provider.columns(wb.config.table);
     if (!wb.config.columns?.length) wb.config.columns = cols.slice(0, 5).map((c) => c.id);
+    // Both follow the columns picked: a total needs its column, and a colour says when its column is not shown.
+    const buildGroups = () => groupHost.replaceChildren(...groupFields(wb, provider, cols, buildGroups, refreshPreview));
+    const buildColors = () => colorHost.replaceChildren(...colorRulesEditor(wb, provider, cols, refreshPreview));
     dynHost.replaceChildren(
       rowsFields(wb, provider, refreshPreview),
       subhead(tr('Columns to show')),
-      columnPicker(cols, wb.config.columns, (ids) => { wb.config.columns = ids; refreshPreview(); }, { pickOrder: true }),
+      columnPicker(cols, wb.config.columns, (ids) => { wb.config.columns = ids; buildGroups(); buildColors(); refreshPreview(); }, { pickOrder: true }),
       field(tr('Sorted when the page opens'), sortField(cols, wb, refreshPreview), tr('Ascending puts A, the earliest date or the smallest number first. Readers can still sort by any column.')),
     );
+    buildGroups(); buildColors();
   }
 
   const body = [
     field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. All submissions') })),
     field(tr('Data table'), tablePicker(provider, wb.config.table,
-      async (v) => { wb.config.table = v; wb.config.columns = null; wb.config.defaultSort = null; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
+      async (v) => { wb.config.table = v; wb.config.columns = null; wb.config.defaultSort = null; for (const k of ['group', 'totals', 'rules']) delete wb.config[k]; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openLiveTableEditor(block, ctx)),
-    dynHost,
+    dynHost, groupHost,
+    divider(),
+    colorHost,
     divider(),
     highlightsEditor(wb, refreshPreview),
     divider(),
@@ -1372,6 +1539,98 @@ function openLiveTableEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add data table') : tr('Edit data table'), body, footer, wb, ctx, refreshPreview);
   (async () => { await ensureRows(provider, wb.config.table); buildDyn(); refreshPreview(); })();
+}
+
+// Groups, subtotals and a total row (3.27.0). `redraw` rebuilds the fields around it, for a choice that
+// shows or hides others.
+function groupFields(wb, provider, cols, redraw, refresh) {
+  const rows = provider.records(wb.config.table) || [], group = wb.config.group;
+  const col = cols.find((c) => c.id === group?.column) || null;
+  const shown = (wb.config.columns || []).map((id) => cols.find((c) => c.id === id)).filter((c) => c && holdsNumbers(c, rows));
+  const set = (key, v) => { if (v) group[key] = v; else delete group[key]; };
+  const orderHost = el('div');
+  let drawOrder = () => {};
+  const out = [
+    subhead(tr('Groups and totals')),
+    field(tr('Group the rows by'), selectInput([{ value: '', label: tr('— no groups —') }, ...cols.map((c) => ({ value: c.id, label: c.label || c.id }))], group?.column || '', (v) => {
+      if (!v) delete wb.config.group;
+      else {
+        wb.config.group = { ...(group || {}), column: v };
+        delete wb.config.group.period;
+        const period = holdsDays(cols.find((c) => c.id === v), rows) ? fittingPeriod(rows, v, 24) : null;
+        if (period) wb.config.group.period = period;
+      }
+      redraw(); refresh();
+    }), group ? null : tr('One heading for each value, with its rows below. A date can be grouped by week, month, quarter or year.')),
+  ];
+  if (col) {
+    if (holdsDays(col, rows)) out.push(field(tr('Group {column} by', { column: col.label || col.id }), selectInput(periodChoices(), group.period || '', (v) => { set('period', v); refresh(); })));
+    // Follows the totals below: each of them can put the groups in order.
+    drawOrder = () => {
+      const sums = shown.filter((c) => wb.config.totals?.[c.id]);
+      if (/^by:/.test(group.order || '') && !sums.some((c) => 'by:' + c.id === group.order)) delete group.order;
+      orderHost.replaceChildren(field(tr('Order of groups'), selectInput([
+        { value: '', label: tr('A to Z, or first to last') }, { value: 'desc', label: tr('Z to A, or last to first') },
+        ...sums.map((c) => ({ value: 'by:' + c.id, label: tr('Largest {column} first', { column: c.label || c.id }) })),
+        { value: 'rows', label: tr('Most rows first') },
+      ], group.order || '', (v) => { set('order', v); refresh(); }), tr('Dates go by time, numbers by size, and a Choice column by its list in Grist.')));
+    };
+    drawOrder();
+    out.push(
+      orderHost,
+      field(tr('When the page opens'), selectInput([
+        { value: '', label: tr('Groups open') }, { value: 'folded', label: tr('Groups folded') }, { value: 'totals', label: tr('Only the groups, without their rows') },
+      ], group.show || '', (v) => { set('show', v); refresh(); }),
+      tr('Readers fold and unfold a group with a click on its name. On paper every group is open.')),
+    );
+  }
+  if (shown.length) {
+    const on = !!wb.config.totals;
+    out.push(checkboxRow(col ? tr('Totals for each group and at the end') : tr('Totals at the end'), on, (v) => {
+      if (v) wb.config.totals = Object.fromEntries(shown.map((c) => [c.id, firstTotal(c)]).filter(([, agg]) => agg));
+      else delete wb.config.totals;
+      redraw(); refresh();
+    }));
+    if (on) out.push(el('div', { class: 'ap-totalsfield' }, shown.map((c) => {
+      const select = selectInput([{ value: '', label: tr('No total') }, ...AGGREGATIONS.filter((a) => a.id !== 'count').map((a) => ({ value: a.id, label: a.label }))], wb.config.totals[c.id] || '',
+        (v) => { if (v) wb.config.totals[c.id] = v; else delete wb.config.totals[c.id]; drawOrder(); refresh(); });
+      select.setAttribute('aria-label', c.label || c.id);
+      return el('div', { class: 'ap-totalsfield__one' }, [el('span', { text: c.label || c.id }), select]);
+    })));
+  }
+  return out;
+}
+
+// Colours by value (3.27.0): each rule is a condition like those of "Rows to use" and a colour.
+const RULE_COLORS = ['#ffd6d6', '#fff3b0', '#d3f9d8', '#d6e8ff'];
+function colorRulesEditor(wb, provider, cols, refresh) {
+  const host = el('div', { class: 'ap-rulefields' });
+  const table = wb.config.table;
+  const draw = () => {
+    const list = wb.config.rules || [];
+    host.replaceChildren(...list.map((rule, i) => {
+      const color = colorInput(rule.color, (v) => { rule.color = v; refresh(); });
+      color.setAttribute('aria-label', tr('Color'));
+      const hidden = rule.column && !(wb.config.columns || []).includes(rule.column);
+      return el('div', { class: 'ap-rulefield' }, [
+        el('div', { class: 'ap-rulefield__head' }, [
+          color, el('span', { class: 'ap-rulefield__name', text: tr('Color {n}', { n: i + 1 }) }),
+          iconBtn('trash', tr('Remove this color'), () => { list.splice(i, 1); if (!list.length) delete wb.config.rules; draw(); refresh(); }),
+        ]),
+        ...conditionFields(rule, { cols, provider, table, redraw: () => { draw(); refresh(); }, onValues: refresh,
+          words: { column: tr('Look at'), which: tr('Color these'), dates: tr('Dates'), numbers: tr('Numbers'), values: tr('Values'), period: 'past' } }),
+        hidden ? el('div', { class: 'ap-muted ap-rulefield__note', text: tr('This column is not in the table, so the whole row gets the color.') })
+          : rule.column ? checkboxRow(tr('Color the whole row'), !!rule.row, (v) => { if (v) rule.row = true; else delete rule.row; refresh(); }) : null,
+      ]);
+    }), el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button', onClick: () => {
+      (wb.config.rules ||= []).push({ column: '', is: 'one', values: [], color: RULE_COLORS[list.length % RULE_COLORS.length] }); draw();
+    } }, [icon('plus'), el('span', { text: tr('Add a color') })]));
+  };
+  draw();
+  return [subhead(tr('Colors by value')),
+    el('div', { class: 'ap-muted ap-rulefield__note', text: tr('Late payments red, low stock yellow. The color goes with the value, however the rows are sorted. Where two apply, the lower one wins.') }),
+    host,
+    ...(cols.some(hasChoiceColors) ? [checkboxRow(tr('Show choices in their colors from Grist'), !!wb.config.choiceColors, (v) => { if (v) wb.config.choiceColors = true; else delete wb.config.choiceColors; refresh(); })] : [])];
 }
 
 // The order a data table opens in. The renderer has always honoured defaultSort (templates set it),
@@ -1662,7 +1921,13 @@ function openSlicerEditor(block, ctx) {
       ]),
     ].filter(Boolean));
   };
-  drawChoices(); drawDefaults();
+  // The choices are in the rows, and a dashboard only loads the tables its blocks read.
+  const loadChoices = () => {
+    const table = wb.config.table;
+    if (!table || (ctx.provider.records(table) || []).length) return;
+    ensureRows(ctx.provider, table).then((rows) => { if (rows?.length && wb.config.table === table) { drawDefaults(); refreshPreview(); } });
+  };
+  drawChoices(); drawDefaults(); loadChoices();
 
   const targetsHost = el('div', { class: 'ap-slicer-targets' });
   const drawTargets = () => {
@@ -1688,7 +1953,7 @@ function openSlicerEditor(block, ctx) {
       followColumn(columnName(wb.config.table, wb.config.column), '');
       wb.config.table = v; wb.config.column = ''; delete wb.config.defaults;
       columnHost.replaceChildren(columnField());
-      drawChoices(); drawDefaults(); refreshPreview();
+      drawChoices(); drawDefaults(); refreshPreview(); loadChoices();
     })),
     field(tr('Column'), columnHost, tr('The values in this column become the choices. A Choice, Reference or Text column works best.')),
     field(tr('Label (optional)'), labelInput),
@@ -1826,7 +2091,7 @@ function openFreeEditor(block, ctx) {
     await load();
     const child = (wb.config.items || []).map((i) => i?.kind === 'table' && i.table).filter(Boolean);
     if (child.length) { try { await provider.prime?.(child); } catch { /* the designer says what is missing */ } }
-    openFreeDesigner({ config: wb.config, provider: ownRows(wb, provider), onDone: (made) => { Object.assign(wb.config, made); starter = null; refreshPreview(); } });
+    openFreeDesigner({ config: wb.config, provider: ownRows(wb, provider), onDone: (made) => { Object.assign(wb.config, made); starter = null; drawData(); refreshPreview(); } });
   });
   const dataHost = el('div');
   const drawData = async () => {
@@ -1871,7 +2136,11 @@ function openQRCodeEditor(block, ctx) {
   }, 150);
 
   // Where the codes come from: one text, or a column with one code per row.
-  const sourceHost = el('div'), widthHost = el('div');
+  const sourceHost = el('div'), widthHost = el('div'), levelHost = el('div');
+  const drawLevel = () => levelHost.replaceChildren(wb.config.code === 'dm' ? '' : field(tr('Error correction'), segmented([
+    { value: 'L', label: tr('Low') }, { value: 'M', label: tr('Medium') }, { value: 'Q', label: tr('Quartile') }, { value: 'H', label: tr('High') },
+  ], wb.config.level || 'M', (v) => { wb.config.level = v; refreshPreview(); }),
+  tr('Higher levels stay scannable even if the code gets partly damaged or covered, but hold less text at a given size.')));
   async function drawSource() {
     widthHost.replaceChildren(widthField(wb, ctx, 3));
     if (wb.config.mode !== 'data') {
@@ -1908,12 +2177,11 @@ function openQRCodeEditor(block, ctx) {
     drawSource(); refreshPreview();
   };
   const body = [
+    field(tr('Type'), segmented([{ value: 'qr', label: tr('QR code') }, { value: 'dm', label: 'DataMatrix' }], wb.config.code || 'qr', (v) => { if (v === 'dm') wb.config.code = v; else delete wb.config.code; drawLevel(); refreshPreview(); }),
+      tr('DataMatrix is the small square code on parts and medicine packs. Scanners read it, a phone often needs a scanner app for it.')),
     field(tr('Codes from'), segmented([{ value: 'text', label: tr('A link or text') }, { value: 'data', label: tr('A data column') }], wb.config.mode === 'data' ? 'data' : 'text', setMode)),
     sourceHost,
-    field(tr('Error correction'), segmented([
-      { value: 'L', label: tr('Low') }, { value: 'M', label: tr('Medium') }, { value: 'Q', label: tr('Quartile') }, { value: 'H', label: tr('High') },
-    ], wb.config.level || 'M', (v) => { wb.config.level = v; refreshPreview(); }),
-      tr('Higher levels stay scannable even if the code gets partly damaged or covered, but hold less text at a given size.')),
+    levelHost,
     twoUp(
       colorField(tr('Code color'), wb.config.fg, '#000000', (v) => { wb.config.fg = v; refreshPreview(); }),
       colorField(tr('Background'), wb.config.bg, '#ffffff', (v) => { wb.config.bg = v; refreshPreview(); }),
@@ -1925,7 +2193,7 @@ function openQRCodeEditor(block, ctx) {
   ];
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add QR code') : tr('Edit QR code'), body, footer, wb, ctx, refreshPreview);
-  drawSource(); refreshPreview();
+  drawSource(); drawLevel(); refreshPreview();
 }
 
 // ---------------- Countdown editor ----------------
@@ -2326,11 +2594,12 @@ function invoiceLogoField(c, refresh) {
   ]);
   pick.addEventListener('change', async () => {
     const f = pick.files && pick.files[0]; if (!f) return;
-    try {
-      c.from.logoData = await readFileAsDataURL(f, 260);
-      preview.replaceChildren(el('img', { src: c.from.logoData, alt: '' }));
-      refresh();
-    } catch { toast(tr('Could not read that image.'), 'err'); }
+    const picture = await pictureOf(f, 260);
+    pick.value = '';   // the same file can be chosen again
+    if (!picture) return;
+    c.from.logoData = picture;
+    preview.replaceChildren(el('img', { src: picture, alt: '' }));
+    refresh();
   });
   return field(tr('Logo'), el('div', { class: 'ap-logofield' }, [preview, row]));
 }

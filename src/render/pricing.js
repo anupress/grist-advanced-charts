@@ -3,14 +3,14 @@
 // navigation) but isn't imported from there — kept local, matching image.js's wrapLink
 // precedent of a small parallel helper rather than exporting a private helper across files.
 
-import { el } from '../util.js';
+import { el, linkTarget } from '../util.js';
 import { icon } from '../assets/icons.js';
 
 import { tr, trn } from '../i18n.js';
 function planButton(label, target, ctx, cls) {
   const isLivePage = ctx.edit === null;
   if (target?.kind === 'url' && target.url) {
-    const node = el('a', { class: cls, href: target.url, target: target.newTab ? '_blank' : null, rel: target.newTab ? 'noopener noreferrer' : null, text: label || tr('Choose plan') });
+    const node = el('a', { class: cls, href: target.url, target: linkTarget(target.url, target.newTab), rel: target.newTab ? 'noopener noreferrer' : null, text: label || tr('Choose plan') });
     node.addEventListener('click', (e) => { if (!isLivePage) e.preventDefault(); });
     return node;
   }

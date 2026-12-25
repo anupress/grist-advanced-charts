@@ -13,5 +13,11 @@ for (const u of ['https://example.com/a?b=c:d', 'http://example.com', 'mailto:a@
 for (const u of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' \u0001javascript:alert(1)', 'java\tscript:alert(1)', 'java\nscript:alert(1)',
   'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'blob:https://example.com/x', 'file:///etc/hosts']) ok(el('a', { href: u }).href === undefined, `dropped: ${JSON.stringify(u)}`);
 
+// Where a link opens: a new tab, or this browser tab, but never the widget's own frame.
+const { linkTarget } = await import(pathToFileURL(join(ROOT, 'src/util.js')).href);
+const at = (url, newTab, want) => ok(linkTarget(url, newTab) === want, `${url} ${newTab}: ${linkTarget(url, newTab)}, not ${want}`);
+for (const u of ['https://example.com', ' HTTP://example.com', '//example.com']) { at(u, true, '_blank'); at(u, false, '_top'); at(u, undefined, '_top'); }
+for (const u of ['#', '', undefined, 'mailto:a@example.com', 'tel:+33100000000', 'docs/guide.html']) at(u, false, null);
+
 console.log(`link-urls: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

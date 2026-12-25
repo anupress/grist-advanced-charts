@@ -1,17 +1,16 @@
-// QR Code block: renders the encoder's module matrix as a single compact SVG path (one "MhVh-1z"
-// per dark module — far lighter than one <rect> per module for larger codes). Everything happens
-// client-side; see qr/encoder.js for the sizes it covers and the correctness testing
-// that went into it.
+// QR Code block, which draws DataMatrix codes too (config.code 'dm'): renders the encoder's module matrix
+// as a single compact SVG path (one "MhVh-1z" per dark module — far lighter than one <rect> per module for
+// larger codes). Everything happens client-side; see qr/encoder.js and barcode/datamatrix.js for the sizes
+// they cover and the correctness testing that went into them.
 
 import { el, fromHTML, formatCellValue, isStructuredType, fileName, saveBlob, toast } from '../util.js';
-import { encodeQR } from '../qr/encoder.js';
+import { squareCode, LEVELS } from '../qr/codes.js';
 import { icon } from '../assets/icons.js';
 import { zipParts } from '../zip.js';
 
 import { tr, trn } from '../i18n.js';
 import { contrastRatio } from '../theme/apply.js';
-function buildSvg(modCount, modules, pixelSize, fg, bg, label) {
-  const quiet = 4; // standard 4-module quiet zone, required for reliable scanning
+function buildSvg({ size: modCount, modules, quiet }, pixelSize, fg, bg, label) {
   const total = modCount + quiet * 2;
   let path = '';
   for (let r = 0; r < modCount; r++) for (let c = 0; c < modCount; c++) {
@@ -91,25 +90,27 @@ export function guessQrColumns(cols, rows) {
 
 // The code alone, a whole number of pixels per module so every edge is sharp, about 1,000 across:
 // it stays crisp on a poster. Its name goes in the file name, not in the picture.
-function pngOf({ size, modules }, c) {
-  const total = size + 8, px = Math.ceil(1000 / total);
+function pngOf({ size, modules, quiet }, c) {
+  const total = size + quiet * 2, px = Math.ceil(1000 / total);
   const canvas = el('canvas', { width: total * px, height: total * px });
   const g = canvas.getContext('2d');
   g.fillStyle = c.bg || '#ffffff';
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.fillStyle = c.fg || '#000000';
-  modules.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + 4) * px, (y + 4) * px, px, px); }));
+  modules.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + quiet) * px, (y + quiet) * px, px, px); }));
   return new Promise((done, fail) => canvas.toBlob((b) => {
     canvas.width = canvas.height = 0;   // give the memory back now: Safari caps the total
     if (b) done(b); else fail(new Error('canvas'));
   }, 'image/png'));
 }
 
+const plainName = (c) => (c.code === 'dm' ? 'datamatrix' : 'qr-code');   // a file whose text leaves no name
+
 /** File names for a set: two rows may share a name, and Windows and macOS ignore case. */
-export function uniqueNames(titles) {
+export function uniqueNames(titles, plain = 'qr-code') {
   const used = new Set();
   return titles.map((t) => {
-    const base = fileName(t, 'qr-code', '');
+    const base = fileName(t, plain, '');
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})`;
     used.add(name.toLowerCase());
@@ -128,32 +129,24 @@ function downloadButton(attrs, children, run) {
   return b;
 }
 
-async function saveAll(codes, caption) {
-  const names = uniqueNames(codes.map((x) => x.name));
+async function saveAll(codes, c) {
+  const names = uniqueNames(codes.map((x) => x.name), plainName(c));
   const files = [];
   // One at a time: a few hundred canvases held together run to gigabytes.
   for (const [i, x] of codes.entries()) files.push({ name: names[i], bytes: new Uint8Array(await (await pngOf(x.code, x.colors)).arrayBuffer()) });
-  saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(caption, 'qr-codes', '.zip'));
-}
-
-// In a set, one long link should not leave a hole: it takes the strongest correction it fits in.
-const LEVELS = ['H', 'Q', 'M', 'L'];
-function encodeFitting(text, level) {
-  let error;
-  for (const l of LEVELS.slice(LEVELS.indexOf(level))) {
-    try { return encodeQR(text, l); } catch (e) { error = e; }
-  }
-  throw error;
+  saveBlob(new Blob(zipParts(files), { type: 'application/zip' }), fileName(c.caption, plainName(c) + (c.code === 'dm' ? '' : 's'), '.zip'));
 }
 
 /** One code: [picture, download button]. */
 function codeNodes(code, text, caption, size, c) {
-  const label = caption ? tr('QR code: {caption} ({text})', { caption, text }) : tr('QR code for {text}', { text });
+  const label = c.code === 'dm'
+    ? caption ? tr('DataMatrix code: {caption} ({text})', { caption, text }) : tr('DataMatrix code for {text}', { text })
+    : caption ? tr('QR code: {caption} ({text})', { caption, text }) : tr('QR code for {text}', { text });
   const name = caption || text;
   return [
-    buildSvg(code.size, code.modules, size, c.fg || '#000000', c.bg || '#ffffff', label),
+    buildSvg(code, size, c.fg || '#000000', c.bg || '#ffffff', label),
     downloadButton({ class: 'ap-chartcard__save', title: tr('Download as a sharp image'), 'aria-label': tr('Download {title} as an image', { title: name }) },
-      [icon('download')], async () => saveBlob(await pngOf(code, c), fileName(name, 'qr-code', '.png'))),
+      [icon('download')], async () => saveBlob(await pngOf(code, c), fileName(name, plainName(c), '.png'))),
   ];
 }
 
@@ -169,8 +162,8 @@ function renderQRSet(block, ctx, size, level) {
   const codes = [];
   const cells = items.map((it) => {
     try {
-      const code = encodeFitting(it.text, level);
-      const colors = { fg: it.fg || c.fg, bg: it.bg || c.bg };
+      const code = squareCode(it.text, c.code, level);   // one long link should not leave a hole: it takes the strongest correction it fits in
+      const colors = { code: c.code, fg: it.fg || c.fg, bg: it.bg || c.bg };
       codes.push({ code, name: it.label || it.text, colors });
       const [picture, save] = codeNodes(code, it.text, it.label, size, colors);
       return [picture, el('div', { class: 'ap-qr__foot' }, [el('div', { class: 'ap-qr__caption', text: it.label || it.text }), save])];
@@ -181,7 +174,7 @@ function renderQRSet(block, ctx, size, level) {
   const all = codes.length > 1 ? downloadButton({ class: 'ap-btn ap-btn--soft ap-btn--sm ap-qrset__all', title: tr('One PNG per code, in a ZIP file') },
     [icon('download'), el('span', { text: total > items.length
       ? tr('Download these {total} codes', { total: codes.length })
-      : tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c.caption)) : null;
+      : tr('Download all {total} codes', { total: codes.length }) })], () => saveAll(codes, c)) : null;
   return el('div', { class: 'ap-card ap-qrset' + (oneRow ? ' ap-qrset--row' : ''), dataset: { blockId: block.id } }, [
     c.caption || all ? el('div', { class: 'ap-qrset__head' }, [c.caption ? el('div', { class: 'ap-qrset__title', text: c.caption }) : null, all]) : null,
     items.length
@@ -204,7 +197,7 @@ export function renderQRCode(block, ctx) {
     content = [el('div', { class: 'ap-qr__empty', text: tr('Add a link or text to generate a code.') })];
   } else {
     try {
-      content = codeNodes(encodeQR(text, level), text, c.caption, size, c);
+      content = codeNodes(squareCode(text, c.code, level, true), text, c.caption, size, c);
     } catch (e) {
       content = [el('div', { class: 'ap-qr__empty', text: e.message })];
     }

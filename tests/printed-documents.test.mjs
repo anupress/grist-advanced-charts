@@ -29,6 +29,7 @@ const send = (msg) => listeners.forEach((f) => f(msg));
 
 const bridge = await import(R('src/grist/bridge.js'));
 const REC = await import(R('src/data/record.js'));
+const PROV = await import(R('src/data/provider.js'));
 const S = await import(R('src/data/slicer.js'));
 const { planPages } = await import(R('src/print/pages.js'));
 const P = await import(R('src/print/printout.js'));
@@ -85,6 +86,32 @@ ok('a slicer\'s own words stay', REC.bindTokens(slicerBlock, vars) === slicerBlo
 const plain = { type: 'text', config: { heading: 'No tokens' } };
 ok('a block without tokens is left alone', REC.bindTokens(plain, vars) === plain);
 eq('a row reads as its cells do', REC.displayRow(router, TABLES.Products.cols).Vendor, 'Acme');
+{
+  // Through a reference (3.26.0): "%Customer.Street" on an address label, and numbers in codes.
+  const people = [{ id: 'Name', type: 'Text' }, { id: 'Street', type: 'Text' }, { id: 'Since', type: 'Date', widgetOptions: { dateFormat: 'DD.MM.YYYY' } }, { id: 'Country', type: 'Ref:Lands', refTable: 'Lands', refVisibleCol: 'Name', refLabels: { 5: 'Finland' } }, { id: 'No', type: 'Numeric' }];
+  const orders = [{ id: 'Customer', type: 'Ref:People', refTable: 'People', refLabels: { 1: 'Ada', 2: 'Bo' } }, { id: 'Also', type: 'RefList:People', refTable: 'People', refLabels: { 1: 'Ada', 2: 'Bo' } }, { id: 'No', type: 'Numeric' }, { id: 'Price', type: 'Numeric', widgetOptions: { numMode: 'currency', currency: 'EUR' } }];
+  const book = { People: { cols: people, rows: [{ id: 1, Name: 'Ada', Street: 'Hof 1', Since: '2020-01-31', Country: 5, No: 1042 }, { id: 2, Name: 'Bo', Street: '', Since: null, Country: 0, No: 7 }] }, Orders: { cols: orders, rows: [] }, Lands: { cols: [{ id: 'Name', type: 'Text' }], rows: [{ id: 5, Name: 'Finland' }] } };
+  const all = { tables: () => Object.keys(book).map((id) => ({ id })), columns: (t) => book[t]?.cols || [], records: (t) => book[t]?.rows || [] };
+  const row = { id: 9, Customer: 1, Also: ['L', 1, 2], No: 1042, Price: 1234.5 };
+  const said = REC.displayRow(row, orders, all);
+  eq('the customer\'s own columns', ['Customer.Street', 'Customer.Since', 'Customer.Country', 'Also.Name', 'Also.Street'].map((k) => String(said[k])), ['Hof 1', '31.01.2020', 'Finland', 'Ada, Bo', 'Hof 1']);
+  eq('only those asked for', Object.keys(REC.displayRow(row, orders, all, new Set(['Customer.Street']))).filter((k) => k.includes('.')), ['Customer.Street']);
+  eq('no customer: they are empty', REC.displayRow({ id: 9, Customer: 0 }, orders, all, new Set(['Customer.Street']))['Customer.Street'], '');
+  const code = REC.forCodes(said);
+  eq('a code says numbers bare and dates as the cell holds them', [code.No, code.Price, code['Customer.No'], code['Customer.Since']], ['1042', '1234.5', '1042', '2020-01-31']);
+  const link = REC.bindTokens({ type: 'qrcode', config: { mode: 'text', text: 'https://x.eu/%No?p=%Price' } }, REC.displayRow(row, [orders[2], orders[3]])).config.text;
+  ok(`the link to order 1042 says 1042, a price keeps its currency: ${link}`, /^https:\/\/x\.eu\/1042\?p=.*(€|EUR)/.test(link));
+  eq('a barcode never has separators', REC.bindTokens({ type: 'barcode', config: { value: '%No%Price' } }, said).config.value, '10421234.5');
+  const slim = Object.create(all); slim.baseProvider = all; slim.records = () => [];
+  eq('a slicer on the customers does not blank the address', REC.displayRow(row, orders, slim, new Set(['Customer.Street']))['Customer.Street'], 'Hof 1');
+  const text = (vars) => REC.bindTokens({ type: 'text', config: { html: '<p>%Customer, %Customer.Street. %Customer.Nope</p>' } }, vars).config.html;
+  eq('in a Text block', text(said), '<p>Ada, Hof 1. Ada.Nope</p>');
+  const copy = P.bindBlockToRow({ id: 't', type: 'text', config: { html: '%Customer.Street' } }, row, orders, {}, all).config.html;
+  eq('in a printout with Repeat', copy, 'Hof 1');
+  const design = { tabs: [{ blocks: [{ type: 'free', config: { table: 'Orders', items: [{ kind: 'text', text: '%Customer.Country' }] } }] }] };
+  eq('the table behind such a name is loaded too', [PROV.tablesInConfig(design, all).sort(), PROV.tablesInConfig(design)], [['Lands', 'Orders'], ['Orders']]);
+  eq('...also behind a condition', PROV.tablesInConfig({ tabs: [{ blocks: [{ type: 'free', config: { table: 'Orders', items: [{ kind: 'text', text: 'x', when: { column: 'Customer.Country', op: 'is', value: 'Finland' } }] } }] }] }, all).sort(), ['Lands', 'Orders']);
+}
 
 const copy = P.bindBlockToRow({ id: 'g', type: 'grid', config: { cells: [{ id: 'b', type: 'barcode', config: { value: '%Code' } }, { id: 'i', type: 'invoice', config: { table: 'Products' } }] } },
   router, TABLES.Products.cols, { Code: 'from the page', Site: 'Berlin' });

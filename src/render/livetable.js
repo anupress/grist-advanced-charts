@@ -4,6 +4,10 @@
 // its interactivity (search/sort/page) is self-contained DOM event wiring set up once here.
 
 import { el, debounce, formatCellValue, isStructuredType, showCell } from '../util.js';
+import { AGGREGATIONS, COUNTING, isBlank } from '../stats/aggregate.js';
+import { groupTable, figuresOf, figureText, unitsOf, linesOf } from '../stats/table-groups.js';
+import { cellValues } from '../data/slicer.js';
+import { colorRules } from '../data/own-rows.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { isDateColumn } from '../grist/dates.js';
 import { downloadCsv } from './table-csv.js';
@@ -80,6 +84,23 @@ function buildHighlightMap(highlights) {
   return map;
 }
 
+// The colours a Choice column has in Grist (3.27.0), as { fill, ink }, or null for a choice without one.
+const HEX = /^#[0-9a-f]{3,8}$/i;
+function choiceColor(col, value) {
+  const all = col.widgetOptions?.choiceOptions;
+  const own = all && Object.prototype.hasOwnProperty.call(all, value) ? all[value] : null;
+  if (!HEX.test(own?.fillColor || '')) return null;
+  return { fill: own.fillColor, ink: HEX.test(own.textColor || '') ? own.textColor : readableOn(own.fillColor) || '#161923' };
+}
+/** Does any choice of this column have a colour in Grist? */
+export const hasChoiceColors = (col) => /^Choice/i.test(col?.type || '') && Object.keys(col.widgetOptions?.choiceOptions || {}).some((v) => choiceColor(col, v));
+
+// What readers did to a table: the search, the order, the page, the groups they folded. Kept outside the
+// block, because every edit in the document draws the page again, and a search or a folded group was gone
+// each time somebody else saved a row (free.js does the same with its row). A table whose settings have
+// changed starts over.
+const kept = new Map();
+
 export function renderLiveTable(block, ctx) {
   const c = block.config || {};
   const allCols = ctx.provider.columns(c.table) || [];
@@ -104,8 +125,31 @@ export function renderLiveTable(block, ctx) {
   // Row identity in "natural" (as-loaded) order, keyed by object reference — stable across
   // sort/search since those only filter/reorder this same array, never clone its row objects.
   const naturalRow = new Map(allRows.map((r, i) => [r, i]));
+  const isLivePage = ctx.edit === null && !onSheet;
 
-  const state = { query: '', sortCol: c.defaultSort?.column || null, sortDir: c.defaultSort?.dir || 'asc', page: 0, printing: false };
+  // Groups, totals and colours by value (3.27.0). A group column the table no longer has is no group.
+  const groupCol = allCols.find((col) => col.id === c.group?.column) || null;
+  const show = c.group?.show || 'open';   // open | folded | totals, the last one without the rows
+  const totals = cols.map((col) => ({ id: col.id, agg: c.totals?.[col.id] })).filter((t) => AGGREGATIONS.some((a) => a.id === t.agg));
+  const aggOf = new Map(totals.map((t) => [t.id, t.agg]));
+  const rules = colorRules(block, ctx.provider);
+  const shownIds = new Set(cols.map((col) => col.id));
+  const colored = new Set(c.choiceColors ? cols.filter(hasChoiceColors).map((col) => col.id) : []);
+
+  const sign = JSON.stringify(c);
+  let state = isLivePage ? kept.get(block.id) : null;
+  if (state?.sign !== sign) {
+    state = { sign, query: '', sortCol: c.defaultSort?.column || null, sortDir: c.defaultSort?.dir || 'asc', page: 0, first: null, turned: new Set(), found: new Set() };
+    if (isLivePage) kept.set(block.id, state);
+  }
+  state.printing = false;
+
+  // `turned` holds the groups that are not as the page opened them. A search opens them all, or its hits
+  // would hide in folded groups, and has a set of its own.
+  const turned = () => (state.query ? state.found : state.turned);
+  // Nobody can open a group on paper, so there every one is open, as the answers of an Accordion are.
+  const isOpen = (group) => show !== 'totals' && (state.printing || onSheet || (show === 'folded' && !state.query) === turned().has(group.key));
+  const canFold = () => !!groupCol && show !== 'totals' && !state.printing && !onSheet;
 
   function visibleRows() {
     let rows = allRows;
@@ -115,18 +159,22 @@ export function renderLiveTable(block, ctx) {
       // typing "Yes" found nothing in a column showing Yes/No, and typing the "204,972" printed on
       // screen found nothing either. Both are the same bug: a search box that does not agree with
       // the table above it. The raw value is still matched too, so a stored code stays findable.
-      rows = rows.filter((r) => cols.some((col) => {
+      const looked = groupCol && !shownIds.has(groupCol.id) ? [...cols, groupCol] : cols;
+      const inName = new Set(groupCol ? groupsOf(rows).filter((g) => g.name.toLowerCase().includes(q)).flatMap((g) => g.rows) : []);
+      rows = rows.filter((r) => inName.has(r) || looked.some((col) => {
         const raw = String(r[col.id] ?? '').toLowerCase();
         if (raw.includes(q)) return true;
         return showCell(r[col.id], col).toLowerCase().includes(q);
       }));
     }
-    if (state.sortCol) {
-      const dir = state.sortDir === 'desc' ? -1 : 1;
-      const key = comparatorFor(state.sortCol);
-      rows = [...rows].sort((a, b) => key(a, b) * dir);
-    }
+    if (state.sortCol) rows = [...rows].sort(comparatorFor(state.sortCol, state.sortDir === 'desc' ? -1 : 1));
     return rows;
+  }
+
+  // Readers sort the rows inside the groups. Sorting by the group's own column turns the groups round.
+  function groupsOf(rows) {
+    const order = state.sortCol === groupCol.id ? (state.sortDir === 'desc' ? 'desc' : null) : c.group.order;
+    return groupTable(rows, { col: groupCol, period: c.group.period, order, totals, cols: allCols });
   }
 
   // Sorting used to try parseFloat on each value and fall back to a string compare. That reads
@@ -135,10 +183,12 @@ export function renderLiveTable(block, ctx) {
   // sorting a formatted thousand below 35. Deciding once per COLUMN from its declared type, rather
   // than per value, fixes both and makes the comparator consistent instead of mixing two orderings
   // within one sort.
-  function comparatorFor(colId) {
+  function comparatorFor(colId, dir) {
     const col = allCols.find((c) => c.id === colId) || null;
     const type = col?.type || '';
-    const blankLast = (av, bv) => (av === bv ? 0 : av ? 1 : -1); // blanks sort to the end either way
+    // Blanks go to the end either way. Until 3.27.0 the direction turned them round as well, and a table
+    // sorted largest first began with its empty rows.
+    const blankLast = (av, bv) => (av === bv ? 0 : av ? 1 : -1);
 
     if (isDateColumn(type)) {
       // Dates arrive as 'YYYY-MM-DD', which sorts correctly as text — but only once blanks are
@@ -146,7 +196,7 @@ export function renderLiveTable(block, ctx) {
       return (a, b) => {
         const av = String(a[colId] ?? ''), bv = String(b[colId] ?? '');
         if (!av || !bv) return blankLast(!av, !bv);
-        return av < bv ? -1 : av > bv ? 1 : 0;
+        return (av < bv ? -1 : av > bv ? 1 : 0) * dir;
       };
     }
 
@@ -154,7 +204,7 @@ export function renderLiveTable(block, ctx) {
       return (a, b) => {
         const an = toNumber(a[colId]), bn = toNumber(b[colId]);
         if (an == null || bn == null) return blankLast(an == null, bn == null);
-        return an - bn;
+        return (an - bn) * dir;
       };
     }
 
@@ -169,7 +219,7 @@ export function renderLiveTable(block, ctx) {
     return (a, b) => {
       const av = text(a), bv = text(b);
       if (!av || !bv) return blankLast(!av, !bv);
-      return collator.compare(av, bv);
+      return collator.compare(av, bv) * dir;
     };
   }
 
@@ -181,6 +231,7 @@ export function renderLiveTable(block, ctx) {
   const numCols = new Set(allCols.filter((col) => isNumeric(col.type)).map((col) => col.id));
 
   const tbody = el('tbody');
+  const tfoot = totals.length ? el('tfoot') : null;
   const pager = el('div', { class: 'ap-livetable__pager' });
   const theadRow = el('tr', {}, cols.map((col) => headerCell(col)));
 
@@ -205,36 +256,99 @@ export function renderLiveTable(block, ctx) {
     return el('th', { scope: 'col', class: 'is-sortable' + numCls }, [btn]);
   }
 
-  function redraw() {
+  // ---- a group's heading and the total row ----
+  // The name takes the columns up to the first figure. Where the first column has one, both share its cell.
+  function figureRow(cls, label, figures) {
+    const at = cols.findIndex((col) => aggOf.has(col.id)), lead = at < 0 ? cols.length : Math.max(1, at);
+    const figure = (col) => {
+      if (!aggOf.has(col.id)) return [];
+      const agg = aggOf.get(col.id), text = figureText(figures[col.id], col, agg);
+      // A sum needs no word under its column. Anything else does, or an average reads like one.
+      return [agg === 'sum' ? null : el('span', { class: 'ap-livetable__fn', text: AGGREGATIONS.find((a) => a.id === agg).label }), el('span', { class: 'ap-livetable__figure', text })];
+    };
+    return el('tr', { class: cls }, [
+      el('th', { scope: 'row', colspan: String(lead) }, at === 0 ? [el('div', { class: 'ap-livetable__both' }, [label, el('span', {}, figure(cols[0]))])] : [label]),
+      ...cols.slice(lead).map((col) => el('td', { class: numCols.has(col.id) ? 'is-num' : null }, figure(col))),
+    ]);
+  }
+  const countOf = (n) => trn('{count} row', '{count} rows', n);
+  const named = (name, count) => el('span', { class: 'ap-livetable__grouptext' }, [el('span', { class: 'ap-livetable__groupname', text: name }), ' ', el('span', { class: 'ap-livetable__groupcount', text: count })]);
+  function groupRow({ group, more }) {
+    const count = countOf(group.rows.length), words = named(group.name, more ? tr('{rows}, continued', { rows: count }) : count);
+    const open = isOpen(group);
+    const label = !canFold() ? el('div', { class: 'ap-livetable__grouplabel' }, [words])
+      : el('button', { type: 'button', class: 'ap-livetable__grouplabel ap-livetable__fold', dataset: { key: group.key }, 'aria-expanded': open ? 'true' : 'false', onClick: () => fold(group.key) },
+        [icon('chevron', 'ap-livetable__foldicon'), words]);
+    return figureRow('ap-livetable__group' + (open ? '' : ' is-folded'), label, group.figures);
+  }
+  function fold(key) {
+    const set = turned();
+    if (!set.delete(key)) set.add(key);
+    redraw(key);
+    // The button that was pressed is a new one now. The keyboard stays on it.
+    [...tbody.querySelectorAll('.ap-livetable__fold')].find((b) => b.dataset.key === key)?.focus();
+  }
+
+  function rowCells(r) {
+    const rowN = naturalRow.get(r);
+    // Later rules paint over earlier ones, and a cell picked by its place over them all.
+    const hits = rules.filter((rule) => rule.hit(r));
+    return cols.map((col, ci) => {
+      const byRule = hits.filter((rule) => rule.row || rule.column === col.id || !shownIds.has(rule.column)).pop();
+      const hl = (highlightMap.size && rowN != null ? highlightMap.get(ci + ',' + rowN) : null) || byRule?.color;
+      let style = null;
+      if (hl) {
+        style = { backgroundColor: hl };
+        const fg = readableOn(hl);
+        if (fg) style.color = fg; // keeps the text legible against the swatch in either mode
+      }
+      const shown = showCell(r[col.id], col);
+      const chips = colored.has(col.id) && !isBlank(r[col.id]) ? cellValues(r[col.id]).map(String) : null;
+      const cls = [numCols.has(col.id) ? 'is-num' : '', hl ? 'is-tinted' : ''].filter(Boolean).join(' ');
+      // A choice without a colour gets a plain chip, as in Grist, or it would stand askew under the others.
+      return el('td', { class: cls || null, title: shown, style, text: chips ? null : shown }, (chips || []).map((v) => {
+        const paint = choiceColor(col, v);
+        return el('span', { class: 'ap-livetable__choice', text: v, style: paint ? { backgroundColor: paint.fill, color: paint.ink } : {} });
+      }));
+    });
+  }
+
+  /** `at` names the group that was just folded or opened: the page goes where its heading is. */
+  function redraw(at = null) {
     const rows = visibleRows();
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const groups = groupCol ? groupsOf(rows) : null;
+    const units = groups ? unitsOf(groups, isOpen) : rows.map((row) => ({ row, id: 'r' + row.id }));
+    const totalPages = Math.max(1, Math.ceil(units.length / pageSize));
+    // Drawn again, a table stays with the row its page began with, or starts over where that row is gone.
+    if (state.first != null && at == null) { state.page = Math.floor(Math.max(0, units.findIndex((u) => u.id === state.first)) / pageSize); state.first = null; }
     state.page = Math.min(state.page, totalPages - 1);
     // On paper the pager is meaningless — there is nothing to click — so printing gets every row.
     // The print stylesheet could only ever style what was in the DOM, and that was one page of
     // ten, so "Print / Save as PDF" on a 200-row ledger produced a ten-row document that looked
     // deliberate. Search is still honoured: printing a filtered view prints the filtered rows.
-    const pageRows = state.printing ? rows : rows.slice(state.page * pageSize, (state.page + 1) * pageSize);
+    const onPage = (n) => units.slice(n * pageSize, (n + 1) * pageSize);
+    if (at != null && !onPage(state.page).some((u) => u.group.key === at)) state.page = Math.floor(units.findIndex((u) => u.group.key === at) / pageSize);
+    const lines = linesOf(state.printing ? units : onPage(state.page));
 
-    tbody.replaceChildren(...(pageRows.length
-      ? pageRows.map((r) => {
-          const rowN = naturalRow.get(r);
-          return el('tr', {}, cols.map((col, ci) => {
-            const hl = highlightMap.size && rowN != null ? highlightMap.get(ci + ',' + rowN) : null;
-            let style = null;
-            if (hl) {
-              style = { backgroundColor: hl };
-              const fg = readableOn(hl);
-              if (fg) style.color = fg; // keeps the text legible against the swatch in either mode
-            }
-            const shown = showCell(r[col.id], col);
-            return el('td', { class: numCols.has(col.id) ? 'is-num' : null,
-              text: shown, title: shown, style });
-          }));
-        })
+    tbody.replaceChildren(...(lines.length
+      ? lines.map((line) => (line.row ? el('tr', {}, rowCells(line.row)) : groupRow(line)))
       : [el('tr', {}, [el('td', { class: 'ap-muted', colspan: String(cols.length || 1), text: tr('No matching rows.') })])]));
+    if (tfoot) {
+      tfoot.replaceChildren(...(rows.length ? [figureRow('ap-livetable__total', el('div', { class: 'ap-livetable__grouplabel' }, [named(tr('Total'), countOf(rows.length))]), figuresOf(rows, totals, allCols))] : []));
+    }
 
+    const anyOpen = groups?.some(isOpen);
     pager.replaceChildren(
-      el('span', { class: 'ap-muted', text: trn('{count} row', '{count} rows', rows.length) }),
+      el('span', { class: 'ap-muted', text: groups ? tr('{rows} in {groups}', { rows: countOf(rows.length), groups: trn('{count} group', '{count} groups', groups.length) }) : countOf(rows.length) }),
+      ...(groups?.length > 1 && canFold() ? [el('button', { class: 'ap-btn ap-btn--ghost ap-btn--sm ap-livetable__foldall', type: 'button', text: anyOpen ? tr('Fold all') : tr('Unfold all'),
+        onClick: () => {
+          const set = turned(), byDefault = !(show === 'folded' && !state.query);
+          set.clear();
+          if (byDefault === anyOpen) for (const g of groups) set.add(g.key);
+          state.page = 0;
+          redraw();
+          pager.querySelector('.ap-livetable__foldall')?.focus();
+        } })] : []),
       el('div', { class: 'ap-row' }, [
         el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm ap-livetable__prev', 'aria-label': tr('Previous page'), disabled: state.page <= 0,
           onClick: () => { state.page--; redraw(); } }, [icon('chevron')]),
@@ -252,19 +366,21 @@ export function renderLiveTable(block, ctx) {
       if (isSorted) th.setAttribute('aria-sort', state.sortDir === 'desc' ? 'descending' : 'ascending');
       else if (sortable) th.setAttribute('aria-sort', 'none');
     });
+    // On the first page a table stays at its start, wherever its first row goes.
+    if (!state.printing) state.keep = state.page ? units[state.page * pageSize]?.id ?? null : null;
   }
 
   const searchInput = searchable ? el('input', { class: 'ap-input ap-livetable__search', type: 'search', placeholder: tr('Search…') }) : null;
   if (searchInput) {
     // Debounced: redrawing on every keystroke re-filtered and re-sorted the whole table per
     // character, which is felt on any table big enough to want a search box in the first place.
-    const apply = debounce(() => { state.query = searchInput.value; state.page = 0; redraw(); }, 120);
+    const apply = debounce(() => { state.query = searchInput.value; state.found.clear(); state.page = 0; redraw(); }, 120);
+    searchInput.value = state.query;
     searchInput.addEventListener('input', apply);
   }
 
+  state.first = state.keep ?? null;
   redraw();
-
-  const isLivePage = ctx.edit === null && !onSheet;
 
   // A heading for "Print table", and for nothing else.
   //
@@ -316,9 +432,24 @@ export function renderLiveTable(block, ctx) {
       }, [icon('csv'), el('span', { text: tr('Export CSV') })])
     : null;
   // every page of the table, as searched and sorted on screen
-  if (csvBtn) csvBtn.addEventListener('click', () => downloadCsv(c.title || c.table, cols, visibleRows()));
+  if (csvBtn) csvBtn.addEventListener('click', () => downloadCsv(c.title || c.table, ...csvRows()));
 
-  const table = el('table', { class: 'ap-livetable__table' }, [el('thead', {}, [theadRow]), tbody]);
+  // The rows as the groups have them. On the page a heading names the group; in the file every row has
+  // to, so its column comes along. A table of subtotals gives a line for each group instead.
+  function csvRows() {
+    const rows = visibleRows();
+    if (!groupCol) return [cols, rows];
+    const groups = groupsOf(rows);
+    if (show !== 'totals') return [shownIds.has(groupCol.id) ? cols : [groupCol, ...cols], groups.flatMap((g) => g.rows)];
+    const figures = totals.map(({ id, agg }) => {
+      const col = cols.find((x) => x.id === id), word = AGGREGATIONS.find((a) => a.id === agg).label;
+      return { id, label: agg === 'sum' ? col.label : `${col.label} (${word})`, type: 'Numeric', widgetOptions: COUNTING.has(agg) ? null : col.widgetOptions };
+    });
+    return [[{ id: '#name', label: groupCol.label, type: 'Text' }, { id: '#rows', label: tr('Rows'), type: 'Int' }, ...figures],
+      groups.map((g) => ({ '#name': g.name, '#rows': g.rows.length, ...g.figures }))];
+  }
+
+  const table = el('table', { class: 'ap-livetable__table' + (canFold() ? ' has-folds' : show === 'totals' ? ' is-summary' : '') }, [el('thead', {}, [theadRow]), tbody, tfoot]);
   const card = el('div', { class: 'ap-card ap-livetable', dataset: { blockId: block.id } }, [
     reportHead,
     (c.title || searchInput || printBtn) ? el('div', { class: 'ap-livetable__head' + (c.title ? '' : ' is-untitled') }, [

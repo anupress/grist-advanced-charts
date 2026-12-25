@@ -53,6 +53,9 @@ const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
 // data: URIs only for raster images. SVG is excluded on purpose — an SVG data URI can carry script.
 const SAFE_DATA_IMG = /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i;
 
+// An address on the web, as opposed to a mail address, a phone number or a place on this page.
+export const isWebAddress = (value) => /^(https?:)?\/\//i.test(String(value || '').trim());
+
 // Control characters are stripped before testing because the parser has already decoded entities:
 // `java&#9;script:` arrives here as a real tab inside the scheme, which browsers still honour. The
 // allowlist would reject that anyway by failing to match — this just keeps the check about the URL
@@ -65,6 +68,13 @@ export function urlOk(value, isImage) {
   if (!scheme) return true;                       // relative reference — nothing to escalate to
   return ALLOWED_SCHEMES.has(scheme[1].toLowerCase());
 }
+
+/**
+ * A picture for an <img> the widget draws itself (a label). A browser shows an SVG there and runs
+ * nothing in it, nor loads anything for it, so one is as safe as a PNG. In HTML that somebody typed it
+ * stays out, as above.
+ */
+export const pictureOk = (value) => /^data:image\/svg\+xml[;,]/i.test(String(value || '').trim()) || urlOk(value, true);
 
 // Inline styles are kept but reduced to presentational properties. Layout/position properties are
 // excluded because a fixed, full-viewport element could sit invisibly over the real page and turn
@@ -110,6 +120,8 @@ function scrubElement(elm) {
       if (cleaned) elm.setAttribute('style', cleaned); else elm.removeAttribute('style');
     }
   }
+  // Without a target the page would load inside the widget's own frame, where most sites refuse to show.
+  if (tag === 'a' && !elm.getAttribute('target') && isWebAddress(elm.getAttribute('href'))) elm.setAttribute('target', '_blank');
   // A link opening a new tab gets the opener severed, so the destination can't navigate us.
   if (tag === 'a' && elm.getAttribute('target')) elm.setAttribute('rel', 'noopener noreferrer');
 }

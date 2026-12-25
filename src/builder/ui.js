@@ -2,7 +2,7 @@
 
 import { el, uid, debounce } from '../util.js';
 import { icon, allIconNames, searchIcons } from '../assets/icons.js';
-import { pickImage, readFileAsDataURL } from './imageutil.js';
+import { pickImage, pictureOf } from './imageutil.js';
 import { getMediaLibrary, addMediaAsset } from './media.js';
 import { peekTable, hidePeek } from './table-peek.js';
 import { THEME_COLORS } from '../theme/apply.js';
@@ -109,15 +109,17 @@ export function pairsInput(map, onChange, opts = {}) {
   }, { ...opts, textarea: true });
 }
 
+// An entry with `options` of its own is a named group of choices.
 export function selectInput(options, value, onChange) {
-  const opts = options.map((o) => el('option', { value: o.value, text: o.label, selected: String(o.value) === String(value) }));
+  const one = (o) => el('option', { value: o.value, text: o.label, selected: String(o.value) === String(value) });
+  const opts = options.map((o) => (o.options ? el('optgroup', { label: o.label }, o.options.map(one)) : one(o)));
   // A saved value that isn't among the options (a template block naming a table this document
   // doesn't have, a column since renamed in Grist) would otherwise leave nothing selected — and a
   // <select> with no selection displays its *first* option, so the field looks set to something it
   // isn't and closing the editor silently keeps the broken value. Surface it as its own entry so
   // the mismatch is visible and picking a real option is an obvious, deliberate act.
   const hasValue = value !== null && value !== undefined && value !== '';
-  if (hasValue && !options.some((o) => String(o.value) === String(value))) {
+  if (hasValue && !options.flatMap((o) => o.options || o).some((o) => String(o.value) === String(value))) {
     opts.unshift(el('option', { value: String(value), text: tr('{value} — not in this document', { value: value }), selected: true }));
   }
   const sel = el('select', { class: 'ap-select' }, opts);
@@ -367,7 +369,8 @@ export function iconPickerField(site, config, onChange) {
 
   const up = el('button', { class: 'ap-btn ap-btn--soft ap-btn--sm', type: 'button' }, [icon('plus'), tr('Upload your own')]);
   up.addEventListener('click', () => pickImage(async (f) => {
-    const data = await readFileAsDataURL(f, 128);
+    const data = await pictureOf(f, 128);
+    if (!data) return;
     addMediaAsset(site, data);
     config.iconData = data; search.value = ''; draw(); onChange();
   }));

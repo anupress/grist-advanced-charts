@@ -3,7 +3,7 @@
 
 import { el, rowLabel, showCell } from '../util.js';
 import { icon } from '../assets/icons.js';
-import { normalizeFree, sheetPlan, labelsFor, sortRows, num, PRINT_MAX } from '../free/model.js';
+import { normalizeFree, namesIn, placeInRun, sheetPlan, labelsFor, sortRows, num, PRINT_MAX } from '../free/model.js';
 import { drawPage, fitPages, pageValues } from '../free/draw.js';
 import { layOut, settle, problemsIn, printHost } from '../print/free-print.js';
 import { mountAttachmentImages } from './media-mount.js';
@@ -42,8 +42,10 @@ export function renderFree(block, ctx) {
   let at = Math.max(0, rows.findIndex((r) => r && r.id === places.get(block.id)));
   const frame = el('div', { class: 'ap-free__frame', style: { width: `min(100%, ${free.w}mm)`, aspectRatio: `${free.w} / ${free.h}`, '--ap-free-w': free.w + 'mm' } });
   const stage = el('div', { class: 'ap-free__stage' }, [frame]);
+  // A page shows the numbers it is printed with, also where rows come several times. A printout takes each once.
+  const place = () => ({ ...placeInRun(rows, at, free.copiesColumn), ...(ctx.sheet ? { n: at, total: rows.length } : {}) });
   const draw = () => {
-    frame.replaceChildren(drawPage(free, { provider, columns, row: rows[at], values: pageValues(rows[at], columns, { base, n: at, total: rows.length }) }));
+    frame.replaceChildren(drawPage(free, { provider, columns, row: rows[at], values: pageValues(rows[at], columns, { base, provider, items: free.items, ...place() }) }));
   };
   draw();
   if (ctx.sheet) { root.append(stage); return root; }
@@ -62,7 +64,7 @@ export function renderFree(block, ctx) {
     at = Math.min(rows.length - 1, Math.max(0, n));
     if (rows[at]) places.set(block.id, rows[at].id);
     box.value = String(at + 1); back.disabled = at === 0; next.disabled = at === rows.length - 1;
-    draw(); fitPages(frame); mountAttachmentImages(frame);
+    draw(); fitPages(frame); mountAttachmentImages(frame); sayOne();
   };
   const step = (ic, title, by) => el('button', { class: 'ap-btn ap-btn--icon ap-btn--sm', type: 'button', title, 'aria-label': title, onClick: () => go(at + by) }, [icon(ic)]);
   const back = step('arrowLeft', tr('Previous row'), -1), next = step('arrowRight', tr('Next row'), 1);
@@ -70,11 +72,14 @@ export function renderFree(block, ctx) {
   box.addEventListener('change', () => go(num(box.value, at + 1) - 1));
 
   const notice = el('div', { class: 'ap-free__notice', role: 'status', hidden: true });
-  const print = async (btn, which, copies) => {
+  // "Parcel 1 of 3" comes in threes: such a page is printed with its copies. Any other one is printed once.
+  const counted = !!free.copiesColumn && namesIn(free.items).some((n) => n === 'copy' || n === 'copies');
+  const times = () => (counted ? place().copies : 1);
+  const print = async (btn, which, one) => {
     const label = btn.lastElementChild, was = label.textContent;
     btn.disabled = true; label.textContent = tr('Preparing…'); notice.hidden = true;
-    const run = layOut({ free, provider, columns, rows: which, base, start: num(start.value, 1), copies, ...(copies ? {} : { from: at, of: rows.length }) });   // one page keeps the number it shows
-    try { await settle(run.host); } finally { btn.disabled = false; label.textContent = was; }
+    const run = layOut({ free, provider, columns, rows: which, base, start: num(start.value, 1), copies: !one || times() > 1, ...(one ? { from: place().n, of: place().total } : {}) });   // one page keeps the number it shows
+    try { await settle(run.host); } finally { btn.disabled = false; label.textContent = was; sayOne(); }
     const bad = problemsIn(run.host);
     if (!bad.length) { printHost(run); return; }
     // Asked before the paper is used, not found on it.
@@ -91,12 +96,19 @@ export function renderFree(block, ctx) {
         el('button', { type: 'button', class: 'ap-btn ap-btn--sm ap-btn--ghost', text: tr('Cancel'), onClick: close })]));
     notice.hidden = false;
   };
-  const printBtn = (text, title, which, copies = true) => {
+  const printBtn = (text, title, which, one = false) => {
     const b = el('button', { type: 'button', class: 'ap-btn ap-btn--soft ap-btn--sm', title }, [icon('download'), el('span', { text })]);
-    b.addEventListener('click', () => print(b, which(), copies));
+    b.addEventListener('click', () => print(b, which(), one));
     return b;
   };
   const many = rows.length > 1 || all > 1;
+  const oneBtn = many && (rows.length > 1 || !counted) ? printBtn('', '', () => [rows[at]], true) : null;
+  function sayOne() {
+    if (!oneBtn) return;
+    oneBtn.lastElementChild.textContent = times() > 1 ? tr('Print this one × {count}', { count: times() }) : tr('Print this one');
+    oneBtn.title = times() > 1 ? tr('Prints every copy of the page you see') : tr('Prints the page you see, once');
+  }
+  sayOne();
   const sheets = plan ? Math.ceil(Math.min(all, PRINT_MAX) / plan.per) : 0;
   const allText = all > PRINT_MAX ? tr('Print the first {count}', { count: PRINT_MAX }) : tr('Print all {count}', { count: all });
   root.append(
@@ -106,7 +118,7 @@ export function renderFree(block, ctx) {
       el('div', { class: 'ap-free__print' }, [
         plan ? el('label', { class: 'ap-free__start' }, [el('span', { text: tr('Start at label') }), start, el('span', { text: tr('of {count}', { count: plan.per }) })]) : null,
         count ? el('label', { class: 'ap-free__start' }, [el('span', { text: tr('Copies') }), count]) : null,
-        many ? printBtn(tr('Print this one'), tr('Prints the page you see, once'), () => [rows[at]], false) : printBtn(tr('Print'), '', () => (count ? Array(Math.floor(num(count.value, 1, 1, PRINT_MAX))).fill(null) : rows), !!count),
+        many ? oneBtn : printBtn(tr('Print'), '', () => (count ? Array(Math.floor(num(count.value, 1, 1, PRINT_MAX))).fill(null) : rows), !!count),
         many && all > 0 ? printBtn(allText, plan ? trn('On {count} sheet', 'On {count} sheets', sheets) : tr('One page per label'), () => rows) : null,
       ]),
     ]),

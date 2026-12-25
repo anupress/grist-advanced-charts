@@ -3,6 +3,92 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.27.0 — Charts from several columns, grouped tables, a text editor with buttons
+
+Four wishes from the Grist community forum.
+
+- **Charts from several columns.** A table with a column for each year, month or question can now be drawn with
+  those columns along the axis, as lines, bars, areas or a radar. Pick the columns under **Values**, then choose
+  **The value columns** under **Along the axis**. Each row, or each group of rows, is a line or a shape of its own.
+- **Running totals, and stacks stretched to 100%.** Two switches in the chart settings, for the turnover so far
+  this year and for comparing shares.
+- **Data table: groups to fold.** Under **Groups and totals** choose a column. Each of its values becomes a
+  heading with its rows below, and a date can be grouped by week, month, quarter or year. Readers fold a group
+  with a click, or all of them at once. The page can open with the groups folded, or show the groups only.
+- **Data table: totals.** A sum, an average, a count and more for any column, in every group and at the end.
+  They follow the search and the slicers. A group that goes on over a page of the table has its heading again.
+  On paper every group is open.
+- **Data table: colors by value.** Late payments red, low stock yellow. The color goes with the value, however
+  the rows are sorted. Choices can show the colors they have in Grist.
+- **Text block: buttons instead of HTML.** Bold, headings, lists, alignment, links and column values, written
+  the way they will look. Text from Word or Google Docs keeps its headings, lists and bold words when you paste
+  it. The HTML is one click away, and a text you do not touch stays exactly as it was.
+- **DataMatrix codes**, the small square code on parts and medicine packs. Choose it in the QR code block, or
+  for a code on a label. Scanners read it, a phone often needs a scanner app for it.
+- **Fixed: a table sorted from large to small began with the rows where that column is empty.** They come last
+  now, in both directions.
+- **Fixed: a reader's search, sorting and page were lost** whenever somebody changed the data in Grist.
+- **Fixed: highlighted cells of a printed table** could lose their color, or print with dark ink on a dark color.
+- **Fixed: names around a radar chart were cut off in a narrow card.** The chart makes room for them, and long
+  names go on two or three lines.
+- **Fixed: in a narrow widget "Save & Publish" was outside the window** while editing. The bar uses icons there
+  and takes a second line if it needs one.
+- **Fixed: names under small codes broke in the middle of a word**, although there was room beside them.
+- **Fixed: links that opened inside the widget.** With **Open in a new tab** switched off, a button, icon, picture or
+  price plan loaded its page in the frame of the widget, where most sites refuse to show. It opens in the same
+  browser tab now. Web links in the footer, and those typed in HTML without a target, open a new tab.
+- **What changes on your pages.** A chart with several values names them by the label of their column in Grist,
+  not by its ID. A radar in a narrow card may be a little smaller. Everything else looks the same until you use
+  one of the new settings. A link that is not to open a new tab now leaves Grist for its page, and the browser's
+  back button brings you back.
+
+## 3.26.0 — By month, moving periods, and labels that know the customer
+
+Found by using the widget the way a small shop would: two years of its sales on a dashboard, and fourteen
+labels, letters and lists to print.
+
+- **Charts and breakdowns by week, month, quarter or year.** Choose a date column, then **Group … by**. Two
+  years of sales were 651 thin bars, one per day; now they are 24 months. A month without a sale keeps its
+  place, and a breakdown with more months than it may show keeps the latest ones.
+- **Rows to use can move with the calendar.** Under **Rows to use**, a date column offers **Today, this
+  month…**: this week, last quarter, the last 30 days, before today and more. The panel says which days that
+  means today. A stat card with such a period compares it with the one before, on the 25th of December with
+  the 1st to the 25th of November.
+- **More than one condition** in **Rows to use**, for example due before today, and not paid. A condition can
+  also ask for rows where a column is empty, or filled in.
+- **Lower is better**, a switch on the stat card. For open invoices or returns a fall is then green and a rise
+  red.
+- **Labels: the columns of a linked row.** On the label of an order, `%Customer.Street` prints the street of its
+  customer. It works in texts, codes, pictures and conditions, and in the designer a reference column opens to
+  show its columns. Text blocks that follow a row know it too.
+- **Labels: Parcel 1 of 3.** When a column says how many copies a row gets, `%copy` and `%copies` count them.
+- **Labels: bold words from the table.** With **Bold where the table says \*\*word\*\*** switched on, a text prints
+  the marked words of a column in bold, the allergens in a list of ingredients for example. You can also set
+  the smallest size a text may shrink to.
+- **Fixed: the trend line on a stat card.** A narrow card cut off the newest days, a wide one ended before its
+  edge. Now the line runs from edge to edge.
+- **Fixed: logos sent as SVG or WebP got a black background** when they had to be made smaller. An SVG stays an
+  SVG now, sharp at any size, and shows on labels too. A file that is no picture says so.
+- **Fixed: numbers in QR codes and barcodes.** Order 1042 from a number column was written into the code as
+  1,042, and an EAN from a number column did not work at all.
+- **Fixed: Repeat in a printout did nothing for a table no block reads**, for example on a page that has only a
+  QR code with `%Tag`. Now the table is loaded when you choose it.
+- **Fixed: the chart wizard and the Slicer editor stayed empty in a narrow widget**, half a Grist page for example,
+  for a table no block reads yet. The wizard showed no preview, the editor no choices to start with.
+- **Fixed: a linked row without a name showed its number.** A customer nobody had named yet was called 12, on
+  labels as well. Its cell is empty now, and a chart calls the group (blank).
+- **Fixed: Distinct count and Count values counted empty cells.** In a column of tags, Distinct count now counts
+  each tag.
+- **Fixed: "+0%" was green.** No change is grey.
+- **Fixed: a fall was not red in most themes.** It took one of the theme's chart colours, which is green in
+  Forest, Midnight and Nordic, like a rise. A fall is red in every theme now (vermilion in Accessible), and so is an
+  error message.
+- **Fixed: the groups of a scatter chart** are named after the linked row, not after its number.
+- **What changes on your pages.** A card that counts different values may show a smaller number, because empty
+  cells are left out. Rows without a name read (blank) in a chart, a breakdown and a slicer. Trend lines reach
+  both edges of their card, a change of 0% is grey, and a fall is red in every theme. Everything else looks the
+  same until you use one of the new settings.
+
 ## 3.25.0 — Labels and forms, to the millimetre
 
 Asked for on the Grist community forum, by someone who prints product manuals and labels.

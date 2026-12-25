@@ -44,6 +44,9 @@ const near = (name, got, want, by = 0.02) => ok(`${name}: ${got} is not ${want}`
   const rows = [{ id: 1, N: 2 }, { id: 2, N: 0 }, { id: 3, N: 1 }, { id: 4, N: null }, { id: 5, N: -3 }];
   eq('each row once', M.labelsFor(rows, null).labels.map((r) => r.id), [1, 2, 3, 4, 5]);
   eq('as often as the copies column says', M.labelsFor(rows, 'N').labels.map((r) => r.id), [1, 1, 3]);
+  eq('each says which copy it is, of how many', M.labelsFor(rows, 'N').nth, [[1, 2], [2, 2], [1, 1]]);
+  eq('before it is printed, a page shows the number it will have', [0, 2].map((at) => M.placeInRun(rows, at, 'N')), [{ n: 0, total: 3, copy: 1, copies: 2 }, { n: 2, total: 3, copy: 1, copies: 1 }]);
+  eq('...without copies its place in the rows, and alone it is the only one', [M.placeInRun(rows, 3, null), M.placeInRun([], 0, 'N')], [{ n: 3, total: 5, copy: 1, copies: 1 }, { n: 0, total: 1, copy: 1, copies: 1 }]);
   const many = M.labelsFor([{ id: 1, N: 5000 }], 'N', 10);
   eq('never more than the cap, and the rest is counted', [many.labels.length, many.all], [10, 5000]);
   const plan = M.sheetPlan(100, 60, { w: 210, h: 297, cols: 2, rows: 2 });
@@ -101,6 +104,16 @@ const near = (name, got, want, by = 0.02) => ok(`${name}: ${got} is not ${want}`
   eq('lines whose columns are empty go, others stay', M.dropEmptyLines('Phone: %Phone\n%Mail %City\n\nThe end', v), '%Mail %City\n\nThe end');
   eq('bold that starts in such a line still starts', M.dropEmptyLines('**%Phone\n%City**', v), '**%City**');
   eq('a word that is no column', M.strayTokens('%Name %Nmae 100% 5%25', v), ['Nmae']);
+  // through a reference: "%Customer.Street" is one name when the values have it
+  const c = { ...v, Customer: 'Ada', 'Customer.Street': 'Hof 1', 'Customer.Zip': '', 'Customer.City': '' };
+  eq('the street of the customer', M.textParts('%Customer.Street, %Customer.Thanks %Name.', c).map((p) => p.text).join(''), 'Hof 1, Ada.Thanks Pump **X**.');
+  eq('its empty lines go too', M.dropEmptyLines('%Customer\n%Customer.Street\n%Customer.Zip %Customer.City', c), '%Customer\n%Customer.Street');
+  eq('a column the other table does not have is said, after a reference only', [M.strayTokens('%Customer.Stret %Name.Stret %Customer.\n%Customer.2', c, ['Customer']), M.strayTokens('%Customr.Street', c, ['Customer'])], [['Customer.Stret'], ['Customr']]);
+  eq('stars in a value count when asked for', M.textParts('Contains: %List', { List: 'sugar, **WHEAT** flour, **MILK**' }, { stars: true }), [{ text: 'Contains: sugar, ', bold: false }, { text: 'WHEAT', bold: true }, { text: ' flour, ', bold: false }, { text: 'MILK', bold: true }]);
+  eq('...an odd one stays, and bold ends with its value', M.textParts('%A %B', { A: '**x** ** y', B: 'z' }, { stars: true }), [{ text: 'x', bold: true }, { text: ' ** y z', bold: false }]);
+  eq('...inside a bold part everything is bold', M.textParts('**%A!**', { A: 'a **b**' }, { stars: true }).map((p) => p.bold), [true, true, true]);
+  eq('the names a layout uses', M.namesIn([{ text: '%Customer.Street %copy' }, { kind: 'image', column: 'Product.Photo' }]), ['Customer.Street', 'copy', 'Product.Photo']);
+  eq('...and of its own table', M.usedColumns([{ text: '%Customer.Street %copy of %copies' }, { kind: 'image', column: 'Product.Photo' }]), ['Customer', 'Product']);
   eq('the columns a layout names', M.usedColumns([{ text: '%Name on %today' }, { value: 'https://x/%SKU' }, { column: 'Photo' }, { on: { column: 'Done' }, when: { column: 'Name' } }]), ['Name', 'SKU', 'Photo', 'Done']);
 }
 
@@ -129,6 +142,8 @@ const near = (name, got, want, by = 0.02) => ok(`${name}: ${got} is not ${want}`
     eq(kind + ' comes back as it was saved', M.normalizeItem(JSON.parse(JSON.stringify(M.slimItem(i)))), i);
     ok(kind + ' fits on a small page', (() => { const n = M.newItem(kind, { w: 40, h: 20 }); return n.w <= 40 && n.h <= 20; })());
   }
+  const small = M.slimItem(M.normalizeItem({ id: 'a', kind: 'text', least: 6.6, stars: true }));
+  eq('a smallest size and stars are kept', [small.least, small.stars, M.normalizeItem({ kind: 'table', least: '6,5' }).least, M.normalizeItem({ kind: 'text' }).least], [6.6, true, 6.5, null]);
   eq('a plain element is saved in a few words', M.slimItem(M.normalizeItem({ id: 'a', kind: 'text', text: 'Hi', x: 1, y: 2, w: 3, h: 4 })), { id: 'a', kind: 'text', x: 1, y: 2, w: 3, h: 4, text: 'Hi' });
 
   const cols = [{ id: 'Photo', type: 'Attachments' }, { id: 'Price', type: 'Numeric' }, { id: 'Name', label: 'Product', type: 'Text' }, { id: 'SKU', type: 'Text' }];

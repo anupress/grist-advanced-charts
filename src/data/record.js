@@ -8,25 +8,71 @@
 // Asked for on the Grist community forum (December 2026) by someone who writes product manuals:
 // the parent record's values in the text, and its child tables beside them.
 
-import { clone, interpolate, escapeHtml, formatCellValue, showCell } from '../util.js';
+import { clone, interpolate, escapeHtml, formatCellValue, showCell, isStructuredType } from '../util.js';
+import { columnsAcross } from '../charts/catalog.js';
 import { flattenBlocks } from './grid.js';
 import { cellValues, activeSlicers, filteredProvider, getSelection, slicerKey } from './slicer.js';
 
-// A date in the format of its Grist column. The cell's own YYYY-MM-DD goes along for the codes: a QR code
-// or a barcode keeps saying what it said when it was printed.
-class ShownDate extends String {
-  constructor(shown, cell) { super(shown); this.cell = cell; }
+// A value that reads otherwise than its cell: a date in the format of its column, a number with its
+// separators. The cell's own goes along for the codes. A QR code keeps saying a date the way it did when
+// it was printed, and the link to order 1042 says 1042: until 3.26.0 it said 1,042.
+class Shown extends String {
+  constructor(shown, cell, styled) { super(shown); this.cell = cell; this.styled = !!styled; }
 }
-/** The values as a code needs them: a date as the cell holds it. */
-export const forCodes = (vars) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v instanceof ShownDate ? v.cell : v]));
+/**
+ * The values as a code needs them: a date as the cell holds it, a number bare. With `styled`, a column
+ * that has a number format of its own keeps it: a QR code may well say "€1,234.50", a barcode never.
+ */
+export const forCodes = (vars, { styled = false } = {}) => Object.fromEntries(Object.entries(vars)
+  .map(([k, v]) => [k, v instanceof Shown && !(styled && v.styled) ? v.cell : v]));
 
-/** A row as its cells read: a reference by the name it shows, a date in the format of its column. */
-export function displayRow(row, columns) {
+function shownCell(value, col) {
+  const cell = formatCellValue(value, col), shown = showCell(value, col);
+  if (typeof value === 'number' && !isStructuredType(col.type) && !/^(Date|Bool)/i.test(col.type || '')) {
+    return shown === String(value) ? shown : new Shown(shown, String(value), col.widgetOptions?.numMode);
+  }
+  return shown === cell ? cell : new Shown(shown, cell);
+}
+
+const rowsById = new WeakMap();
+function rowById(rows, id) {
+  let map = rowsById.get(rows);
+  if (!map || map.size !== rows.length) rowsById.set(rows, map = new Map(rows.map((r) => [String(r.id), r])));
+  return map.get(String(id));
+}
+
+/**
+ * One step on through a row's references: for a column Customer, "Customer.Street" is the Street of the
+ * customer it points at. Gives { name, table, col, rows } per name, with the rows pointed at (several
+ * for a list of references, none for an empty cell or no row at all). `only` is a Set of the names
+ * wanted: a thousand labels would otherwise format every cell of every customer.
+ */
+export function linkedCells(row, columns, provider, only = null) {
+  const whole = provider.baseProvider || provider, out = [];   // a slicer on the customers does not blank an address
+  for (const ref of columns || []) {
+    if (!ref.refTable) continue;
+    const there = (whole.columns(ref.refTable) || []).filter((c) => !only || only.has(`${ref.id}.${c.id}`));
+    if (!there.length) continue;
+    const all = whole.records(ref.refTable) || [];
+    const rows = cellValues(row?.[ref.id]).map((id) => rowById(all, id)).filter(Boolean);
+    for (const col of there) out.push({ name: `${ref.id}.${col.id}`, table: ref.refTable, col, rows });
+  }
+  return out;
+}
+
+/** The names of that kind a text or a saved block uses. */
+export const linkedNames = (text) => new Set([...String(text).matchAll(/%(\w+\.\w+)/g)].map((m) => m[1]));
+
+/**
+ * A row as its cells read: a reference by the name it shows, a date in the format of its column. With a
+ * provider also what its references lead to, as linkedCells names it.
+ */
+export function displayRow(row, columns, provider = null, only = null) {
   const out = { ...row };
-  for (const col of columns || []) {
-    if (!(col.id in row) || col.id === 'id') continue;
-    const cell = formatCellValue(row[col.id], col), shown = showCell(row[col.id], col);
-    out[col.id] = shown === cell ? cell : new ShownDate(shown, cell);
+  for (const col of columns || []) if (col.id in row && col.id !== 'id') out[col.id] = shownCell(row[col.id], col);
+  if (provider) for (const { name, col, rows } of linkedCells(row, columns, provider, only)) {
+    const said = rows.map((r) => shownCell(r[col.id], col));
+    out[name] = said.length === 1 ? said[0] : said.map(String).filter((s) => s.trim()).join(', ');
   }
   return out;
 }
@@ -69,7 +115,7 @@ export function bindTokens(block, vars) {
     set('html', Object.fromEntries(Object.entries(say).map(([k, v]) => [k, asHtml(String(v))])));
   } else if (b.type === 'qrcode') {
     set('caption', say);
-    if (c.mode !== 'data') set('text', forCodes(vars));
+    if (c.mode !== 'data') set('text', forCodes(vars, { styled: true }));
   } else if (b.type === 'barcode') {
     set('value', forCodes(vars));
     set('caption', say);
@@ -109,8 +155,10 @@ export function linkPredicate(provider, source, row, table) {
 }
 
 // The data blocks that show only the record's own row from the record's table. A chart, map or
-// calendar of that table is about the whole table, and means the same beside every copy.
-export const OWN_ROW = new Set(['livetable', 'stat', 'progress']);
+// calendar of that table is about the whole table, and means the same beside every copy. A chart made
+// of the row's own columns is about the row: a student's scores, not everybody's (3.27.0).
+const OWN_ROW = new Set(['livetable', 'stat', 'progress']);
+export const ownsRow = (block) => OWN_ROW.has(block?.type) || (block?.type === 'chart' && !block.config?.dims?.length && columnsAcross(block.config));
 
 /**
  * A provider that reads each linked table as this record's rows only. Tables not linked to the
@@ -156,14 +204,14 @@ export function slicerRecords(tab, provider) {
   return out.map((x) => ({ ...x, columns: provider.columns(x.table) || [] }));
 }
 
-/** The %Column values of a page: from the first slicer whose table names each column. */
+/** The %Column and %Column.Other values of a page: from the first slicer whose table names each column. */
 export function pageVars(tab, provider) {
   const vars = {};
   for (const { row, columns } of slicerRecords(tab, provider)) {
-    const shown = row ? displayRow(row, columns) : null;
-    for (const c of columns) {
-      if (shown && vars[c.id] == null) vars[c.id] = shown[c.id] ?? '';
-      else if (!(c.id in vars)) vars[c.id] = null;
+    const shown = row ? displayRow(row, columns, provider) : null;
+    for (const name of [...columns.map((c) => c.id), ...linkedCells(null, columns, provider).map((x) => x.name)]) {
+      if (shown && vars[name] == null) vars[name] = shown[name] ?? '';
+      else if (!(name in vars)) vars[name] = null;
     }
     if (shown && vars.id == null) vars.id = String(row.id);
   }

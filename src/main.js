@@ -14,6 +14,9 @@ import { TEMPLATES } from './data/templates/index.js';
 import { TEMPLATE_SAMPLE_DATA } from './data/templates/sample-data.js';
 import { renderSite } from './render/site.js';
 import { setRememberScope, applyFollow } from './data/slicer.js';
+import { flattenBlocks } from './data/grid.js';
+import { movesWithToday } from './data/own-rows.js';
+import { todayHere } from './stats/periods.js';
 import { showConsent } from './consent/modal.js';
 import { VERSION } from './version.js';
 import { announceUpdate } from './update-notice.js';
@@ -56,15 +59,27 @@ async function liveRedraw() {
   liveBusy = true;
   try {
     const changed = await app.provider.refreshCached();
-    if (changed && !editing) {
-      const scroller = root.closest('.ap-scroll') || document.scrollingElement || document.documentElement;
-      const y = scroller.scrollTop;
-      renderView();
-      scroller.scrollTop = y;
-    }
+    if (changed && !editing) redrawInPlace();
   } catch (e) { console.warn('[ANUPRESS] live update failed', e); }
   finally { liveBusy = false; }
 }
+
+function redrawInPlace() {
+  const scroller = root.closest('.ap-scroll') || document.scrollingElement || document.documentElement;
+  const y = scroller.scrollTop;
+  renderView();
+  scroller.scrollTop = y;
+}
+
+// "This month" and "before today" are worked out when a block is drawn. A dashboard left open on the
+// office wall is drawn again once the date has changed, if anything on it goes by today.
+let drawnOn = todayHere();
+setInterval(() => {
+  if (drawnOn === todayHere() || editing) return;
+  if (document.querySelector('.ap-layout, .ap-drawer, .ap-calendar__popover:not([hidden])')) return;
+  drawnOn = todayHere();
+  if ((app.config.tabs || []).some((tab) => flattenBlocks(tab.blocks).some(movesWithToday))) redrawInPlace();
+}, 60000);
 
 // A slicer set to follow Grist's selected row takes its value when the selection moves, and the page
 // is redrawn where it is. Waits, like a live change, while a printout or the editor is open.
@@ -78,11 +93,7 @@ function followSelection() {
   if (document.querySelector('.ap-layout, .ap-drawer, .ap-calendar__popover:not([hidden])')) { followTimer = setTimeout(followSelection, 1000); return; }
   let changed = false;
   for (const tab of app.config.tabs || []) if (applyFollow(tab, bridge.selectedRow(), app.provider)) changed = true;
-  if (!changed) return;
-  const scroller = root.closest('.ap-scroll') || document.scrollingElement || document.documentElement;
-  const y = scroller.scrollTop;
-  renderView();
-  scroller.scrollTop = y;
+  if (changed) redrawInPlace();
 }
 
 async function boot() {
@@ -113,7 +124,7 @@ async function boot() {
         app.config = saved;
         const gp = new GristProvider();
         await gp.init();
-        await gp.prime(tablesInConfig(saved));
+        await gp.prime(tablesInConfig(saved, gp));
         if (gp.tables().length) { app.provider = gp; app.live = true; }
       }
     } catch (e) { console.warn('[ANUPRESS] boot view-mode load failed', e); }
@@ -171,6 +182,7 @@ function renderView(tabId) {
 }
 
 function drawView() {
+  drawnOn = todayHere();
   // A viewer's own light/dark choice (if any) overrides the saved site mode.
   let saved = null;
   try { saved = localStorage.getItem('apMode'); } catch {}
@@ -203,7 +215,7 @@ function drawView() {
     // table made since the page opened. Only offered on a live document — in demo mode there is
     // nothing behind the bundled data to re-read.
     onRefresh: app.live ? async () => {
-      const tables = tablesInConfig(app.config);
+      const tables = tablesInConfig(app.config, app.provider);
       try {
         // reload(), not invalidate()+prime(): the latter replaces rows only, so a column added or
         // renamed in Grist — or a whole new table — stayed invisible. Refresh exists precisely to
@@ -253,7 +265,7 @@ async function startEdit() {
         if (gp.tables().length) {
           // Map the default site onto the user's first real table if we were on demo data.
           if (!app.live) app.config = adaptConfigToTable(app.config, gp);
-          await gp.prime(tablesInConfig(app.config));
+          await gp.prime(tablesInConfig(app.config, gp));
           provider = gp; live = true;
         } else {
           toast(tr('No data tables found — add a table in Grist, then reopen Edit.'), 'err');
@@ -291,7 +303,7 @@ async function startEdit() {
           if (!id) { toast(tr('Could not create the dashboard. Opening the current one instead.'), 'err'); }
           else { await bridge.setDashboard(id); app.config = cfg; }
         }
-        try { await provider.prime?.(tablesInConfig(app.config)); } catch (e) { console.warn('[ANUPRESS] could not load the dashboard\'s tables', e); }
+        try { await provider.prime?.(tablesInConfig(app.config, provider)); } catch (e) { console.warn('[ANUPRESS] could not load the dashboard\'s tables', e); }
       } else {
         // One dashboard and it is empty: nothing to ask. Record the choice so it is never asked.
         await bridge.setDashboard(bridge.currentDashboard());

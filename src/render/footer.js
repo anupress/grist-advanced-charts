@@ -1,7 +1,7 @@
 // Basic site footer: free text + in-page links on the left, and the (always-on) ANUPRESS
 // credit pinned to the right. The credit cannot be disabled.
 
-import { el } from '../util.js';
+import { el, linkTarget } from '../util.js';
 import { brandLogo } from '../assets/icons.js';
 
 import { tr, trn } from '../i18n.js';
@@ -10,7 +10,8 @@ export function buildFooter(config, opts = {}) {
   const links = el('div', { class: 'ap-footer__links' },
     (f.links || []).map((l) =>
       el('a', { href: l.tab ? '#' : (l.href || '#'), text: l.label,
-        onClick: (e) => { if (l.tab) { e.preventDefault(); opts.onNav?.(l.tab); } } })));
+        ...(!l.tab && linkTarget(l.href) ? { target: '_blank', rel: 'noopener' } : {}),
+        onClick: (e) => { if (l.tab || opts.editing) e.preventDefault(); if (l.tab) opts.onNav?.(l.tab); } })));
 
   const credit = el('a', { class: 'ap-footer__credit', href: 'https://anupress.com', target: '_blank', rel: 'noopener',
     title: tr('Built with ANUPRESS'), onClick: (e) => e.stopPropagation() }, [

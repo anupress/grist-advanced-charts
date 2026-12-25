@@ -48,8 +48,9 @@ export const PALETTES = [
   // being distinguishable under deuteranopia, protanopia and tritanopia rather than for being
   // pretty — the option to reach for when a dashboard is going in front of an audience you cannot
   // ask. Black is dropped from the series (it reads as a missing slice on a chart) and the eighth
-  // slot takes a reddish purple instead.
-  { id: 'access',   name: tr('Accessible'), primary: '#0072b2', accent: '#d55e00', series: ['#0072b2','#d55e00','#009e73','#cc79a7','#e69f00','#56b4e9','#8b5a00','#7b3294'] },
+  // slot takes a reddish purple instead. What got worse is vermilion here: red beside the green of a
+  // rise is the pair these readers cannot tell apart.
+  { id: 'access',   name: tr('Accessible'), primary: '#0072b2', accent: '#d55e00', series: ['#0072b2','#d55e00','#009e73','#cc79a7','#e69f00','#56b4e9','#8b5a00','#7b3294'], bad: '#d55e00' },
 ];
 
 export const FONT_PAIRS = [

@@ -9,6 +9,7 @@ import { peekTable, hidePeek } from './table-peek.js';
 import { evaluateTypes, isMeasure, isTemporal, isDimension } from '../charts/recommend.js';
 import { getChartType, CHART_TYPES } from '../charts/catalog.js';
 import { renderChart } from '../charts/echarts-adapter.js';
+import { fittingPeriod, unitWord } from '../stats/periods.js';
 
 import { tr, trn } from '../i18n.js';
 // A single wizard state, held in closure.
@@ -20,7 +21,9 @@ export function openGuidedWizard({ provider, onCreate }) {
     yCol: null,            // measure column id (null → just count rows)
     chartType: null,       // set on step 4, editable
   };
+  let lastStep = null;     // step 4 as drawn: by the time its rows are here the wizard may be closed
   render();
+  loadRows(state.table);
 
   function render() {
     openDrawer({
@@ -28,6 +31,14 @@ export function openGuidedWizard({ provider, onCreate }) {
       body: [stepIndicator(), stepBody()],
       footer: stepFooter(),
     });
+  }
+
+  // A dashboard only loads the tables its blocks read. Hovering loads this one too, for its snapshot, but a
+  // widget in half a Grist page has no room for that: the preview stayed empty there (3.26.0).
+  async function loadRows(table) {
+    if (!table || !provider.isLive || provider.records(table).length) return;
+    try { await provider.prime([table]); } catch { return; }
+    if (state.table === table && lastStep?.isConnected && lastStep.closest('.is-open')) render();
   }
 
   function stepIndicator() {
@@ -70,7 +81,7 @@ export function openGuidedWizard({ provider, onCreate }) {
       el('div', { class: 'ap-wiz-list' }, tables.map((t) => {
         const cols = provider.columns(t.id);
         const item = el('button', { class: 'ap-wiz-item' + (state.table === t.id ? ' is-selected' : ''),
-          onClick: () => { hidePeek(); state.table = t.id; state.xCol = null; state.yCol = null; state.chartType = null; render(); } }, [
+          onClick: () => { hidePeek(); state.table = t.id; state.xCol = null; state.yCol = null; state.chartType = null; render(); loadRows(t.id); } }, [
           el('span', { class: 'ap-wiz-item__title', text: t.label || t.id }),
           el('span', { class: 'ap-wiz-item__meta', text: trn('{count} column', '{count} columns', cols.length) }),
         ]);
@@ -139,7 +150,7 @@ export function openGuidedWizard({ provider, onCreate }) {
 
     const summary = el('div', { class: 'ap-wiz-summary' }, [
       summaryChip(icon('database'), tr('Table'), provider.tables().find((t) => t.id === state.table)?.label || state.table),
-      summaryChip(icon('layout'), tr('Compare by'), colLabelOf(state.xCol) || '—'),
+      summaryChip(icon('layout'), tr('Compare by'), (colLabelOf(state.xCol) || '—') + (periodOfX() ? ` (${unitWord(periodOfX())})` : '')),
       summaryChip(icon('barchart'), tr('Show'), state.yCol ? tr('Sum of {column}', { column: colLabelOf(state.yCol) }) : tr('Count of entries')),
     ]);
 
@@ -164,7 +175,7 @@ export function openGuidedWizard({ provider, onCreate }) {
     }, 80);
     setTimeout(refreshPreview, 0);
 
-    return el('div', {}, [
+    return lastStep = el('div', {}, [
       el('h3', { class: 'ap-wiz-q', text: tr('Here\'s your chart') }),
       summary, divider(),
       subhead(tr('Recommended chart types (★ best fit for your columns)')),
@@ -206,7 +217,14 @@ export function openGuidedWizard({ provider, onCreate }) {
       dims: state.xCol ? [state.xCol] : [],
       measures,
       agg,
+      ...(periodOfX() ? { period: periodOfX() } : {}),
     };
+  }
+
+  // A year of dates makes twelve months, not 365 bars. The chart's editor offers the other periods.
+  function periodOfX() {
+    const col = provider.columns(state.table).find((c) => c.id === state.xCol);
+    return col && isTemporal(col) ? fittingPeriod(provider.records(state.table), col.id) : null;
   }
 
   function colLabelOf(id) {

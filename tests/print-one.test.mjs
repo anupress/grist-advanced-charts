@@ -15,39 +15,7 @@ let pass = 0, fail = 0;
 const eq = (name, got, want) => { if (JSON.stringify(got) === JSON.stringify(want)) pass++; else { fail++; console.log(`  FAIL ${name}\n    got  ${JSON.stringify(got)}\n    want ${JSON.stringify(want)}`); } };
 const ok = (name, cond) => { if (cond) pass++; else { fail++; console.log(`  FAIL ${name}`); } };
 
-// ---- just enough of a page to draw a table on ----
-const all = (n, out = []) => { if (n?.nodeType === 1) { out.push(n); n.children.forEach((c) => all(c, out)); } return out; };
-const node = (tag) => {
-  const classes = new Set();
-  const n = {
-    nodeType: 1, tagName: tag.toUpperCase(), dataset: {}, children: [], attrs: {}, listeners: {}, parentElement: null, textContent: '', value: '',
-    style: { setProperty() {} },
-    classList: {
-      add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
-      toggle: (c, on) => ((on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c)),
-    },
-    set className(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
-    setAttribute(k, v) { n.attrs[k] = String(v); }, getAttribute: (k) => n.attrs[k] ?? null, removeAttribute(k) { delete n.attrs[k]; },
-    addEventListener(t, fn) { (n.listeners[t] ||= []).push(fn); },
-    fire(t) { for (const fn of n.listeners[t] || []) fn({ type: t }); },
-    append(...kids) { for (const k of kids) { k.parentElement = n; n.children.push(k); } },
-    replaceChildren(...kids) { n.children = []; n.append(...kids); },
-    closest(sel) { for (let at = n; at; at = at.parentElement) if (at.classList.contains(sel.slice(1))) return at; return null; },
-    querySelector: (sel) => all(n).find((x) => x !== n && x.classList.contains(sel.slice(1))) || null,
-    isConnected: true,
-  };
-  if (tag === 'template') n.content = { firstElementChild: null };
-  Object.defineProperty(n, 'innerHTML', { set() { if (n.content) n.content.firstElementChild = node('svg'); } });
-  return n;
-};
-const root = node('div');
-const onWindow = {};
-globalThis.window = globalThis;
-globalThis.document = { createElement: node, createTextNode: (t) => ({ nodeType: 3, textContent: t }), getElementById: (id) => (id === 'anupress-root' ? root : null), body: node('body') };
-globalThis.addEventListener = (t, fn) => { (onWindow[t] ||= []).push(fn); };
-globalThis.removeEventListener = (t, fn) => { onWindow[t] = (onWindow[t] || []).filter((f) => f !== fn); };
-const fire = (t) => { for (const fn of [...(onWindow[t] || [])]) fn({ type: t }); };
-
+const { all, node, root, fire, onWindow } = await import(R('tests/page.mjs'));
 const { renderLiveTable } = await import(R('src/render/livetable.js'));
 const { printOne } = await import(R('src/render/print-one.js'));
 

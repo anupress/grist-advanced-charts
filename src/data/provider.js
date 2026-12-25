@@ -7,6 +7,7 @@ import { normalizeFree, slimItem, starterItems, usedColumns } from '../free/mode
 import * as grist from '../grist/bridge.js';
 import { clone } from '../util.js';
 import { flattenBlocks } from './grid.js';
+import { conditionList, joinConditions } from './own-rows.js';
 
 class BaseProvider {
   tables() { return []; }
@@ -136,7 +137,8 @@ export class GristProvider extends BaseProvider {
     const rows = this._rows.get(refTable);
     if (!rows) return null;          // not loaded; formatCellValue falls back to the row id
     const map = Object.create(null);
-    for (const r of rows) map[r.id] = visibleCol ? r[visibleCol] : r.id;
+    // A column that is not there (deleted in Grist, or kept from this reader) names nobody: the row ids stay.
+    for (const r of rows) if (!visibleCol || visibleCol in r) map[r.id] = visibleCol ? r[visibleCol] : r.id;
     this._refLabels.set(key, map);
     return map;
   }
@@ -254,8 +256,20 @@ export class GristProvider extends BaseProvider {
 }
 
 // Collect every table id referenced by a site config (so a provider can prime them).
-export function tablesInConfig(config) {
+/**
+ * The tables a design reads. A reference's own table comes with its rows (prime), so "%Customer.Street"
+ * needs nothing more. "%Customer.Country" does when Country is a reference itself: with a `provider`,
+ * whose columns say so, the countries are on the list too.
+ */
+export function tablesInConfig(config, provider = null) {
   const ids = new Set();
+  if (provider) for (const [, ref, on] of JSON.stringify(config || {}).matchAll(/(?:%|"column":")(\w+)\.(\w+)/g)) {
+    for (const t of provider.tables()) {
+      const there = (provider.columns(t.id) || []).find((c) => c.id === ref)?.refTable;
+      const far = there && (provider.columns(there) || []).find((c) => c.id === on)?.refTable;
+      if (far) ids.add(far);
+    }
+  }
   if (config?.dataTable) ids.add(config.dataTable);
   // flattenBlocks, not tab.blocks: a stat inside a Grid block reads a table too, and a table that
   // is never primed renders as an empty card on a live document.
@@ -282,13 +296,14 @@ const dateCol = (cols) => cols.find((x) => /date/i.test(x.type)) || null;
 /**
  * How many values a chart type cannot do without.
  *
- * A scatter plots one measure against another, and a funnel whose stages ARE its measures needs at
- * least two stages to be a funnel at all. Everything else works with one.
+ * A scatter plots one measure against another. A funnel whose stages ARE its measures needs two to be
+ * one at all, and so does any chart with its value columns along the axis. A radar of them needs a
+ * third corner. Everything else works with one.
  */
 function minMeasuresFor(cfg) {
   if (cfg.chartType === 'scatter') return 2;
-  if (cfg.chartType === 'funnel' && !(cfg.dims || []).length) return 2;
-  return 1;
+  if (cfg.chartType === 'gauge' || ((cfg.dims || []).length && !cfg.across)) return 1;
+  return cfg.chartType === 'radar' ? 3 : 2;
 }
 
 /**
@@ -321,8 +336,11 @@ const geoCol = (cols, pattern) => cols.find((x) => pattern.test(x.id) || pattern
 // table, "does this block's column still exist on it" is the same question either way.
 function repairBlockColumns(b, cols) {
   const has = (id) => id != null && cols.some((x) => x.id === id);
-  // Its own filter names a column of the table it was written for. Kept without one, it leaves no rows.
-  if (b.config.only && !has(b.config.only.column)) delete b.config.only;
+  // Its own filter names columns of the table it was written for. Kept without one, it leaves no rows.
+  if (b.config.only) {
+    b.config.only = joinConditions(conditionList(b.config.only).filter((c) => has(c.column)));
+    if (!b.config.only) delete b.config.only;
+  }
   if (b.type === 'stat') {
     if (!has(b.config.column)) b.config.column = measureCol(cols)?.id ?? null;
     // A deltaBy pointing at a column this table doesn't have yields no trend and no sparkline,
@@ -342,6 +360,10 @@ function repairBlockColumns(b, cols) {
   } else if (b.type === 'livetable') {
     const cfgCols = b.config.columns || [];
     if (cfgCols.length && !cfgCols.every(has)) { b.config.columns = []; b.config.highlights = []; } // [] => show every real column; stale highlight ranges would now paint the wrong cells
+    // Groups, totals and colours of columns this table does not have (3.27.0).
+    if (b.config.group && !has(b.config.group.column)) delete b.config.group;
+    if (b.config.totals) b.config.totals = Object.fromEntries(Object.entries(b.config.totals).filter(([id]) => has(id)));
+    if (b.config.rules) b.config.rules = b.config.rules.filter((r) => has(r?.column));
   } else if (b.type === 'calendar') {
     if (!has(b.config.dateColumn)) b.config.dateColumn = dateCol(cols)?.id ?? null;
     if (!has(b.config.titleColumn)) b.config.titleColumn = dimCol(cols, b.config.dateColumn)?.id ?? null;

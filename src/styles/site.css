@@ -132,9 +132,13 @@
 .ap-stat__value { font-family: var(--ap-font-head); font-weight: 800; font-size: var(--ap-fs-2xl); letter-spacing: -.02em; line-height: 1; }
 .ap-stat__delta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ap-fs-sm); font-weight: 700; }
 .ap-stat__delta--up { color: #14a06f; }
-.ap-stat__delta--down { color: var(--ap-series-5); }
+.ap-stat__delta--down { color: var(--ap-bad); }
+.ap-stat__delta--flat { color: var(--ap-text-mute); }
 .ap-stat__delta .ap-muted { font-weight: 600; font-size: var(--ap-fs-xs); }
-.ap-stat__spark { position: absolute; right: 0; bottom: 0; left: 0; height: 40px; opacity: .55; z-index: 0; pointer-events: none; }
+/* The width is said outright: left and right do not stretch an SVG, which kept its own 311px. A narrow card
+   cut off the newest days, a phone's wide one stopped short of its edge (3.26.0). */
+.ap-stat__spark { position: absolute; bottom: 0; left: 0; width: 100%; height: 40px; opacity: .55; z-index: 0; pointer-events: none; }
+.ap-stat__spark path { vector-effect: non-scaling-stroke; }   /* stretched over a wide card, a line would turn into a band */
 
 /* ---- Chart card ---- */
 .ap-chartcard { display: flex; flex-direction: column; height: 100%; padding: 16px 18px 12px; border-radius: var(--ap-radius); }
@@ -391,7 +395,36 @@
 .ap-livetable__table td { padding: 9px 12px; border-bottom: 1px solid var(--ap-border); color: var(--ap-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .ap-livetable__table tr:last-child td { border-bottom: none; }
 .ap-livetable__table tbody tr:hover td { background: var(--ap-bg-soft); }
+/* Groups, the total row and colours by value (3.27.0). The heading of a group carries the group's figures
+   in their columns, so a folded group still says what it adds up to. The total row is the loudest line. */
+.ap-livetable__table :is(tbody, tfoot) th { padding: 0; background: none; color: var(--ap-text); font-size: inherit; text-transform: none; letter-spacing: 0; }
+.ap-livetable .ap-livetable__table:not(.is-summary) .ap-livetable__group > * { background: var(--ap-bg-soft); font-weight: 600; }
+.ap-livetable .ap-livetable__table .ap-livetable__total > * { border-top: 2px solid var(--ap-text-soft); border-bottom: none; font-weight: 700; }
+.ap-livetable__grouplabel { display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; }
+/* A long name wraps before it pushes the figures out of a narrow table. */
+.ap-livetable__grouptext { min-width: 0; max-width: 460px; white-space: normal; overflow-wrap: break-word; }
+.ap-livetable__groupname { margin-right: 6px; unicode-bidi: isolate; }   /* an Arabic name does not take the number along */
+.ap-livetable__groupcount { white-space: nowrap; unicode-bidi: isolate; font-size: .92em; font-weight: 400; color: var(--ap-text-soft); font-variant-numeric: tabular-nums; }
+.ap-livetable__fn { margin-right: 6px; font-size: .85em; font-weight: 400; color: var(--ap-text-soft); }
+.ap-livetable__figure { font-variant-numeric: tabular-nums; }
+.ap-livetable__both { display: flex; align-items: baseline; justify-content: space-between; padding-right: 12px; }
+.ap-livetable__fold { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ap-livetable__fold:hover .ap-livetable__groupname { color: var(--ap-link); }
+.ap-livetable__fold:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: -2px; }
+.ap-livetable__foldicon { flex: none; align-self: center; width: 11px; height: 11px; color: var(--ap-text-soft); transition: transform .15s var(--ap-ease); }
+.ap-livetable__fold[aria-expanded="false"] .ap-livetable__foldicon { transform: rotate(-90deg); }
+/* The arrows get a margin of their own, so that the names of the groups stand above the cells of their rows. */
+@media screen {
+  .ap-livetable__table.has-folds :is(td, tfoot .ap-livetable__grouplabel):first-child,
+  .ap-livetable__table.has-folds th:first-child:not(.is-sortable):is(thead *),
+  .ap-livetable__table.has-folds th:first-child .ap-livetable__sortbtn { padding-left: 31px; }
+}
+/* A choice in the colours it has in Grist. */
+.ap-livetable__choice { display: inline-block; padding: 1px 7px; border-radius: 4px; background: color-mix(in srgb, currentColor 10%, transparent); }
+.ap-livetable__choice + .ap-livetable__choice { margin-left: 4px; }
+
 .ap-livetable__pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ap-livetable__foldall { margin-right: auto; }
 .ap-livetable__pageno { font-size: var(--ap-fs-xs); color: var(--ap-text-mute); font-variant-numeric: tabular-nums; }
 .ap-livetable__prev svg { transform: rotate(90deg); }
 .ap-livetable__next svg { transform: rotate(-90deg); }
@@ -458,9 +491,11 @@
    did before there was one: labels on die-cut sheets depend on it. */
 .ap-qr { position: relative; }
 .ap-qr > .ap-chartcard__save { position: absolute; inset: auto 2px 2px auto; translate: none; margin: 0; }
-/* In a set, the name stays centred under its code, the download button beside it. */
-.ap-qr__foot { position: relative; width: 100%; min-height: 28px; padding: 0 32px; display: flex; align-items: center; justify-content: center; }
-.ap-qr__foot .ap-chartcard__save { position: absolute; inset: 0 0 auto auto; translate: none; margin: 0; }
+/* In a set, the name stays centred under its code, the download button beside it. The button stands in the
+   gap between two codes, so a name under a small code keeps the room for its words. */
+.ap-qr__foot { position: relative; width: 100%; min-height: 28px; padding: 0 16px; display: flex; align-items: center; justify-content: center; }
+.ap-qr__foot .ap-chartcard__save { position: absolute; inset: 0 -14px auto auto; translate: none; margin: 0; }
+.ap-sheet .ap-qr__foot { padding: 0; }  /* no button on paper */
 
 /* One code per row of a column: as many across as fit at the chosen size. */
 .ap-qrset { padding: 20px; height: 100%; }
@@ -636,6 +671,7 @@
   .ap-block__tools, .ap-block__pick, .ap-tray, .ap-slider__btn, .ap-slider__dots,
   .ap-livetable__search, .ap-livetable__pager, .ap-calendar__nav .ap-btn, .ap-chartcard__save, .ap-qrset__all,
   .ap-slicer__clear { display: none !important; }
+  .ap-qr__foot { padding: 0; }
 
   /* Which value is picked is a fill with a white tick and white letters. Browsers leave fills off
      paper unless asked, and then the picked value was the palest one of all, without its tick. */
@@ -692,6 +728,20 @@
 
   /* Numeric columns read far better right-aligned once they are on a page. */
   .ap-livetable__table td.is-num, .ap-livetable__table th.is-num { text-align: right; }
+
+  /* The heading of a group stays with its first row, and the total row with the last one. A tfoot would
+     come again at the foot of every page. */
+  .ap-livetable__table tfoot { display: table-row-group; }
+  .ap-livetable__group:not(.is-folded) { break-after: avoid; page-break-after: avoid; }
+  .ap-livetable__total { break-before: avoid; page-break-before: avoid; }
+  .ap-livetable__table :is(tbody, tfoot) th { padding: 9px 12px; vertical-align: top; }
+  .ap-livetable__grouplabel, .ap-livetable__both { padding: 0; }
+  .ap-livetable__grouptext { max-width: none; }
+  .ap-livetable .ap-livetable__table:not(.is-summary) .ap-livetable__group > * { background: #eceef3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ap-livetable__table.is-summary tbody tr:nth-child(even) th { background: #f7f7f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ap-livetable .ap-livetable__table .ap-livetable__total > * { border-top: 2px solid #333; }
+  /* A colour somebody gave a cell is there to be seen. A browser leaves it out unless it is asked not to. */
+  .ap-livetable__table .is-tinted, .ap-livetable__choice { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   /* What is longer than a page grows in print: the column names come again on every page, and a row
      or a line that does not fit goes to the next one. The screen gives a card the height of its
@@ -786,7 +836,7 @@
     --ap-text-soft: #3d4552; --ap-text-mute: #6b7484; --ap-border: #d5d9e0;
     background: #ffffff !important; color: #11141c !important;
   }
-  .ap-livetable__table td { color: #11141c !important; }
+  .ap-livetable__table td:not(.is-tinted) { color: #11141c !important; }   /* a coloured cell keeps the ink that reads on it */
 
   /* ---- Printing the assembled layout ----
      The overlay is the document. Everything behind it — the site, the tray, the chrome — goes,
@@ -1201,6 +1251,13 @@ select.ap-mm__input { width: auto; }
 .ap-sheet .ap-livetable__table th.is-sortable { padding: 9px 12px; }
 .ap-sheet .ap-livetable__sorticon { display: none !important; }
 .ap-sheet .ap-livetable__table td.is-num, .ap-sheet .ap-livetable__table th.is-num { text-align: right; }
+.ap-sheet .ap-livetable__table tfoot { display: table-row-group; }
+.ap-sheet .ap-livetable__table :is(tbody, tfoot) th { padding: 9px 12px; vertical-align: top; }
+.ap-sheet .ap-livetable__grouplabel, .ap-sheet .ap-livetable__both { padding: 0; }
+.ap-sheet .ap-livetable__grouptext { max-width: none; }
+.ap-sheet .ap-livetable .ap-livetable__table:not(.is-summary) .ap-livetable__group > * { background: #eceef3; }
+.ap-sheet .ap-livetable__table.is-summary tbody tr:nth-child(even) th { background: #f7f7f9; }
+.ap-sheet .ap-livetable .ap-livetable__table .ap-livetable__total > * { border-top: 2px solid #333; }
 .ap-sheet :is(.ap-bd-name, .ap-testimonial__name) { white-space: normal; }
 
 /* A table wider than its block is set smaller until it fits. print/fit.js notes how wide it has to be
@@ -1213,11 +1270,13 @@ select.ap-mm__input { width: auto; }
   .ap-sheet .ap-livetable__table.is-fitted { font-size: calc(10.5 * var(--ap-px)); }
   .ap-sheet .ap-livetable__table.is-fitted :is(th, td) { padding: calc(9 * var(--ap-px)) calc(12 * var(--ap-px)); }
   .ap-sheet .ap-livetable__table.is-fitted th { font-size: calc(var(--ap-names) * var(--ap-px)); }
+  .ap-sheet .ap-livetable__table.is-fitted :is(tbody, tfoot) th { font-size: calc(10.5 * var(--ap-px)); }
   @media print {
     .ap-livetable__scroll { container-type: inline-size; }
     .ap-livetable__table.is-fitted { font-size: calc(10.5 * var(--ap-px)); }
     .ap-livetable__table.is-fitted :is(th, td) { padding: calc(9 * var(--ap-px)) calc(12 * var(--ap-px)); }
     .ap-livetable__table.is-fitted th { font-size: calc(var(--ap-names) * var(--ap-px)); }
+    .ap-livetable__table.is-fitted :is(tbody, tfoot) th { font-size: calc(10.5 * var(--ap-px)); }
   }
 }
 

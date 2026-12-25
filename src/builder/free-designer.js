@@ -8,13 +8,13 @@
 import { el, clamp, docLocale } from '../util.js';
 import { icon } from '../assets/icons.js';
 import { selectInput, colorInput, textInput, segmented } from './ui.js';
-import { pickImage, readFileAsDataURL } from './imageutil.js';
+import { pickImage, pictureOf } from './imageutil.js';
 import { SYMBOLOGIES } from '../barcode/linear.js';
 import { mountAttachmentImages } from '../render/media-mount.js';
 import { freeRows, rowName } from '../render/free.js';
 import { layOut, settle, problemsIn } from '../print/free-print.js';
 import { drawPage, drawItem, placeItem, fitPages, pageValues, linkedRows, problemsOn } from '../free/draw.js';
-import { PX_PER_MM, PAGE_MIN, PAGE_MAX, SIZES, SHEETS, PAPER, paperName, KINDS, normalizeFree, normalizeItem, normalizeSheet, newItem, nextSpot, slimItem,
+import { PX_PER_MM, PAGE_MIN, PAGE_MAX, SIZES, SHEETS, PAPER, paperName, KINDS, normalizeFree, normalizeItem, normalizeSheet, namesIn, placeInRun, newItem, nextSpot, slimItem,
   bounds, boundsOf, resizeBox, snap, alignItems, spreadItems, restack, sheetPlan, num, mm } from '../free/model.js';
 
 import { tr, trn } from '../i18n.js';
@@ -37,6 +37,9 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
   const hits = new Map();
   const k = () => PX_PER_MM * zoom;
   const item = (id) => free.items.find((i) => i.id === id), chosen = () => free.items.filter((i) => sel.has(i.id));
+  // What each reference leads to: on a label for an order also the street of its customer.
+  const links = columns.filter((c) => c.refTable).map((ref) => ({ ref, cols: provider.columns(ref.refTable) || [] })).filter((l) => l.cols.length);
+  const called = (c, ref) => (ref ? `${ref.label || ref.id}: ` : '') + (c.label || c.id);
   const page = () => ({ w: free.w, h: free.h });
 
   // ---- what is on screen -------------------------------------------------------------------------
@@ -49,7 +52,7 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
   const list = el('div', { class: 'ap-fd__list' }), props = el('div', { class: 'ap-fd__side is-props' }), status = el('div', { class: 'ap-fd__status', role: 'status' });
 
   const context = () => ({ provider, columns, row: rows[at] || null, table: free.table, design: true, ...values() });
-  const values = () => pageValues(rows[at] || null, columns, { base, n: at, total: rows.length || 1 });
+  const values = () => pageValues(rows[at] || null, columns, { base, provider, items: free.items, ...placeInRun(rows, at, free.copiesColumn) });
   const problems = () => new Map(problemsOn(paper).map((p) => [p.id, p.say]));
 
   function paint() {
@@ -57,7 +60,16 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
     paper.replaceChildren(drawn);
     nodes = new Map([...drawn.querySelectorAll('.ap-fi')].map((n) => [n.dataset.id, n]));
     fitPages(drawn); mountAttachmentImages(drawn).then(overlay);
-    overlay();
+    overlay(); fetchLinked();
+  }
+  // "%Customer.Country" reads the name of a country, so that table has to be there as well.
+  const asked = new Set();
+  function fetchLinked() {
+    for (const name of namesIn(free.items)) {
+      const [own, on] = name.split('.'), there = on && links.find((l) => l.ref.id === own);
+      const far = there && there.cols.find((c) => c.id === on)?.refTable;
+      if (far && !asked.has(far)) { asked.add(far); load(far); }
+    }
   }
   function repaint(id, quiet) {
     const node = drawItem(item(id), context());
@@ -70,7 +82,7 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
   const lay = (node, i) => Object.assign(node.style, { left: i.x * k() + 'px', top: i.y * k() + 'px', width: i.w * k() + 'px', height: i.h * k() + 'px', transform: i.rot ? `rotate(${i.rot}deg)` : '' });
   const nameOf = (i) => {
     const said = i.kind === 'text' ? i.text.split('\n').find((l) => l.trim()) : i.kind === 'qr' || i.kind === 'barcode' ? i.value : i.kind === 'image' ? i.column : i.kind === 'check' ? i.on?.column : i.kind === 'table' ? i.table : '';
-    const kind = kinds[i.kind][1], text = String(said || '').replace(/\*\*/g, '').trim();
+    const kind = i.code === 'dm' ? 'DataMatrix' : kinds[i.kind][1], text = String(said || '').replace(/\*\*/g, '').trim();
     return { kind, text: text.length > 42 ? text.slice(0, 41) + '…' : text };
   };
 
@@ -154,12 +166,13 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
     }
     return add(kind);
   }
-  function addColumn(c) {
-    if (/^Attachments/.test(c.type || '')) return add('image', { from: 'column', column: c.id });
-    if (/^Bool/.test(c.type || '')) return add('check', { on: { column: c.id, op: 'has' } });
-    return add('text', { text: '%' + c.id });
+  function addColumn(c, ref = null) {
+    const name = ref ? `${ref.id}.${c.id}` : c.id;
+    if (/^Attachments/.test(c.type || '')) return add('image', { from: 'column', column: name });
+    if (/^Bool/.test(c.type || '')) return add('check', { on: { column: name, op: 'has' } });
+    return add('text', { text: '%' + name });
   }
-  const pickFile = (then) => pickImage(async (file) => { try { then(await readFileAsDataURL(file, 1600)); } catch { status.textContent = tr('This picture could not be read.'); } });
+  const pickFile = (then) => pickImage(async (file) => { const src = await pictureOf(file, 1600); if (src) then(src); });
   const children = () => (provider.tables?.() || []).filter((t) => t.id !== free.table && (provider.columns(t.id) || []).length && linkedRows(provider, free.table, rows[at] || null, t.id));
   const load = (table) => { if (table) Promise.resolve(provider.prime?.([table])).then(paint, () => {}); };
   const copy = () => { if (sel.size) clipboard = chosen().map((i) => ({ ...i })); };
@@ -320,12 +333,24 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
   });
 
   // ---- left: what can go on the page, and what is on it ---------------------------------------------
-  const search = columns.length > 14 ? textInput('', (v) => drawColumns(v), { placeholder: tr('Search columns') }) : null;
-  const columnList = el('div', { class: 'ap-fd__cols' });
-  function drawColumns(q = '') {
-    const want = q.trim().toLowerCase();
-    columnList.replaceChildren(...columns.filter((c) => !want || `${c.label} ${c.id}`.toLowerCase().includes(want)).map((c) => el('button', { type: 'button', class: 'ap-fd__col', title: tr('Put “{name}” on the page', { name: c.label || c.id }), onClick: () => addColumn(c) },
-      [icon(/^Attachments/.test(c.type) ? 'image' : /^Bool/.test(c.type) ? 'checkCircle' : /^Date/.test(c.type) ? 'calendar' : 'plus'), el('span', { text: c.label || c.id })])));
+  const search = columns.length + links.reduce((n, l) => n + l.cols.length, 0) > 14 ? textInput('', () => drawColumns(), { placeholder: tr('Search columns') }) : null;
+  const columnList = el('div', { class: 'ap-fd__cols' }), unfolded = new Set();
+  const columnBtn = (c, ref) => el('button', { type: 'button', class: 'ap-fd__col' + (ref ? ' is-in' : ''), title: tr('Put “{name}” on the page', { name: called(c, ref) }), onClick: () => addColumn(c, ref) },
+    [icon(/^Attachments/.test(c.type) ? 'image' : /^Bool/.test(c.type) ? 'checkCircle' : /^Date/.test(c.type) ? 'calendar' : 'plus'), el('span', { text: c.label || c.id })]);
+  // A reference unfolds to the columns of the row it points at. A search looks in there as well.
+  function drawColumns() {
+    const want = (search?.value || '').trim().toLowerCase(), hit = (c) => !want || `${c.label} ${c.id}`.toLowerCase().includes(want);
+    columnList.replaceChildren(...columns.flatMap((c) => {
+      const cols = links.find((l) => l.ref === c)?.cols, found = want && cols ? cols.filter(hit) : [];
+      if (!hit(c) && !found.length) return [];
+      if (!cols) return [columnBtn(c)];
+      const open = want ? found.length > 0 : unfolded.has(c.id), title = tr('What “{name}” points at', { name: c.label || c.id });
+      const more = el('button', { type: 'button', class: 'ap-fd__more', title, 'aria-label': title, 'aria-expanded': String(open), disabled: !!want, onClick: () => {
+        if (!unfolded.delete(c.id)) unfolded.add(c.id);
+        drawColumns(); columnList.querySelector(`[data-ref="${c.id}"]`)?.focus();
+      }, dataset: { ref: c.id } }, [icon('chevron')]);
+      return [el('div', { class: 'ap-fd__ref' }, [columnBtn(c), more]), ...(open ? (want ? found : cols).map((x) => columnBtn(x, c)) : [])];
+    }));
   }
   drawColumns();
   function drawList(bad = problems()) {
@@ -345,9 +370,9 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
     d.addEventListener('toggle', () => { if (d.open) folded.delete(title); else folded.add(title); });
     return d;
   };
-  const number = (label, value, on, { step = 0.5, min, max, key, late } = {}) => {
-    const input = el('input', { class: 'ap-input', type: 'number', step: String(step), min: min == null ? null : String(min), max: max == null ? null : String(max), value: String(value) });
-    input.addEventListener(late ? 'change' : 'input', () => { const v = num(input.value, null, min, max); if (v != null) on(v); });
+  const number = (label, value, on, { step = 0.5, min, max, key, late, blank } = {}) => {   // `blank`: what an empty field means
+    const input = el('input', { class: 'ap-input', type: 'number', step: String(step), min: min == null ? null : String(min), max: max == null ? null : String(max), value: String(value ?? ''), placeholder: blank || null });
+    input.addEventListener(late ? 'change' : 'input', () => { const v = num(input.value, null, min, max); if (v != null || (blank && !input.value)) on(v); });
     if (key) fields.set(key, input);
     return f(label, input);
   };
@@ -359,7 +384,8 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
     b.addEventListener('click', () => { for (const o of b.parentElement.children) o.setAttribute('aria-pressed', String(o === b)); then(v); });
     return b;
   }));
-  const columnOptions = (blank) => [{ value: '', label: blank }, ...columns.map((c) => ({ value: c.id, label: c.label || c.id }))];
+  const columnOptions = (blank) => [{ value: '', label: blank }, ...columns.map((c) => ({ value: c.id, label: c.label || c.id })),
+    ...links.map(({ ref, cols }) => ({ label: ref.label || ref.id, options: cols.map((c) => ({ value: `${ref.id}.${c.id}`, label: called(c, ref) })) }))];
 
   function drawProps() {
     fields = new Map();
@@ -398,16 +424,21 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
 
   /** A text with %Column in it, and the menu that puts one where the cursor is. */
   function template(ids, key, value, label) {
-    const box = textInput(value, (v) => set(ids, { [key]: v }, key), { textarea: true });
+    const box = textInput(value, (v) => { set(ids, { [key]: v }, key); after(); }, { textarea: true });
+    const tip = el('p', { class: 'ap-fd__hint is-wide', text: tr('It says 1 of 1 until a column gives the number of copies: click beside the elements, then “Copies of each” under “On the paper”.') });
+    const after = () => { tip.hidden = !free.table || !!free.copiesColumn || !/%cop(y|ies)\b/.test(box.value); fetchLinked(); };
     const pick = selectInput([{ value: '', label: tr('Insert a column…') }, ...columns.map((c) => ({ value: c.id, label: c.label || c.id })),
-      { value: 'today', label: tr('Today’s date') }, { value: 'number', label: tr('Number of this page') }, { value: 'total', label: tr('Number of all pages') }], '', (v) => {
+      { label: tr('The page'), options: [{ value: 'today', label: tr('Today’s date') }, { value: 'number', label: tr('Number of this page') }, { value: 'total', label: tr('Number of all pages') },
+        { value: 'copy', label: tr('Which copy it is: the 1 in “1 of 3”') }, { value: 'copies', label: tr('Copies of this row: the 3 in “1 of 3”') }] },
+      ...links.map(({ ref, cols }) => ({ label: ref.label || ref.id, options: cols.map((c) => ({ value: `${ref.id}.${c.id}`, label: c.label || c.id })) }))], '', (v) => {
       if (!v) return;
       const token = '%' + v, a = box.selectionStart ?? box.value.length, b = box.selectionEnd ?? a;
       const glue = /\w/.test(box.value[b] || '') ? ' ' : '';   // "%NameKG" would name another column
       box.setRangeText(token + glue, a, b, 'end'); pick.value = '';
-      set(ids, { [key]: box.value }, ''); box.focus();
+      set(ids, { [key]: box.value }, ''); after(); box.focus();
     });
-    return [f(label, box, true), f(tr('From the table'), pick, true)];
+    after();
+    return [f(label, box, true), f(tr('From the table'), pick, true), tip];
   }
 
   function itemProps(id) {
@@ -421,6 +452,7 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
     const frame = (more = [], title = tr('Frame')) => group(title, [color(tr('Fill color'), 'bg', true), number(tr('Line (mm)'), i.stroke, put('stroke'), { step: 0.1, min: 0, max: 20 }), color(tr('Line color'), 'strokeColor'), dash(), ...more]);
     const dash = () => f(tr('Line style'), selectInput([{ value: 'solid', label: tr('Solid') }, { value: 'dashed', label: tr('Dashed') }, { value: 'dotted', label: tr('Dotted') }], i.dash, put('dash')));
     const font = () => f(tr('Font'), selectInput([{ value: '', label: tr('Same as the page') }, ...FONTS.map((s) => ({ value: s, label: s.split(',')[0].replace(/"/g, '') }))], i.font, put('font')), true);
+    const least = () => number(tr('Smallest size (pt)'), i.least, put('least'), { step: 0.5, min: 2, max: 60, blank: tr('automatic') });
     const across = (just) => pressed([['left', glyph('left'), tr('Align left')], ['center', glyph('center'), tr('Center across')], ['right', glyph('right'), tr('Align right')], ...(just ? [['justify', glyph('justify'), tr('Justify')]] : [])], i.align, put('align'), tr('Across'));
     const down = () => pressed([['top', glyph('top'), tr('Align top')], ['middle', glyph('middle'), tr('Center down')], ['bottom', glyph('bottom'), tr('Align bottom')]], i.valign, put('valign'), tr('Down'));
     const own = {
@@ -432,7 +464,9 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
           return b;
         })), across(true), down()]),
         number(tr('Line height'), i.line, put('line'), { step: 0.05, min: 0.6, max: 4 }), number(tr('Letter gap (pt)'), i.spacing, put('spacing'), { step: 0.1, min: -5, max: 40 }),
-        el('div', { class: 'is-wide' }, [tick(tr('Smaller type when it does not fit'), i.shrink, (v) => set(ids, { shrink: v }, '')), tick(tr('Leave out lines whose columns are empty'), i.tight, (v) => set(ids, { tight: v }, ''))])]),
+        el('div', { class: 'is-wide' }, [tick(tr('Leave out lines whose columns are empty'), i.tight, (v) => set(ids, { tight: v }, '')), tick(tr('Bold where the table says **word**'), i.stars, (v) => set(ids, { stars: v }, '')),
+          tick(tr('Smaller type when it does not fit'), i.shrink, redo_('shrink'))]),
+        i.shrink ? least() : null]),
       frame([number(tr('Corners (mm)'), i.radius, put('radius'), { min: 0, max: 200 }), number(tr('Inner space (mm)'), i.pad, put('pad'), { step: 0.5, min: 0, max: 50 })])],
       image: () => [group(tr('Picture'), [
         el('div', { class: 'is-wide' }, [segmented([{ value: 'file', label: tr('Upload') }, { value: 'column', label: tr('Table column') }, { value: 'url', label: tr('Web address') }], i.from, redo_('from'))]),
@@ -441,8 +475,9 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
             : el('button', { type: 'button', class: 'ap-btn ap-btn--sm is-wide', text: tr('Choose a picture'), onClick: () => pickFile((src) => set(ids, { src }, '')) }),
         f(tr('Fit'), selectInput([{ value: 'contain', label: tr('Whole picture') }, { value: 'cover', label: tr('Fill the box, cut the rest') }, { value: 'fill', label: tr('Stretch') }], i.fit, put('fit')), true),
         el('div', { class: 'ap-fd__tools is-wide' }, [across(), down()]), number(tr('Corners (mm)'), i.radius, put('radius'), { min: 0, max: 200 })])],
-      qr: () => [group(tr('QR code'), [...template(ids, 'value', i.value, tr('Link or text')),
-        f(tr('Error correction'), selectInput([{ value: 'L', label: tr('Low') }, { value: 'M', label: tr('Medium') }, { value: 'Q', label: tr('Quartile') }, { value: 'H', label: tr('High') }], i.level, put('level')), true),
+      qr: () => [group(i.code === 'dm' ? 'DataMatrix' : tr('QR code'), [...template(ids, 'value', i.value, tr('Link or text')),
+        el('div', { class: 'is-wide' }, [segmented([{ value: 'qr', label: tr('QR code') }, { value: 'dm', label: 'DataMatrix' }], i.code, redo_('code'))]),
+        i.code === 'dm' ? el('p', { class: 'ap-fd__hint is-wide', text: tr('The small square code on parts and medicine packs. Scanners read it, a phone often needs a scanner app for it.') }) : f(tr('Error correction'), selectInput([{ value: 'L', label: tr('Low') }, { value: 'M', label: tr('Medium') }, { value: 'Q', label: tr('Quartile') }, { value: 'H', label: tr('High') }], i.level, put('level')), true),
         color(tr('Color'), 'color'), color(tr('Background'), 'bg', true), el('div', { class: 'is-wide' }, [tick(tr('White margin around it (scanners need one)'), i.margin, (v) => set(ids, { margin: v }, ''))])])],
       barcode: () => [group(tr('Barcode'), [...template(ids, 'value', i.value, tr('Number or code')),
         f(tr('Type'), selectInput(Object.values(SYMBOLOGIES).map((s) => ({ value: s.id, label: s.label })), i.type, redo_('type')), true), el('p', { class: 'ap-fd__hint is-wide', text: SYMBOLOGIES[i.type].hint }),
@@ -454,9 +489,9 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
       check: () => [group(tr('Tick box'), [...condition(ids, 'on', i.on, tr('Ticked when'), tr('Never: an empty box to tick by hand')),
         f(tr('Mark'), selectInput([{ value: 'tick', label: tr('Tick') }, { value: 'cross', label: tr('Cross') }, { value: 'fill', label: tr('Filled') }], i.mark, put('mark')), true),
         color(tr('Color'), 'color'), color(tr('Line color'), 'strokeColor'), number(tr('Line (mm)'), i.stroke, put('stroke'), { step: 0.1, min: 0, max: 20 })])],
-      table: () => tableProps(ids, i, { color, put, font }),
+      table: () => tableProps(ids, i, { color, put, font, least, redo_ }),
     };
-    return [el('h3', { text: kinds[i.kind][1] }), ...own[i.kind](), placeOf(ids, i), i.kind === 'check' ? null : group(tr('Show only when'), condition(ids, 'when', i.when, tr('Table column'), tr('Always')))];
+    return [el('h3', { text: nameOf(i).kind }), ...own[i.kind](), placeOf(ids, i), i.kind === 'check' ? null : group(tr('Show only when'), condition(ids, 'when', i.when, tr('Table column'), tr('Always')))];
   }
 
   function condition(ids, key, w, label, blank) {
@@ -466,7 +501,7 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
       w && (w.op === 'is' || w.op === 'not') ? f(tr('Value'), textInput(w.value, (v) => put({ value: v })), true) : null].filter(Boolean);
   }
 
-  function tableProps(ids, i, { color, put, font }) {
+  function tableProps(ids, i, { color, put, font, least, redo_ }) {
     const tables = children(), cols = (i.table && provider.columns(i.table)) || [];
     const shown = i.columns.length ? i.columns : cols.filter((c) => c.refTable !== free.table).slice(0, 4).map((c) => c.id);
     if (!tables.length && !i.table) return [el('p', { class: 'ap-fd__hint', text: tr('No other table is linked to this one. A reference column in the other table links it, for example the order each line belongs to.') })];
@@ -479,13 +514,14 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
       number(tr('Size (pt)'), i.size, put('size'), { min: 2, max: 60 }), number(tr('Row space (mm)'), i.pad, put('pad'), { step: 0.1, min: 0, max: 20 }), font(),
       f(tr('Lines'), selectInput([{ value: 'rows', label: tr('Between rows') }, { value: 'all', label: tr('Around every cell') }, { value: 'none', label: tr('No lines') }], i.lines, put('lines')), true),
       color(tr('Color'), 'color'), color(tr('Line color'), 'strokeColor'), color(tr('Header fill'), 'headBg', true),
-      el('div', { class: 'is-wide' }, [tick(tr('Column names on top'), i.head, (v) => set(ids, { head: v }, '')), tick(tr('Smaller type when it does not fit'), i.shrink, (v) => set(ids, { shrink: v }, ''))])])];
+      el('div', { class: 'is-wide' }, [tick(tr('Column names on top'), i.head, (v) => set(ids, { head: v }, '')), tick(tr('Smaller type when it does not fit'), i.shrink, redo_('shrink'))]), i.shrink ? least() : null])];
   }
 
   function pageProps() {
     const resize = (patch, key) => { change(key, () => { free = normalizeFree({ ...free, ...patch }); }); if (fitted) fitZoom(); else rescale(); };
     const known = SIZES.find((s) => (s.w === free.w && s.h === free.h) || (s.h === free.w && s.w === free.h));
     const sheet = (patch, key) => { change(key, () => { free.sheet = normalizeSheet(patch && { ...free.sheet, ...patch }); }); if (!key) drawProps(); else plan(); };
+    const counts = columns.filter((c) => /^(Int|Numeric)/.test(c.type || ''));
     const s = free.sheet, kind = SHEETS.find((o) => s && o.lw === free.w && o.lh === free.h && o.cols === s.cols && o.rows === s.rows && paperName(s) === o.paper);
     const map = el('div', { class: 'is-wide' });
     const plan = () => {   // the sheet in small, so a wrong number shows before it is printed
@@ -507,6 +543,7 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
           if (o) { resize({ w: o.lw, h: o.lh, sheet: { ...PAPER[o.paper], cols: o.cols, rows: o.rows, gapX: o.gapX, gapY: o.gapY } }, ''); drawProps(); }
           else sheet(v ? { ...PAPER.A4, cols: Math.max(1, Math.floor(PAPER.A4.w / free.w)), rows: Math.max(1, Math.floor(PAPER.A4.h / free.h)), gapX: 0, gapY: 0, shiftX: 0, shiftY: 0 } : null, '');
         }), true),
+        counts.length ? f(tr('Copies of each'), selectInput([{ value: '', label: tr('One') }, ...counts.map((c) => ({ value: c.id, label: c.label || c.id }))], free.copiesColumn || '', (v) => { change('', () => { free.copiesColumn = v || null; }); paint(); }), true) : null,
         ...(s ? [number(tr('Across'), s.cols, (v) => sheet({ cols: v }, 'cols'), { step: 1, min: 1, max: 40 }), number(tr('Down'), s.rows, (v) => sheet({ rows: v }, 'rows'), { step: 1, min: 1, max: 80 }),
           number(tr('Gap across'), s.gapX, (v) => sheet({ gapX: v }, 'gapX'), { step: 0.1, min: 0, max: 200 }), number(tr('Gap down'), s.gapY, (v) => sheet({ gapY: v }, 'gapY'), { step: 0.1, min: 0, max: 200 }),
           number(tr('Sheet width'), s.w, (v) => sheet({ w: v }, 'sw'), { min: PAGE_MIN, max: PAGE_MAX, late: true }), number(tr('Sheet height'), s.h, (v) => sheet({ h: v }, 'sh'), { min: PAGE_MIN, max: PAGE_MAX, late: true }),
@@ -540,10 +577,10 @@ export function openFreeDesigner({ config, provider, base = {}, onDone }) {
       el('div', { class: 'ap-fd__tools' }, [tool('zoomOut', tr('Zoom out'), () => zoomBy(-1)), zoomText, tool('zoomIn', tr('Zoom in'), () => zoomBy(1))]),
       rows.length > 1 ? el('div', { class: 'ap-fd__tools' }, [back, rowBox, el('span', { text: tr('of {count}', { count: rows.length }) }), next]) : null,
       checkBtn,
-      el('div', { class: 'ap-fd__end' }, [cancel, el('button', { type: 'button', class: 'ap-btn ap-btn--sm ap-btn--primary', text: tr('Done'), onClick: () => { const { w, h, items, sheet, back: b } = free; close(); onDone({ w, h, items: items.map(slimItem), sheet, back: b }); } })])]),
+      el('div', { class: 'ap-fd__end' }, [cancel, el('button', { type: 'button', class: 'ap-btn ap-btn--sm ap-btn--primary', text: tr('Done'), onClick: () => { const { w, h, items, sheet, copiesColumn, back: b } = free; close(); onDone({ w, h, items: items.map(slimItem), sheet, back: b, copiesColumn: copiesColumn || undefined }); } })])]),
     el('div', { class: 'ap-fd__body' }, [
       el('div', { class: 'ap-fd__side' }, [
-        el('h3', { text: tr('Add') }), el('div', { class: 'ap-fd__add' }, KINDS.map((kind) => el('button', { type: 'button', onClick: () => addKind(kind) }, [icon(kinds[kind][0]), el('span', { text: kinds[kind][1] })]))),
+        el('h3', { text: tr('Add') }), el('div', { class: 'ap-fd__add' }, KINDS.map((kind) => el('button', { type: 'button', title: kind === 'qr' ? tr('QR code or DataMatrix') : null, onClick: () => addKind(kind) }, [icon(kinds[kind][0]), el('span', { text: kinds[kind][1] })]))),
         columns.length ? el('h3', { text: tr('Columns') }) : null, search, columns.length ? columnList : null,
         el('h3', { text: tr('On this page') }), list]),
       desk, props]),

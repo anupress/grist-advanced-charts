@@ -1,7 +1,7 @@
 // Sticky site header: brand (logo + title + slogan) on the left, in-page tab menu in the
 // middle (anchor-style links that switch tabs without reloading), Edit button on the right.
 
-import { el } from '../util.js';
+import { el, linkTarget } from '../util.js';
 import { brandLogo, icon } from '../assets/icons.js';
 
 import { tr, trn } from '../i18n.js';
@@ -32,7 +32,8 @@ export function buildHeader(config, opts = {}) {
       dataset: { tab: t.id }, text: (config.header?.menu?.find((m) => m.tab === t.id)?.label) || t.title,
       onClick: () => opts.onNav?.(t.id) }));
   const urlItems = (config.header?.menuLinks || []).filter((l) => l.label).map((l) =>
-    el('a', { class: 'ap-nav__link', href: l.href || '#', target: l.newTab === false ? null : '_blank', rel: 'noopener', text: l.label }));
+    el('a', { class: 'ap-nav__link', href: l.href || '#', target: linkTarget(l.href, l.newTab !== false), rel: 'noopener', text: l.label,
+      onClick: (e) => { if (opts.editing) e.preventDefault(); } }));  // unsaved work would be gone with the page
   const nav = el('nav', { class: 'ap-nav', id: 'ap-nav' }, [...tabItems, ...urlItems]);
 
   const actions = el('div', { class: 'ap-header__actions' }, [

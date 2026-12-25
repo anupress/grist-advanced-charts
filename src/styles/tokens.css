@@ -6,6 +6,7 @@
   --ap-primary-2: #b06bff;
   --ap-accent:    #16c4a6;
   --ap-warn:      #ff8a5b;
+  --ap-bad:       #ef476f;   /* a number that got worse, an error. Fixed: a chart colour is green in one theme and violet in the next (3.26.0) */
   --ap-series-1:  #6d5efc;
   --ap-series-2:  #16c4a6;
   --ap-series-3:  #ff8a5b;

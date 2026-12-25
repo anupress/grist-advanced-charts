@@ -45,11 +45,15 @@
   background: var(--ap-chrome); color: #fff;
   box-shadow: var(--ap-shadow);
 }
-.ap-editbar__brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.ap-editbar__brand { display: flex; flex: none; align-items: center; gap: 10px; font-weight: 700; }
 .ap-editbar__brand svg { height: 22px; }
 .ap-editbar__tag { font-size: var(--ap-fs-xs); padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, #fff 16%, transparent); font-weight: 700; letter-spacing: .03em; }
 .ap-editbar .ap-btn { --bg: color-mix(in srgb, #fff 12%, transparent); --fg: #fff; border-color: color-mix(in srgb,#fff 18%, transparent); }
 .ap-editbar .ap-btn--primary { --bg: #fff; --fg: var(--ap-chrome); border-color: transparent; }
+/* In a narrow widget the panels are called by their icon and the bar takes a second line if it has to.
+   Until 3.27.0 "Save & Publish" was out of the window there, and the page scrolled sideways to it. */
+.ap-editbar > .ap-row { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) { .ap-editbar__label, .ap-editbar__tag { display: none; } }
 
 /* highlight editable regions while editing */
 .is-editing .ap-editable { position: relative; outline: 1.5px dashed transparent; outline-offset: 4px; border-radius: 8px; transition: outline-color .15s, background .15s; }
@@ -108,7 +112,48 @@
 .ap-pickvalues__more { font-size: 12px; }
 .ap-pickvalues__more:empty { display: none; }
 .ap-rowsfield__count { font-size: 12px; margin: -6px 0 14px; }
+.ap-rowsfield__one + .ap-rowsfield__one { border-top: 1px solid var(--ap-border); padding-top: 8px; margin-top: 4px; }
+.ap-rowsfield__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 12px; }
+.ap-rowsfield__days { font-size: 12px; margin: -8px 0 14px; }
+.ap-rowsfield__add { margin: 0 0 14px; }
+.ap-rowsfield__add + .ap-rowsfield__count { margin-top: 0; }
 .ap-rowsfield__count:empty { display: none; }
+/* The text of a Text block, with its buttons (3.27.0, rich-text.js) */
+.ap-rte { border: 1px solid var(--ap-border); border-radius: var(--ap-radius-sm); background: var(--ap-surface); }
+.ap-rte:focus-within { border-color: var(--ap-primary); }
+.ap-rte__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px; border-bottom: 1px solid var(--ap-border); }
+.ap-rte__bar > .ap-select { flex: none; width: 148px; height: 30px; margin-right: 4px; padding: 0 8px; font-size: 13px; }
+.ap-rte__group { display: inline-flex; gap: 2px; }
+.ap-rte__group + .ap-rte__group { margin-left: 4px; }
+.ap-rte__btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ap-text); font: 600 14px/1 var(--ap-font); cursor: pointer; }
+.ap-rte__btn svg { width: 17px; height: 17px; }
+.ap-rte__btn:hover { background: var(--ap-bg-soft); }
+.ap-rte__btn[aria-pressed="true"] { background: color-mix(in srgb, var(--ap-primary) 16%, var(--ap-surface)); color: var(--ap-link); }
+.ap-rte__btn:focus-visible { outline: 2px solid var(--ap-primary); outline-offset: -2px; }
+.ap-rte__btn:disabled { opacity: .35; pointer-events: none; }
+.ap-rte__html { margin-left: auto; }
+.ap-rte__link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--ap-border); background: var(--ap-bg-soft); }
+.ap-rte__link .ap-input { flex: 1 1 170px; }
+.ap-rte__link[hidden], .ap-rte__link [hidden], .ap-rte__area[hidden], .ap-rte__source[hidden] { display: none; }
+.ap-rte__wrong { flex: 1 0 100%; margin: 0; font-size: 12px; color: color-mix(in srgb, var(--ap-bad) 70%, var(--ap-text)); }
+.ap-rte__area { min-height: 170px; max-height: 52vh; padding: 12px 14px; overflow: auto; resize: vertical; outline: none; overflow-wrap: break-word; }
+.ap-rte__area h2 { font-size: var(--ap-fs-xl); }
+.ap-rte__area > :last-child { margin-bottom: 0; }
+.ap-rte__area :is(table, img) { max-width: 100%; }
+/* Not the text's own: what Chrome writes into it when two paragraphs are joined. It is not saved either. */
+.ap-rte__area :is(span, font, b, strong, i, em, u, s, a)[style]:not([data-own]) { font-size: inherit !important; font-family: inherit !important; line-height: inherit !important; letter-spacing: inherit !important; background: none !important; }
+.ap-rte__area :is(span, font)[style]:not([data-own]) { font-weight: inherit !important; font-style: inherit !important; color: inherit !important; }
+.ap-rte__area.is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ap-text-soft); pointer-events: none; }
+.ap-rte .ap-rte__source:not([hidden]) { display: block; width: 100%; min-height: 230px; border: 0; border-radius: 0; box-shadow: none; }
+.ap-rte__note { margin: 0; padding: 8px 14px; border-top: 1px solid var(--ap-border); font-size: 12px; color: var(--ap-text-soft); }
+.ap-rte > .ap-select { width: calc(100% - 12px); height: 34px; margin: 6px; padding: 0 8px; font-size: 13px; }
+.ap-totalsfield { display: grid; gap: 6px; margin: 0 0 14px; }
+.ap-totalsfield__one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; }
+.ap-rulefields { margin-bottom: 14px; }
+.ap-rulefield { margin-bottom: 10px; padding: 10px 12px 2px; border: 1px solid var(--ap-border); border-radius: var(--ap-radius-sm); }
+.ap-rulefield__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ap-rulefield__name { flex: 1; font-size: 13px; font-weight: 600; }
+.ap-rulefield__note { margin: 0 0 12px; font-size: 12px; }
 .ap-coltype { margin-left: auto; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; background: var(--ap-bg-soft); color: var(--ap-text-mute); }
 
 /* live preview box inside drawer */
@@ -334,7 +379,7 @@
 .ap-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .ap-toast svg { width: 18px; height: 18px; }
 .ap-toast--ok { background: #14a06f; }
-.ap-toast--err { background: var(--ap-series-5); }
+.ap-toast--err { background: var(--ap-bad); }
 /* Said once after a release (update-notice.js): bottom left, clear of the toast in the middle. */
 .ap-update { position: fixed; left: 16px; bottom: 16px; z-index: 44; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; background: var(--ap-chrome); color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: var(--ap-radius-sm); box-shadow: var(--ap-shadow-lg); font: 500 var(--ap-fs-sm)/1.4 var(--ap-font-body); }
 .ap-update a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
@@ -646,6 +691,13 @@
 .ap-fd__col, .ap-fd__li { appearance: none; border: 0; background: none; color: var(--ap-text); width: 100%; border-radius: 6px; padding: 5px 6px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: var(--ap-fs-sm); cursor: pointer; }
 .ap-fd__col svg, .ap-fd__li svg { width: 15px; height: 15px; flex: none; color: var(--ap-text-mute); }
 .ap-fd__col span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-fd__ref { display: flex; }
+.ap-fd__ref .ap-fd__col { flex: 1; min-width: 0; }
+.ap-fd__more { appearance: none; border: 0; background: none; width: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--ap-text-soft); cursor: pointer; }
+.ap-fd__more:hover:enabled { background: var(--ap-bg-soft); }
+.ap-fd__more svg { width: 15px; height: 15px; transition: transform .15s; }
+.ap-fd__more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ap-fd__col.is-in { padding-left: 29px; }
 .ap-fd__list { margin: 0 -6px; }
 .ap-fd__li > span { min-width: 0; display: grid; }
 .ap-fd__li > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

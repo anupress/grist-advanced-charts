@@ -41,8 +41,8 @@ export const BLOCK_CATALOG = [
   },
   {
     type: 'livetable', star: true, category: 'data', icon: 'layout', title: tr('Data table'),
-    desc: tr('A searchable, sortable table of rows'),
-    info: tr('Shows the raw rows of a table, with search, click-to-sort columns and paging — handy for browsing a full list rather than a summary.'),
+    desc: tr('A searchable, sortable table, with groups and totals'),
+    info: tr('Shows the rows of a table, with search, click-to-sort columns and paging. Rows can be grouped under headings that fold, with totals for each group and at the end.'),
   },
   {
     type: 'invoice', star: true, category: 'data', icon: 'download', title: tr('Invoice'),
@@ -111,8 +111,8 @@ export const BLOCK_CATALOG = [
   },
   {
     type: 'qrcode', category: 'basic', icon: 'qrcode', title: tr('QR code'),
-    desc: tr('A scannable code for a link, or one per row of a column'),
-    info: tr('Generates a QR code for a link or any text, or one for every row of a table column, entirely in the visitor\'s browser — nothing is sent anywhere to create it, matching this widget\'s zero-third-party-calls design.'),
+    desc: tr('A QR or DataMatrix code for a link, or one per row of a column'),
+    info: tr('Generates a QR code or a DataMatrix code for a link or any text, or one for every row of a table column, entirely in the visitor\'s browser — nothing is sent anywhere to create it, matching this widget\'s zero-third-party-calls design.'),
   },
   {
     type: 'barcode', category: 'basic', icon: 'barcode', title: tr('Barcode'),

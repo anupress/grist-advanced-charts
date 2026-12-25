@@ -106,18 +106,18 @@ const LOOK = {
     align: oneOf(i.align, ALIGN), valign: oneOf(i.valign, VALIGN), line: num(i.line, 1.2, 0.6, 4), spacing: num(i.spacing, 0, -5, 40),
     color: hex(i.color, INK), bg: hex(i.bg, null), stroke: num(i.stroke, 0, 0, 20), strokeColor: hex(i.strokeColor, INK),
     dash: oneOf(i.dash, LINES), radius: num(i.radius, 0, 0, 200), pad: num(i.pad, 0, 0, 50),
-    shrink: i.shrink !== false, tight: i.tight !== false,
+    shrink: i.shrink !== false, least: num(i.least, null, 2, 400), tight: i.tight !== false, stars: !!i.stars,
   }),
   image: (i) => ({ from: oneOf(i.from, ['file', 'column', 'url']), src: String(i.src || ''), column: i.column || null,
     fit: oneOf(i.fit, ['contain', 'cover', 'fill']), align: oneOf(i.align, ALIGN.slice(0, 3), 'center'), valign: oneOf(i.valign, VALIGN, 'middle'), radius: num(i.radius, 0, 0, 200) }),
-  qr: (i) => ({ value: String(i.value ?? ''), level: oneOf(i.level, ['L', 'M', 'Q', 'H'], 'M'), color: hex(i.color, INK), bg: hex(i.bg, null), margin: i.margin !== false }),
+  qr: (i) => ({ value: String(i.value ?? ''), code: oneOf(i.code, ['qr', 'dm']), level: oneOf(i.level, ['L', 'M', 'Q', 'H'], 'M'), color: hex(i.color, INK), bg: hex(i.bg, null), margin: i.margin !== false }),
   barcode: (i) => ({ value: String(i.value ?? ''), type: oneOf(i.type, ['code128', 'ean13', 'ean8', 'upca']), digits: i.digits !== false, size: num(i.size, 8, 3, 60), color: hex(i.color, INK), bg: hex(i.bg, null) }),
   line: (i) => ({ stroke: num(i.stroke, 0.3, 0.05, 20), strokeColor: hex(i.strokeColor, INK), dash: oneOf(i.dash, LINES) }),
   rect: (i) => ({ bg: hex(i.bg, null), stroke: num(i.stroke, 0.3, 0, 20), strokeColor: hex(i.strokeColor, INK), dash: oneOf(i.dash, LINES), radius: num(i.radius, 0, 0, 200) }),
   ellipse: (i) => ({ bg: hex(i.bg, null), stroke: num(i.stroke, 0.3, 0, 20), strokeColor: hex(i.strokeColor, INK), dash: oneOf(i.dash, LINES) }),
   check: (i) => ({ on: normalizeWhen(i.on), mark: oneOf(i.mark, ['tick', 'cross', 'fill']), stroke: num(i.stroke, 0.3, 0, 20), strokeColor: hex(i.strokeColor, INK), color: hex(i.color, INK) }),
   table: (i) => ({ table: i.table || null, columns: (Array.isArray(i.columns) ? i.columns : []).map(String), head: i.head !== false, size: num(i.size, 9, 2, 60), font: String(i.font || ''),
-    pad: num(i.pad, 0.8, 0, 20), lines: oneOf(i.lines, ['rows', 'all', 'none']), strokeColor: hex(i.strokeColor, '#9aa0ad'), color: hex(i.color, INK), headBg: hex(i.headBg, null), shrink: i.shrink !== false }),
+    pad: num(i.pad, 0.8, 0, 20), lines: oneOf(i.lines, ['rows', 'all', 'none']), strokeColor: hex(i.strokeColor, '#9aa0ad'), color: hex(i.color, INK), headBg: hex(i.headBg, null), shrink: i.shrink !== false, least: num(i.least, null, 2, 60) }),
 };
 
 /** An angle between -180 and 180. */
@@ -307,43 +307,65 @@ export function restack(items, ids, where) {
 
 // ---- what an element says for a row --------------------------------------------------------------
 
-const TOKEN = /%(\w+)/g;
-const OWN = ['today', 'number', 'total'];   // what every page knows by itself
+// "%Name", or "%Customer.Street": the Street of the customer this row points at (data/record.js).
+const TOKEN = /%(\w+)(?:\.(\w+))?/g;
+const OWN = ['today', 'number', 'total', 'copy', 'copies'];   // what every page knows by itself
 const blank = (v) => v == null || String(v).trim() === '';
 
-/** The columns a layout names: in its texts and codes, as a picture, a tick or a condition. */
-export function usedColumns(items) {
+/** The names a layout uses, in its texts and codes, as a picture, a tick or a condition: "Name", "Customer.Street", "copy". */
+export function namesIn(items) {
   const out = new Set();
   for (const i of Array.isArray(items) ? items : []) {
-    for (const m of `${i?.text ?? ''} ${i?.value ?? ''}`.matchAll(TOKEN)) if (!OWN.includes(m[1]) && !/^\d/.test(m[1])) out.add(m[1]);
+    for (const [, name, on] of `${i?.text ?? ''} ${i?.value ?? ''}`.matchAll(TOKEN)) out.add(on ? `${name}.${on}` : name);
     for (const c of [i?.column, i?.on?.column, i?.when?.column]) if (c) out.add(String(c));
   }
   return [...out];
 }
 
-/** Words that look like a column but name none: a column renamed in Grist, or a typing slip. */
-export const strayTokens = (template, vars) => [...new Set([...String(template ?? '').matchAll(TOKEN)].map((m) => m[1]).filter((k) => !(k in vars) && !/^\d/.test(k)))];
+/** The columns of its table a layout names. */
+export const usedColumns = (items) => [...new Set(namesIn(items).map((n) => n.split('.')[0]).filter((n) => !OWN.includes(n) && !/^\d/.test(n)))];
+
+/**
+ * Words that look like a column but name none: a column renamed in Grist, or a typing slip. After one of
+ * `refs`, the reference columns, ".Street" has to be a column of the other table; after any other it is text.
+ */
+export function strayTokens(template, vars, refs = []) {
+  const out = new Set();
+  for (const [, name, on] of String(template ?? '').matchAll(TOKEN)) {
+    if (/^\d/.test(name)) continue;
+    if (!(name in vars)) out.add(name);
+    else if (on && !/^\d/.test(on) && refs.includes(name) && !(`${name}.${on}` in vars)) out.add(`${name}.${on}`);
+  }
+  return [...out];
+}
 
 /** The template without the lines whose columns are all empty for this row ("Phone: %Phone"). */
 export function dropEmptyLines(template, vars) {
   let carry = '';
   const out = [];
   for (const line of String(template ?? '').split('\n')) {
-    const names = [...line.matchAll(TOKEN)].map((m) => m[1]).filter((k) => k in vars);
+    const names = [...line.matchAll(TOKEN)].map(([, name, on]) => (on && `${name}.${on}` in vars ? `${name}.${on}` : name)).filter((k) => k in vars);
     if (names.length && names.every((k) => blank(vars[k]))) { if ((line.match(/\*\*/g) || []).length % 2) carry += '**'; continue; }
     out.push(carry + line); carry = '';
   }
   return out.join('\n') + (carry && out.length ? carry : '');
 }
 
+// Cut at every pair of `**`: the odd pieces are bold. One without a partner stays two stars.
+const atStars = (text) => { const cut = String(text ?? '').split('**'); if (cut.length % 2 === 0) cut.push(cut.splice(-2).join('**')); return cut; };
+const MARK = '\uE000';   // stands for a value's `**` until the text is cut; a private character, so no value holds one
+
 /**
  * A text for one row, as [{ text, bold }]. `**` switches bold on and off; the template is cut before
- * the values go in, so a value that holds two stars stays as it was typed.
+ * the values go in, so a value that holds two stars stays as it was typed. With `stars` those count as
+ * well, for a list of ingredients with its allergens in bold. They never reach beyond their value.
  */
-export function textParts(template, vars) {
-  const cut = String(template ?? '').split('**');
-  if (cut.length % 2 === 0) cut.push(cut.splice(-2).join('**'));
-  return cut.map((text, n) => ({ text: interpolate(text, vars), bold: n % 2 === 1 })).filter((p) => p.text !== '');
+export function textParts(template, vars, { stars = false } = {}) {
+  const say = stars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v == null || typeof v === 'number' ? v : atStars(v).join(MARK)])) : vars;
+  return atStars(template).flatMap((text, n) => {
+    const said = interpolate(text, say);
+    return (stars ? said.split(MARK) : [said]).map((part, m) => ({ text: part, bold: n % 2 === 1 || m % 2 === 1 }));
+  }).filter((p) => p.text !== '');
 }
 
 export function normalizeWhen(w) {
@@ -384,16 +406,28 @@ export function sortRows(rows, valueOf, desc) {
   });
 }
 
-/** One entry per label: each row once, or as often as its copies column says. `all` counts what the cap left out. */
+/** How often a row is printed: as its copies column says, else once. */
+export const copiesOf = (row, copiesColumn) => (copiesColumn && row ? Math.max(0, Math.floor(Number(row[copiesColumn]) || 0)) : 1);
+
+/**
+ * One entry per label: each row once, or as often as its copies column says. `nth` says which copy each
+ * is and of how many, as in "Parcel 1 of 3". `all` counts what the cap left out.
+ */
 export function labelsFor(rows, copiesColumn, cap = PRINT_MAX) {
-  const out = [];
+  const labels = [], nth = [];
   let all = 0;
   for (const row of rows) {
-    const n = copiesColumn && row ? Math.max(0, Math.floor(Number(row[copiesColumn]) || 0)) : 1;
+    const n = copiesOf(row, copiesColumn);
     all += n;
-    for (let k = 0; k < n && out.length < cap; k++) out.push(row);
+    for (let k = 0; k < n && labels.length < cap; k++) { labels.push(row); nth.push([k + 1, n]); }
   }
-  return { labels: out, all };
+  return { labels, nth, all };
+}
+
+/** What the page of row `at` says before it is printed: its first place in the whole run, and the first of its copies. */
+export function placeInRun(rows, at, copiesColumn) {
+  const times = rows.map((r) => copiesOf(r, copiesColumn)), sum = (list) => list.reduce((a, b) => a + b, 0);
+  return { n: sum(times.slice(0, at)), total: Math.min(sum(times), PRINT_MAX) || 1, copy: 1, copies: times[at] || 1 };
 }
 
 /** The labels laid onto sheets, from the first free place on: [[{ label, n, x, y }], ...]. */

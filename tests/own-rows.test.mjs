@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 const ROOT = _resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const R = (p) => pathToFileURL(_resolve(ROOT, p)).href;
 globalThis.location = { search: '?language=en' };
-const { onlyOf, ownRows, FILTERABLE } = await import(R('src/data/own-rows.js'));
+const { conditionsOf, conditionList, joinConditions, movesWithToday, ownRows, FILTERABLE } = await import(R('src/data/own-rows.js'));
 const { filteredProvider, columnChoices } = await import(R('src/data/slicer.js'));
 const { splitValues, splitCopies } = await import(R('src/data/split.js'));
 const { adaptConfigToTable } = await import(R('src/data/provider.js'));
@@ -65,10 +65,46 @@ ok('nothing picked yet: every row', ownRows(block({ column: 'Promo', is: 'one', 
 ok('no column yet: every row', ownRows(block({ column: '', is: 'one', values: ['x'] }), provider) === provider);
 eq('a column the table no longer has: no rows, not all of them', kept({ column: 'Gone', is: 'one', values: ['true'] }), []);
 eq('...whichever way it was asked', [kept({ column: 'Gone', is: 'none', values: ['true'] }), kept({ column: 'Gone', is: 'between', values: ['1..2'] })], [[], []]);
-eq('a filter written by hand in an unknown way reads as "one of"', onlyOf(block({ column: 'Promo', is: 'like', values: ['true'] })).is, 'one');
-ok('a text block has no rows to keep', onlyOf(block({ column: 'Promo', is: 'one', values: ['true'] }, 'text')) === null);
+eq('a filter written by hand in an unknown way reads as "one of"', conditionsOf(block({ column: 'Promo', is: 'like', values: ['true'] }))[0].is, 'one');
+ok('a text block has no rows to keep', conditionsOf(block({ column: 'Promo', is: 'one', values: ['true'] }, 'text')).length === 0);
 eq('the blocks that draw one table', [...FILTERABLE].sort(), ['breakdown', 'calendar', 'chart', 'free', 'livetable', 'map', 'progress', 'stat']);
 ok('no provider, no fuss', ownRows(block({ column: 'Promo', is: 'one', values: ['true'] }), undefined) === undefined);
+
+// ---- several conditions, and dates that move with the calendar (3.26.0) ----------------------------
+{
+  const own = (only, today, type = 'stat') => ownRows(block(only, type), provider, 'Sales', today);
+  const ids = (only, today) => own(only, today).records('Sales').map((r) => r.id);
+  const promo = { column: 'Promo', is: 'one', values: ['true'] };
+  eq('a row meets every condition', ids({ ...promo, and: [{ column: 'Amount', is: 'between', values: ['300..'] }] }), [4]);
+  eq('an unfinished one counts as none', ids({ ...promo, and: [{ column: 'Amount', is: 'between', values: [] }, { column: '', is: 'one', values: [] }] }), [2, 4]);
+  eq('...the first one too', ids({ column: 'Region', is: 'one', values: [], and: [promo] }), [2, 4]);
+  eq('one on a column that is gone leaves nothing', ids({ ...promo, and: [{ column: 'Gone', is: 'filled' }] }), []);
+  eq('empty and filled in: a date', [ids({ column: 'Day', is: 'empty' }), ids({ column: 'Day', is: 'filled' })], [[5], [1, 2, 3, 4]]);
+  eq('...a text, a list, a reference', ['Region', 'Tags', 'Shop'].map((column) => ids({ column, is: 'empty' })), [[5], [3, 5], [4]]);
+  eq('a 0 in a number column is not empty', ownRows({ type: 'stat', config: { table: 'T', only: { column: 'N', is: 'filled' } } },
+    { columns: () => [{ id: 'N', type: 'Numeric' }], records: () => [{ id: 1, N: 0 }, { id: 2, N: null }] }).records('T').map((r) => r.id), [1]);
+  eq('this month, by the day it is', [ids({ column: 'Day', is: 'period', values: ['month'] }, '2026-06-12'), ids({ column: 'Day', is: 'period', values: ['month'] }, '2026-05-31')], [[2, 3, 4], [1]]);
+  eq('the last 30 days, and more than 30 days ago', [ids({ column: 'Day', is: 'period', values: ['last', '30'] }, '2026-06-30'), ids({ column: 'Day', is: 'period', values: ['older', '30'] }, '2026-06-30')], [[2, 3, 4], [1]]);
+  eq('overdue: due before today and not paid', ids({ column: 'Day', is: 'period', values: ['past'], and: [{ column: 'Tags', is: 'empty' }] }, '2026-06-15'), [3]);
+  eq('a period nobody knows keeps nothing', ids({ column: 'Day', is: 'period', values: ['fortnight'] }, '2026-06-15'), []);
+  ok('a plain filter does not move', !movesWithToday(block(promo)) && !own(promo).before);
+  ok('a period does, wherever it stands', movesWithToday(block({ ...promo, and: [{ column: 'Day', is: 'period', values: ['month'] }] })));
+
+  // The month before, for a number card: the same days of it while this one is running.
+  const june = own({ column: 'Day', is: 'period', values: ['month'] }, '2026-06-30');
+  const before = (p) => p.before((days) => ({ ids: p.records('Sales').map((r) => r.id), ...days }));
+  eq('the rows of the month before, and its days', before(june), { ids: [1], now: { from: '2026-06-01', to: '2026-06-30' }, then: { from: '2026-05-01', to: '2026-05-30' } });
+  eq('afterwards it reads this month again', june.records('Sales').map((r) => r.id), [2, 3, 4]);
+  eq('with days still to come in it, the whole month before', before(own({ column: 'Day', is: 'period', values: ['month'] }, '2026-06-12')).then, { from: '2026-05-01', to: '2026-05-31' });
+  eq('a running month without them, the same days', before(own({ column: 'Day', is: 'period', values: ['month'] }, '2026-07-10')), { ids: [2, 3], now: { from: '2026-07-01', to: '2026-07-10' }, then: { from: '2026-06-01', to: '2026-06-10' } });
+  eq('the other conditions stay', before(own({ column: 'Day', is: 'period', values: ['month'], and: [promo] }, '2026-06-30')).ids, []);
+  const copy = filteredProvider(june, [{ id: 's', table: 'Sales', column: 'Shop', values: new Set(['1']) }]);
+  eq('a copy of a split reads its own earlier rows', [copy.records('Sales').map((r) => r.id), before(copy).ids], [[3], [1]]);
+  ok('"before today" has nothing to be compared with', !own({ column: 'Day', is: 'period', values: ['past'] }, '2026-06-30').before);
+
+  eq('the list and back', joinConditions(conditionList({ ...promo, and: [{ column: 'Day', is: 'empty' }] })), { ...promo, and: [{ column: 'Day', is: 'empty' }] });
+  eq('one alone has no list behind it, none is nothing', [joinConditions([promo]), joinConditions([])], [promo, undefined]);
+}
 
 // ---- only its own table, and under everything else ------------------------------------------------
 {
@@ -112,6 +148,7 @@ ok('no provider, no fuss', ownRows(block({ column: 'Promo', is: 'one', values: [
   const after = (only) => (adaptConfigToTable(site(only), provider)?.tabs || [])[0]?.blocks[0].config.only;
   eq('a filter on a column the table lacks goes', after({ column: 'Gone', is: 'one', values: ['x'] }), undefined);
   eq('one it has stays', after({ column: 'Promo', is: 'one', values: ['true'] }), { column: 'Promo', is: 'one', values: ['true'] });
+  eq('of several, those it has stay', after({ column: 'Gone', is: 'empty', values: [], and: [{ column: 'Promo', is: 'one', values: ['true'] }] }), { column: 'Promo', is: 'one', values: ['true'] });
 }
 
 // ---- wired in ------------------------------------------------------------------------------------------

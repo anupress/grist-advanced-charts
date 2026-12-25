@@ -20,7 +20,7 @@ import { openTemplatePicker } from './template-picker.js';
 import { makeBlocksSortable, makeTabsSortable, makePagesSortable } from './dnd.js';
 import { openDrawer, closeDrawer, field, textInput, selectInput, checkboxRow, segmented, colorInput, subhead, divider, primaryBtn, ghostBtn } from './ui.js';
 import { heroEditorBody } from './hero-editor.js';
-import { readFileAsDataURL } from './imageutil.js';
+import { pictureOf } from './imageutil.js';
 import { VERSION, WHATS_NEW_URL } from '../version.js';
 import { emptySite } from '../data/default-site.js';
 
@@ -276,7 +276,7 @@ async function switchDashboard(id) {
   await keepCurrentDesign();
   await bridge.setDashboard(id);
   const cfg = (await bridge.loadConfig(id)) || blankSite();
-  if (live) { try { await provider.prime?.(tablesInConfig(cfg)); } catch (e) { console.warn('[ANUPRESS] could not load the dashboard\'s tables', e); } }
+  if (live) { try { await provider.prime?.(tablesInConfig(cfg, provider)); } catch (e) { console.warn('[ANUPRESS] could not load the dashboard\'s tables', e); } }
   working = clone(cfg);
   activeTabId = working.tabs?.[0]?.id || null;
   // A fresh session: undo cannot lead back into another dashboard's design.
@@ -359,7 +359,7 @@ async function openDashboardsPanel() {
   });
 }
 
-const barBtn = (ic, label, on) => el('button', { class: 'ap-btn ap-btn--sm', onClick: on }, [icon(ic), label]);
+const barBtn = (ic, label, on) => el('button', { class: 'ap-btn ap-btn--sm ap-editbar__tool', title: label, 'aria-label': label, onClick: on }, [icon(ic), el('span', { class: 'ap-editbar__label', text: label })]);
 const ghostBtnWhite = (label, on) => el('button', { class: 'ap-btn ap-btn--sm', onClick: on, text: label });
 const primaryWhite = (label, on) => el('button', { class: 'ap-btn ap-btn--primary ap-btn--sm', onClick: on }, [icon('save'), label]);
 
@@ -535,7 +535,7 @@ function openHeaderPanel() {
   const h = working.header || (working.header = {});
   const logoPreview = el('div', { class: 'ap-row', style: { marginBottom: '10px' } }, [logoThumb(h)]);
   const fileInput = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
-  fileInput.addEventListener('change', async () => { const f = fileInput.files?.[0]; if (!f) return; h.logoData = await readFileAsDataURL(f, 320); logoPreview.replaceChildren(logoThumb(h)); mark(); rerenderSoon(); });
+  fileInput.addEventListener('change', async () => { const f = fileInput.files?.[0]; if (!f) return; const logo = await pictureOf(f, 320); fileInput.value = ''; if (!logo) return; h.logoData = logo; logoPreview.replaceChildren(logoThumb(h)); mark(); rerenderSoon(); });
   openDrawer({ title: tr('Header'), body: [
     subhead(tr('Logo')), logoPreview,
     el('div', { class: 'ap-row' }, [
@@ -711,7 +711,7 @@ async function save() {
     // Reload instead of discard: prime() re-fetches only tables that are not already cached, so
     // for the common case (nothing moved) this costs no requests at all, and a block repointed at
     // a different table during the edit gets its rows before the page is drawn again.
-    if (ok) { try { await provider.prime?.(tablesInConfig(cfg)); } catch (e) { console.warn('[ANUPRESS] post-save prime failed', e); } }
+    if (ok) { try { await provider.prime?.(tablesInConfig(cfg, provider)); } catch (e) { console.warn('[ANUPRESS] post-save prime failed', e); } }
   } else {
     toast(tr('Demo mode — connect inside Grist to save'), '');
   }

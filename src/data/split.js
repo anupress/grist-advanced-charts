@@ -21,7 +21,7 @@
 
 import { formatCategory, toggleWord } from '../util.js';
 import { filteredProvider } from './slicer.js';
-import { onlyOf, ownRows } from './own-rows.js';
+import { conditionsOf, ownRows } from './own-rows.js';
 
 /** The block types that can be split: the three that draw one figure or one chart from a table. */
 export const SPLITTABLE = new Set(['chart', 'progress', 'stat']);
@@ -104,8 +104,8 @@ export function splitValues(block, provider) {
   const found = [];
   const refRows = col.refTable ? (rootProvider(provider).records(col.refTable) || []) : [];
   if (refRows.length) {
-    const own = onlyOf(block);
-    const kept = own?.column === s.column ? (id) => own.values.has(String(id)) === (own.is === 'one') : () => true;
+    const own = conditionsOf(block).filter((c) => c.column === s.column && (c.is === 'one' || c.is === 'none'));
+    const kept = (id) => own.every((c) => c.values.has(String(id)) === (c.is === 'one'));
     for (const row of refRows) if (kept(row.id)) found.push({ key: String(row.id), value: row.id, label: label(row.id) });
   } else {
     const seen = new Set();

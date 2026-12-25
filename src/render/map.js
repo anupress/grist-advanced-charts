@@ -6,7 +6,7 @@
 import { el, escapeHtml, interpolate, formatCellValue, fmtNumber } from '../util.js';
 import { fmtValue } from '../number-format.js';
 import { currentSeriesColors, onColor, readableInk } from '../theme/apply.js';
-import { aggregate, AGGREGATIONS } from '../stats/aggregate.js';
+import { aggregate, cellReader, AGGREGATIONS } from '../stats/aggregate.js';
 
 import { tr, trn } from '../i18n.js';
 // `__apLeaflet` is captured in index.html the instant after leaflet.js and its cluster plugin have
@@ -385,8 +385,8 @@ async function drawAreas(container, entry, Lf) {
     groups.get(k).push(r);
   }
   // No value column means "how many rows name this area".
-  const values = new Map();
-  for (const [k, rs] of groups) values.set(k, valC ? aggregate(rs.map((r) => r[valC]), c.agg || 'sum') : rs.length);
+  const values = new Map(), read = cellReader(columns, valC);
+  for (const [k, rs] of groups) values.set(k, valC ? aggregate(rs.map(read), c.agg || 'sum') : rs.length);
   const { low, high } = areaColors(c, currentSeriesColors()[0]);
   const gradient = c.scale === 'gradient';
   const vals = [...values.values()].filter(Number.isFinite);
