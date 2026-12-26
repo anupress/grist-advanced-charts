@@ -9,7 +9,7 @@
 // Column guesses are deliberately visible defaults, not hidden ones: each lands in a dropdown in
 // the block's editor, where a wrong guess is one click from right.
 
-import { uid } from '../util.js';
+import { uid, currencySign } from '../util.js';
 import { autoPick, isMeasure, isDimension, isTemporal } from '../charts/recommend.js';
 import { detectLatLon } from '../render/map.js';
 import { guessInvoiceConfig } from '../render/invoice.js';
@@ -74,7 +74,7 @@ export function newBlock(type, { table, provider }) {
       terms: tr('Payment due within 30 days of the issue date.'),
       referenceColumn: null, referenceLabel: tr('Your reference'), totalLabel: tr('Amount due'),
       paymentDetails: '', paymentDetailsLabel: tr('Payment details'), preparedBy: '', thanksText: '',
-      currency: '$', taxRate: 0, taxLabel: tr('Tax'), taxIdLabel: tr('Tax ID'), accent: null, rowId: null,
+      currency: currencySign(), taxRate: 0, taxLabel: tr('Tax'), taxIdLabel: tr('Tax ID'), accent: null, rowId: null,
     });
   }
   // `access` is 'none' until the author switches it on: an embed never gets at the document by

@@ -1869,5 +1869,12 @@
   },
   "{column}: {value}": "{column} : {value}",
   "A searchable, sortable table, with groups and totals": "Un tableau avec recherche et tri, groupes et totaux",
-  "Shows the rows of a table, with search, click-to-sort columns and paging. Rows can be grouped under headings that fold, with totals for each group and at the end.": "Affiche les lignes d’une table avec recherche, tri d’un clic et pagination. Les lignes se regroupent sous des titres repliables, avec des totaux pour chaque groupe et à la fin."
+  "Shows the rows of a table, with search, click-to-sort columns and paging. Rows can be grouped under headings that fold, with totals for each group and at the end.": "Affiche les lignes d’une table avec recherche, tri d’un clic et pagination. Les lignes se regroupent sous des titres repliables, avec des totaux pour chaque groupe et à la fin.",
+  "Long text": "Textes longs",
+  "One line, cut off with …": "Une ligne, coupée par …",
+  "In full, on more lines": "En entier, sur plusieurs lignes",
+  "On paper it is always shown in full.": "Sur papier, le texte est toujours complet.",
+  "Set the width of the columns": "Définir la largeur des colonnes",
+  "Width of {column}, in characters": "Largeur de {column}, en caractères",
+  "In characters, roughly. Numbers and dates are never cut off, so their columns can get wider.": "En caractères, environ. Les nombres et les dates ne sont jamais coupés : leurs colonnes peuvent donc s’élargir."
 }

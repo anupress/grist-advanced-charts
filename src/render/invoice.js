@@ -20,7 +20,7 @@
 // every invoice, and putting them in the design means there is no extra table to create before the
 // block does anything.
 
-import { el, fmtNumber, clone, formatCellValue } from '../util.js';
+import { el, fmtNumber, clone, formatCellValue, currencySign } from '../util.js';
 import { icon, brandLogo } from '../assets/icons.js';
 import { sanitizeToFragment } from '../security/sanitize.js';
 import { printOne } from './print-one.js';
@@ -36,7 +36,7 @@ export const STYLES = ['classic', 'banded', 'letterhead', 'minimal'];
 export const STYLE_LABELS = { classic: tr('Classic'), banded: tr('Banded'), letterhead: tr('Letterhead'), minimal: tr('Minimal') };
 
 const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^0-9.eE+-]/g, '')); return isFinite(n) ? n : 0; };
-const money = (v, cur) => fmtNumber(v, { currency: cur || '$', decimals: 2 });
+const money = (v, cur) => fmtNumber(v, { currency: cur || currencySign(), decimals: 2 });
 
 // A date for a document, not a dashboard: "28 Aug 2026" rather than "2026-08-28".
 const MONTHS = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
@@ -157,7 +157,7 @@ function brandFor(c, ctx) {
 function buildDocument(row, c, ctx) {
   const from = brandFor(c, ctx);
   const style = STYLES.includes(c.style) ? c.style : 'classic';
-  const cur = c.currency || '$';
+  const cur = c.currency || currencySign();
   const client = resolveClient(row, c, ctx);
   const lines = resolveLines(row, c, ctx);
   const t = totalsFor(lines, c);

@@ -148,6 +148,7 @@
 .ap-rte__note { margin: 0; padding: 8px 14px; border-top: 1px solid var(--ap-border); font-size: 12px; color: var(--ap-text-soft); }
 .ap-rte > .ap-select { width: calc(100% - 12px); height: 34px; margin: 6px; padding: 0 8px; font-size: 13px; }
 .ap-totalsfield { display: grid; gap: 6px; margin: 0 0 14px; }
+.ap-totalsfield__note { font-size: 12px; }
 .ap-totalsfield__one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; }
 .ap-rulefields { margin-bottom: 14px; }
 .ap-rulefield { margin-bottom: 10px; padding: 10px 12px 2px; border: 1px solid var(--ap-border); border-radius: var(--ap-radius-sm); }

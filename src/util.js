@@ -108,6 +108,15 @@ export function docCurrency() {
   try { c = new URLSearchParams(globalThis.location?.search || '').get('currency'); } catch {}
   return (CURRENCY = c && /^[A-Z]{3}$/i.test(c) ? c.toUpperCase() : null);
 }
+/** The sign of the document's currency ("€", "kr."), for amounts whose block names none. A dollar outside Grist. */
+export function currencySign() {
+  const code = docCurrency();
+  if (!code) return '$';
+  try {
+    const parts = new Intl.NumberFormat(docLocale(), { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(1);
+    return parts.find((p) => p.type === 'currency').value;
+  } catch { return code; }
+}
 /**
  * Grist adds ?readonly=true to a custom widget's address for someone who may only look at the
  * document. They cannot save anything, so the widget offers them no way to change it.

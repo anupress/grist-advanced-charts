@@ -3,6 +3,21 @@
 All notable changes to Advanced Charts (Grist widget by ANUPRESS).
 This project uses [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`.
 
+## 3.28.0 — Table columns as wide as you say, long texts in full, and euros where Grist shows euros
+
+Both wishes and the wrong currency came in one message through anupress.com.
+
+- **Data table: long texts in full.** Under **Long text** choose **In full, on more lines**. A text takes as many
+  lines as it needs, as it does on paper. Short columns stay narrow and leave their room to the long ones.
+- **Data table: the width of each column.** Tick **Set the width of the columns** and type a number of characters.
+  A longer text is cut off there or goes on below, whichever you chose. Numbers and dates are never cut off.
+- **Fixed: amounts in dollars, although Grist shows another currency.** With **Local currency** in the document
+  settings, the tables of an Italian or German document show euros, but Grist tells a widget "USD". The widget reads
+  the document settings itself now. Columns with a currency of their own were right before.
+- **Ready-made designs and new invoices** start with the currency of your document instead of "$".
+- **What changes on your pages.** Amounts that were in dollars by mistake show the currency of your document.
+  Tables stay as they are until you choose one of the new settings.
+
 ## 3.27.0 — Charts from several columns, grouped tables, a text editor with buttons
 
 Four wishes from the Grist community forum.

@@ -4,11 +4,12 @@ export const node = (tag) => {
   const classes = new Set();
   const n = {
     nodeType: 1, tagName: tag.toUpperCase(), dataset: {}, children: [], attrs: {}, listeners: {}, parentElement: null, textContent: '', value: '',
-    style: { setProperty() {} },
+    style: { setProperty(k, v) { this[k] = v; } },
     classList: {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
       toggle: (c, on) => ((on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c)),
     },
+    get className() { return [...classes].join(' '); },
     set className(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
     setAttribute(k, v) { n.attrs[k] = String(v); }, getAttribute: (k) => n.attrs[k] ?? null, removeAttribute(k) { delete n.attrs[k]; },
     addEventListener(t, fn) { (n.listeners[t] ||= []).push(fn); },

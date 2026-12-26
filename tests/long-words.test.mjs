@@ -31,7 +31,9 @@ for (const c of drawn) if (!OWN.test(c)) ok(anywhere.includes('.' + c) || inText
 for (const c of ['stat__label', 'chartcard__title', 'progressblock__title']) ok(inText.includes('.ap-' + c) && !anywhere.includes('.ap-' + c), `.ap-${c} breaks a word only if the whole row is too narrow for it`);
 ok(inText.includes('.ap-textblock'), 'the text of a Text block breaks a long word');
 ok(!anywhere.includes('.ap-textblock'), '... with break-word: "anywhere" would squeeze the columns of a table in it');
-ok(![...anywhere, ...inText].filter((s) => !s.includes('.is-tight')).some((s) => /livetable__table|stat__value|counter__value|progressblock__val|calendar__weekdays/.test(s)), 'numbers and weekdays are never broken, and table cells only in a table that would stick out');
+// .is-long and .is-endless: a text in a table whose settings say "in full, on more lines" or set the width (3.28.0,
+// table-widths.test.mjs holds that no number or date gets them).
+ok(![...anywhere, ...inText].filter((s) => !/\.is-tight|td\.is-long|\.is-endless/.test(s)).some((s) => /livetable__table|stat__value|counter__value|progressblock__val|calendar__weekdays/.test(s)), 'numbers and weekdays are never broken, and table cells only in a table that would stick out');
 
 // ---- grids ---------------------------------------------------------------------------------------
 for (const m of css.matchAll(/([^{}]+)\{[^{}]*repeat\(auto-fi(?:t|ll),\s*minmax\(([^;]*)/g)) ok(/^min\(100%/.test(m[2]), `${m[1].trim()} can be wider than its block: minmax(${m[2].slice(0, 24)}`);

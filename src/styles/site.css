@@ -393,6 +393,31 @@
    belonged to the column before. Seen on the ANUPRESS HQ Channels table, 2026-10-08. */
 .ap-livetable__table th.is-num .ap-livetable__sortbtn { justify-content: flex-end; text-align: right; }
 .ap-livetable__table td { padding: 9px 12px; border-bottom: 1px solid var(--ap-border); color: var(--ap-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+/* Long text on more lines, and columns of a set width (3.28.0). --ap-w is the width of the text in characters,
+   --ap-in the room beside it. On paper a set width is a wish, there a table has to fit. On the screen a column
+   without one gives a long text 16 characters at least, or its longest word, and 60 at most: it takes the room
+   the short columns leave, and gets narrower before the table has to be moved sideways. --ap-seen is the part
+   of the table one sees: a line of text is never longer, or a phone would move the table for every line. */
+.ap-livetable__table { --ap-in: 24px; --ap-seen: 100vw; }
+.ap-livetable__table .is-sized { width: calc(var(--ap-w) + var(--ap-in)); }
+.ap-livetable__table.is-wrapping .is-sized { width: min(var(--ap-seen), var(--ap-w) + var(--ap-in)); }
+.ap-livetable__table.is-wrapping td.is-long { white-space: pre-line !important; }   /* on paper too */
+.ap-livetable__table td.is-sized.is-endless { overflow-wrap: anywhere; min-width: calc(min(var(--ap-w), 16ch) + var(--ap-in)); }
+.ap-livetable__table td.is-long .ap-livetable__choice { margin: 0 4px 2px 0; }
+@media screen {
+  .ap-livetable__table:where(:not(.ap-sheet *)) .is-sized { max-width: none; }
+  .ap-livetable__table:where(:not(.ap-sheet *)) td.is-capped { max-width: calc(var(--ap-w) + var(--ap-in)); }
+  .ap-livetable__table:where(:not(.ap-sheet *)) thead th.is-sized { white-space: normal; }
+  .ap-livetable__table.is-wrapping:where(:not(.ap-sheet *)) thead th { white-space: normal; }
+  .ap-livetable__table.is-wrapping:where(:not(.ap-sheet *)) :is(tbody, tfoot) :is(th, td) { max-width: none; vertical-align: top; }
+  .ap-livetable__table.is-wrapping:where(:not(.ap-sheet *)) tbody td.is-long { overflow-wrap: break-word;
+    min-width: min(var(--ap-seen), var(--ap-w, 16ch) + var(--ap-in)); max-width: min(var(--ap-seen), var(--ap-w, 60ch) + var(--ap-in)); }
+  .ap-livetable__table.is-wrapping:where(:not(.ap-sheet *)) tbody td.is-endless { overflow-wrap: anywhere; }
+}
+@supports (width: 1cqi) {
+  .ap-livetable__scroll.is-wrapping { container-type: inline-size; }
+  .ap-livetable__table { --ap-seen: 100cqi; }
+}
 .ap-livetable__table tr:last-child td { border-bottom: none; }
 .ap-livetable__table tbody tr:hover td { background: var(--ap-bg-soft); }
 /* Groups, the total row and colours by value (3.27.0). The heading of a group carries the group's figures
@@ -418,6 +443,7 @@
   .ap-livetable__table.has-folds :is(td, tfoot .ap-livetable__grouplabel):first-child,
   .ap-livetable__table.has-folds th:first-child:not(.is-sortable):is(thead *),
   .ap-livetable__table.has-folds th:first-child .ap-livetable__sortbtn { padding-left: 31px; }
+  .ap-livetable__table.has-folds :is(th, td):first-child { --ap-in: 43px; }
 }
 /* A choice in the colours it has in Grist. */
 .ap-livetable__choice { display: inline-block; padding: 1px 7px; border-radius: 4px; background: color-mix(in srgb, currentColor 10%, transparent); }

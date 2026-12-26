@@ -95,6 +95,9 @@ function choiceColor(col, value) {
 /** Does any choice of this column have a colour in Grist? */
 export const hasChoiceColors = (col) => /^Choice/i.test(col?.type || '') && Object.keys(col.widgetOptions?.choiceOptions || {}).some((v) => choiceColor(col, v));
 
+// Longer than any word: a web address, a key. It may break anywhere, or it would take the room of the other columns.
+const ENDLESS = /[^ \t\n-]{29,}/;
+
 // What readers did to a table: the search, the order, the page, the groups they folded. Kept outside the
 // block, because every edit in the document draws the page again, and a search or a folded group was gone
 // each time somebody else saved a row (free.js does the same with its row). A table whose settings have
@@ -135,6 +138,11 @@ export function renderLiveTable(block, ctx) {
   const rules = colorRules(block, ctx.provider);
   const shownIds = new Set(cols.map((col) => col.id));
   const colored = new Set(c.choiceColors ? cols.filter(hasChoiceColors).map((col) => col.id) : []);
+  // Long text on more lines, and the width of columns in characters (3.28.0). Without them a cell stays what
+  // it was: one line, cut off with "…".
+  const wraps = c.longText === 'wrap';
+  const widthOf = (col) => (c.widths?.[col.id] > 0 ? Number(c.widths[col.id]) : 0);
+  const sizeOf = (col) => (widthOf(col) ? { '--ap-w': widthOf(col) + 'ch' } : null);
 
   const sign = JSON.stringify(c);
   let state = isLivePage ? kept.get(block.id) : null;
@@ -242,8 +250,8 @@ export function renderLiveTable(block, ctx) {
   // scope="col" ties the header to its column in a block whose whole point is tabular data.
   function headerCell(col) {
     const label = el('span', { text: col.label });
-    const numCls = numCols.has(col.id) ? ' is-num' : '';
-    if (!sortable) return el('th', { scope: 'col', class: numCls.trim() || null }, [label]);
+    const numCls = (numCols.has(col.id) ? ' is-num' : '') + (widthOf(col) ? ' is-sized' : '');
+    if (!sortable) return el('th', { scope: 'col', class: numCls.trim() || null, style: sizeOf(col) }, [label]);
 
     const btn = el('button', { type: 'button', class: 'ap-livetable__sortbtn' },
       [label, icon('chevron', 'ap-livetable__sorticon')]);
@@ -253,7 +261,7 @@ export function renderLiveTable(block, ctx) {
       state.page = 0;
       redraw();
     });
-    return el('th', { scope: 'col', class: 'is-sortable' + numCls }, [btn]);
+    return el('th', { scope: 'col', class: 'is-sortable' + numCls, style: sizeOf(col) }, [btn]);
   }
 
   // ---- a group's heading and the total row ----
@@ -304,9 +312,14 @@ export function renderLiveTable(block, ctx) {
       }
       const shown = showCell(r[col.id], col);
       const chips = colored.has(col.id) && !isBlank(r[col.id]) ? cellValues(r[col.id]).map(String) : null;
-      const cls = [numCols.has(col.id) ? 'is-num' : '', hl ? 'is-tinted' : ''].filter(Boolean).join(' ');
+      // Half a number is a wrong number, and half a date a wrong date: no width cuts them off or breaks them.
+      const width = widthOf(col), whole = numCols.has(col.id) || isDateColumn(col.type);
+      const long = wraps && !whole && (shown.length > (width || 16) || shown.includes('\n'));
+      const cls = [numCols.has(col.id) ? 'is-num' : '', hl ? 'is-tinted' : '', width ? 'is-sized' : '',
+        width && !wraps && !whole ? 'is-capped' : '', long ? 'is-long' : '',
+        (wraps || width) && !whole && ENDLESS.test(shown) ? 'is-endless' : ''].filter(Boolean).join(' ');
       // A choice without a colour gets a plain chip, as in Grist, or it would stand askew under the others.
-      return el('td', { class: cls || null, title: shown, style, text: chips ? null : shown }, (chips || []).map((v) => {
+      return el('td', { class: cls || null, title: wraps ? null : shown, style: width ? { ...style, ...sizeOf(col) } : style, text: chips ? null : shown }, (chips || []).map((v) => {
         const paint = choiceColor(col, v);
         return el('span', { class: 'ap-livetable__choice', text: v, style: paint ? { backgroundColor: paint.fill, color: paint.ink } : {} });
       }));
@@ -449,7 +462,7 @@ export function renderLiveTable(block, ctx) {
       groups.map((g) => ({ '#name': g.name, '#rows': g.rows.length, ...g.figures }))];
   }
 
-  const table = el('table', { class: 'ap-livetable__table' + (canFold() ? ' has-folds' : show === 'totals' ? ' is-summary' : '') }, [el('thead', {}, [theadRow]), tbody, tfoot]);
+  const table = el('table', { class: 'ap-livetable__table' + (wraps ? ' is-wrapping' : '') + (canFold() ? ' has-folds' : show === 'totals' ? ' is-summary' : '') }, [el('thead', {}, [theadRow]), tbody, tfoot]);
   const card = el('div', { class: 'ap-card ap-livetable', dataset: { blockId: block.id } }, [
     reportHead,
     (c.title || searchInput || printBtn) ? el('div', { class: 'ap-livetable__head' + (c.title ? '' : ' is-untitled') }, [
@@ -458,7 +471,7 @@ export function renderLiveTable(block, ctx) {
       printBtn ? el('div', { class: 'ap-livetable__actions' }, [printBtn, csvBtn]) : null,
     ]) : null,
     searched,
-    el('div', { class: 'ap-livetable__scroll' }, [table]),
+    el('div', { class: 'ap-livetable__scroll' + (wraps ? ' is-wrapping' : '') }, [table]),
     onSheet ? null : pager,
   ]);
 

@@ -5,7 +5,7 @@
 import { DUMMY_DATA } from './dummy-data.js';
 import { normalizeFree, slimItem, starterItems, usedColumns } from '../free/model.js';
 import * as grist from '../grist/bridge.js';
-import { clone } from '../util.js';
+import { clone, currencySign } from '../util.js';
 import { flattenBlocks } from './grid.js';
 import { conditionList, joinConditions } from './own-rows.js';
 
@@ -67,8 +67,9 @@ export class GristProvider extends BaseProvider {
     const ids = await grist.listTables();
     this._tables = ids.map((id) => ({ id, label: id }));
     this._default = ids[0] || null;
-    // Pre-load schema for every table so the builder can offer columns immediately.
-    await Promise.all(ids.map((id) => this._loadColumns(id)));
+    // Pre-load schema for every table so the builder can offer columns immediately, and the currency
+    // before the first amount is written.
+    await Promise.all([grist.readCurrency(), ...ids.map((id) => this._loadColumns(id))]);
     return this;
   }
   async _loadColumns(tableId) {
@@ -362,7 +363,7 @@ function repairBlockColumns(b, cols) {
     if (cfgCols.length && !cfgCols.every(has)) { b.config.columns = []; b.config.highlights = []; } // [] => show every real column; stale highlight ranges would now paint the wrong cells
     // Groups, totals and colours of columns this table does not have (3.27.0).
     if (b.config.group && !has(b.config.group.column)) delete b.config.group;
-    if (b.config.totals) b.config.totals = Object.fromEntries(Object.entries(b.config.totals).filter(([id]) => has(id)));
+    for (const k of ['totals', 'widths']) if (b.config[k]) b.config[k] = Object.fromEntries(Object.entries(b.config[k]).filter(([id]) => has(id)));
     if (b.config.rules) b.config.rules = b.config.rules.filter((r) => has(r?.column));
   } else if (b.type === 'calendar') {
     if (!has(b.config.dateColumn)) b.config.dateColumn = dateCol(cols)?.id ?? null;
@@ -426,6 +427,15 @@ function dropMissingInvoiceTables(b, realTableIds) {
   }
 }
 
+// Our ready-made designs have their amounts in dollars. Put into a document with another currency, the cards
+// above its euro columns said "$" (3.28.0).
+function useDocCurrency(c) {
+  const sign = currencySign();
+  if (c.currency === '$') c.currency = sign;
+  if (c.prefix === '$') c.prefix = /[\p{L}.]$/u.test(sign) ? sign + '\u00a0' : sign;   // "CHF 1'200", but "€1.200"
+  if (c.format?.currency === '$') c.format.currency = sign;
+}
+
 export function adaptConfigToTable(config, provider) {
   const table = provider.defaultTable();
   if (!table) return config;
@@ -438,6 +448,7 @@ export function adaptConfigToTable(config, provider) {
   for (const tab of c.tabs || []) tab.blocks = (tab.blocks || []).filter((b) => !b.needsKey || ids.has(b.config?.keyColumn));
   for (const tab of c.tabs || []) for (const b of flattenBlocks(tab.blocks)) {
     if (!b.config || b.type === 'grid') continue;
+    useDocCurrency(b.config);
     b.config.table = table;
     repairBlockColumns(b, provider.columns(table));
     dropMissingInvoiceTables(b, realTableIds);
@@ -473,6 +484,7 @@ export function adaptTemplateToTable(config, provider) {
   c.dataTable = (c.dataTable && realTableIds.has(c.dataTable)) ? c.dataTable : table;
   for (const tab of c.tabs || []) for (const b of flattenBlocks(tab.blocks)) {
     if (!b.config || b.type === 'grid') continue;
+    useDocCurrency(b.config);
     const ownTable = b.config.table;
     const isRealMatch = ownTable && realTableIds.has(ownTable);
     const isFallbackPlaceholder = ownTable === 'Data';

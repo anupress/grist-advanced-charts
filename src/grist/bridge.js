@@ -4,6 +4,8 @@
 // all calls below talk only to the embedding Grist document.
 
 import { zoneOfType, toDayString } from './dates.js';
+import { currencyOf } from './currency.js';
+import { docLocale, setLocale } from '../util.js';
 import { SITE_VERSION, upgradeDesign } from '../data/upgrade.js';
 import { tr } from '../i18n.js';
 import {
@@ -162,6 +164,15 @@ let _metaTablesP = null, _metaColumnsP = null, _metaAttachmentsP = null, _tableL
 function fetchMetaTables()  { return _metaTablesP  ||= g().docApi.fetchTable('_grist_Tables'); }
 function fetchMetaColumns() { return _metaColumnsP ||= g().docApi.fetchTable('_grist_Tables_column'); }
 function fetchMetaAttachments() { return _metaAttachmentsP ||= g().docApi.fetchTable('_grist_Attachments'); }
+/** Take the currency from the document's settings: the address names a wrong one for "Local currency" (currency.js). */
+export async function readCurrency() {
+  if (!hasGrist()) return;
+  try {
+    const info = await g().docApi.fetchTable('_grist_DocInfo');
+    const code = currencyOf(info?.documentSettings?.[0]);
+    if (code) setLocale(docLocale(), code);
+  } catch { /* kept from this reader: what the address says stays */ }
+}
 export function invalidateMetaCache() { _metaTablesP = null; _metaColumnsP = null; _metaAttachmentsP = null; _tableListP = null; }
 
 // ---- Attachments ----

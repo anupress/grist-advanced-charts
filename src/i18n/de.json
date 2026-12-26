@@ -1869,5 +1869,12 @@
   },
   "{column}: {value}": "{column}: {value}",
   "A searchable, sortable table, with groups and totals": "Eine durchsuchbare, sortierbare Tabelle mit Gruppen und Summen",
-  "Shows the rows of a table, with search, click-to-sort columns and paging. Rows can be grouped under headings that fold, with totals for each group and at the end.": "Zeigt die Zeilen einer Tabelle mit Suche, Sortieren per Klick und Seiten. Zeilen lassen sich unter aufklappbaren Überschriften gruppieren, mit Summen für jede Gruppe und am Ende."
+  "Shows the rows of a table, with search, click-to-sort columns and paging. Rows can be grouped under headings that fold, with totals for each group and at the end.": "Zeigt die Zeilen einer Tabelle mit Suche, Sortieren per Klick und Seiten. Zeilen lassen sich unter aufklappbaren Überschriften gruppieren, mit Summen für jede Gruppe und am Ende.",
+  "Long text": "Lange Texte",
+  "One line, cut off with …": "Eine Zeile, mit … abgeschnitten",
+  "In full, on more lines": "Vollständig, auf mehreren Zeilen",
+  "On paper it is always shown in full.": "Auf Papier steht der Text immer vollständig da.",
+  "Set the width of the columns": "Breite der Spalten festlegen",
+  "Width of {column}, in characters": "Breite von {column} in Zeichen",
+  "In characters, roughly. Numbers and dates are never cut off, so their columns can get wider.": "In Zeichen, ungefähr. Zahlen und Daten werden nie abgeschnitten, ihre Spalten können also breiter werden."
 }

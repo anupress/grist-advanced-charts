@@ -1,7 +1,7 @@
 // Drawer editors for the three block kinds. Charts get column pickers, type recommendations
 // and a live preview that updates as you tweak. "Any column" can be used as a category or value.
 
-import { el, clone, debounce, toast, rowLabel, clamp } from '../util.js';
+import { el, clone, debounce, toast, rowLabel, clamp, currencySign } from '../util.js';
 import { fmtValue, formatPattern, patternPresets, validPattern } from '../number-format.js';
 import { blockCatalogEntry } from './block-catalog.js';
 import { icon, chartIcon } from '../assets/icons.js';
@@ -784,7 +784,7 @@ function openStatEditor(block, ctx) {
   const oldFormat = el('div');
   const drawOldFormat = () => oldFormat.replaceChildren(...(validPattern(wb.config.numberFormat) ? [] : [
     checkboxRow(tr('Compact (1.2K, 3.4M)'), wb.config.format?.compact, (v) => { wb.config.format = { ...wb.config.format, compact: v }; refreshPreview(); }),
-    field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. $' })),
+    field(tr('Currency symbol'), textInput(wb.config.format?.currency || '', (v) => { wb.config.format = { ...wb.config.format, currency: v }; refreshPreview(); }, { placeholder: 'e.g. ' + currencySign() })),
     field(tr('Unit after the number'), textInput(wb.config.format?.suffix || '', (v) => { wb.config.format = { ...wb.config.format, suffix: v }; refreshPreview(); }, { placeholder: tr('e.g. kg') })),
   ]));
   drawOldFormat();
@@ -1232,7 +1232,7 @@ function openCounterEditor(block, ctx) {
       field(tr('End number'), textInput(String(wb.config.end ?? 100), (v) => { wb.config.end = Number(v) || 0; refreshPreview(); }, { type: 'number' })),
     ),
     twoUp(
-      field(tr('Prefix'), textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. $' })),
+      field(tr('Prefix'), textInput(wb.config.prefix || '', (v) => { wb.config.prefix = v; refreshPreview(); }, { placeholder: 'e.g. ' + currencySign() })),
       field(tr('Suffix'), textInput(wb.config.suffix || '', (v) => { wb.config.suffix = v; refreshPreview(); }, { placeholder: 'e.g. +, %' })),
     ),
     field(tr('Decimal places'), textInput(String(wb.config.decimals ?? 0), (v) => { wb.config.decimals = Math.max(0, Math.min(4, Number(v) || 0)); refreshPreview(); }, { type: 'number' })),
@@ -1503,26 +1503,29 @@ function openLiveTableEditor(block, ctx) {
     previewHost.replaceChildren(renderBlock(clone(wb), { provider, config: {} }));
   }, 150);
 
-  const dynHost = el('div'), groupHost = el('div'), colorHost = el('div');
+  const dynHost = el('div'), widthHost = el('div'), groupHost = el('div'), colorHost = el('div');
   function buildDyn() {
     const cols = provider.columns(wb.config.table);
     if (!wb.config.columns?.length) wb.config.columns = cols.slice(0, 5).map((c) => c.id);
-    // Both follow the columns picked: a total needs its column, and a colour says when its column is not shown.
+    // All three follow the columns picked: a width and a total need their column, and a colour says when its
+    // column is not shown.
+    const buildWidths = () => widthHost.replaceChildren(...widthFields(wb, cols, buildWidths, refreshPreview));
     const buildGroups = () => groupHost.replaceChildren(...groupFields(wb, provider, cols, buildGroups, refreshPreview));
     const buildColors = () => colorHost.replaceChildren(...colorRulesEditor(wb, provider, cols, refreshPreview));
     dynHost.replaceChildren(
       rowsFields(wb, provider, refreshPreview),
       subhead(tr('Columns to show')),
-      columnPicker(cols, wb.config.columns, (ids) => { wb.config.columns = ids; buildGroups(); buildColors(); refreshPreview(); }, { pickOrder: true }),
+      columnPicker(cols, wb.config.columns, (ids) => { wb.config.columns = ids; buildWidths(); buildGroups(); buildColors(); refreshPreview(); }, { pickOrder: true }),
+      widthHost,
       field(tr('Sorted when the page opens'), sortField(cols, wb, refreshPreview), tr('Ascending puts A, the earliest date or the smallest number first. Readers can still sort by any column.')),
     );
-    buildGroups(); buildColors();
+    buildWidths(); buildGroups(); buildColors();
   }
 
   const body = [
     field(tr('Title (optional)'), textInput(wb.config.title || '', (v) => { wb.config.title = v; refreshPreview(); }, { placeholder: tr('e.g. All submissions') })),
     field(tr('Data table'), tablePicker(provider, wb.config.table,
-      async (v) => { wb.config.table = v; wb.config.columns = null; wb.config.defaultSort = null; for (const k of ['group', 'totals', 'rules']) delete wb.config[k]; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
+      async (v) => { wb.config.table = v; wb.config.columns = null; wb.config.defaultSort = null; for (const k of ['group', 'totals', 'rules', 'widths']) delete wb.config[k]; await ensureRows(provider, v); buildDyn(); refreshPreview(); })),
     editDataRow(() => wb.config.table, ctx, () => openLiveTableEditor(block, ctx)),
     dynHost, groupHost,
     divider(),
@@ -1539,6 +1542,33 @@ function openLiveTableEditor(block, ctx) {
   const footer = [ghostBtn(tr('Cancel'), () => closeDrawer()), primaryBtn(tr('Apply'), 'check', () => { ctx.onApply(wb); closeDrawer(); })];
   openEditor(block.__isNew ? tr('Add data table') : tr('Edit data table'), body, footer, wb, ctx, refreshPreview);
   (async () => { await ensureRows(provider, wb.config.table); buildDyn(); refreshPreview(); })();
+}
+
+// What happens to a text longer than its column, and how wide the columns are (3.28.0, asked for by a reader of
+// anupress.com). `redraw` rebuilds the fields, for the choice that shows the widths.
+function widthFields(wb, cols, redraw, refresh) {
+  const shown = (wb.config.columns || []).map((id) => cols.find((c) => c.id === id)).filter(Boolean);
+  const on = !!wb.config.widths;
+  const out = [
+    field(tr('Long text'), selectInput([{ value: '', label: tr('One line, cut off with …') }, { value: 'wrap', label: tr('In full, on more lines') }], wb.config.longText || '',
+      (v) => { if (v) wb.config.longText = v; else delete wb.config.longText; refresh(); }), tr('On paper it is always shown in full.')),
+    checkboxRow(tr('Set the width of the columns'), on, (v) => { if (v) wb.config.widths = {}; else delete wb.config.widths; redraw(); refresh(); }),
+  ];
+  if (on) out.push(el('div', { class: 'ap-totalsfield' }, [
+    ...shown.map((c) => {
+      const input = textInput(wb.config.widths[c.id] ?? '', (v) => {
+        const n = Math.round(Number(v));
+        if (n > 0) wb.config.widths[c.id] = Math.min(200, n); else delete wb.config.widths[c.id];
+        refresh();
+      }, { type: 'number', placeholder: tr('automatic') });
+      input.min = 1; input.max = 200;
+      input.addEventListener('change', () => { input.value = wb.config.widths?.[c.id] ?? ''; });   // the width that counts, not "0" or "500"
+      input.setAttribute('aria-label', tr('Width of {column}, in characters', { column: c.label || c.id }));
+      return el('div', { class: 'ap-totalsfield__one' }, [el('span', { text: c.label || c.id }), input]);
+    }),
+    el('div', { class: 'ap-muted ap-totalsfield__note', text: tr('In characters, roughly. Numbers and dates are never cut off, so their columns can get wider.') }),
+  ]));
+  return out;
 }
 
 // Groups, subtotals and a total row (3.27.0). `redraw` rebuilds the fields around it, for a choice that
@@ -2546,7 +2576,7 @@ function openInvoiceEditor(block, ctx) {
 
     subhead(tr('Money')),
     twoUp(
-      field(tr('Currency symbol'), textInput(c.currency || '', (v) => { c.currency = v; refreshPreview(); }, { placeholder: '$' })),
+      field(tr('Currency symbol'), textInput(c.currency || '', (v) => { c.currency = v; refreshPreview(); }, { placeholder: currencySign() })),
       field(tr('Accent colour'), colorInput(c.accent || '', (v) => { c.accent = v || null; refreshPreview(); })),
     ),
     twoUp(
